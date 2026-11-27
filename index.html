@@ -1222,7 +1222,7 @@ function rdvCarte(d){
   const chip=st==="Confirmé"?"ok":st==="À confirmer"?"warn":"bad";
   return`<div class="card"><span class="top"><b>${esc(d.prestation||"Rendez-vous")}</b><span class="chip ${chip}">${esc(st.toLowerCase())}</span></span>
     <span class="lines"><span style="color:var(--fg);font-size:14.5px;text-transform:capitalize">${esc(rdvJour(d.date))} · ${esc(d.heure)}–${esc(rdvFin(d))}</span>
-    <span>${d.lieu==="domicile"?`Chez la cliente : ${esc(d.adresseCliente||"?")} · environ ${esc(d.kmEstime??"?")} km · frais ${eur(n(d.fraisDeplacement))}`:"À "+esc(rdvCfg().ville)}</span>
+    <span>${d.lieu==="domicile"?`Chez la cliente : ${esc(d.adresseCliente||"adresse à demander")}${d.kmEstime!=null&&d.kmEstime!==""?` · environ ${esc(d.kmEstime)} km`:""} · frais ${eur(n(d.fraisDeplacement))}`:"À "+esc(rdvCfg().ville)}</span>
     <span><b style="color:var(--fg);font-weight:500">${esc(d.nom||"")}</b>${d.telephone?` · <a href="tel:${esc(String(d.telephone).replace(/[^\d+]/g,""))}">${esc(d.telephone)}</a>`:""}${d.email?" · "+esc(d.email):""}</span>
     ${d.message?`<span>« ${esc(d.message)} »</span>`:""}</span>
     ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${st==="Confirmé"?`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}</span>`}
@@ -1233,11 +1233,46 @@ function pRdv(){
   X.sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));if(f==="passes"||f==="autres")X.reverse();
   const nb=L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)).length;
   const cfg=rdvCfg();const ouvert=Object.values(cfg.jours||{}).some(x=>x&&x.length);
-  return`${pageHead("Rendez-vous","Pris sur le site. Un créneau demandé est bloqué pour les autres clientes jusqu'à ta réponse. Après « Confirmer » ou « Refuser », préviens la cliente par WhatsApp ou par e-mail : le message est déjà écrit.")}
+  return`${pageHead("Rendez-vous","Pris sur le site, ou ajoutés par toi avec « Nouveau rendez-vous » pour ceux pris par téléphone ou WhatsApp. Un créneau demandé est bloqué pour les autres clientes jusqu'à ta réponse. Après « Confirmer » ou « Refuser », préviens la cliente par WhatsApp ou par e-mail : le message est déjà écrit.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
+  ${db&&canWrite?`<button type="button" class="btn" data-act="rdv-new">+ Nouveau rendez-vous</button>`:""}
   ${filterBar("rdvFilter",f,[["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
   <div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
+/* rendez-vous pris par téléphone, WhatsApp ou en direct : confirmé tout de suite, créneau bloqué sur le site */
+function openRdvNouveau(){const c=rdvCfg();const P=(c.prestations||[]).filter(x=>x&&x.nom);current={col:"rdvNew"};const sh=$("#sheet");const p0=P[0]||{nom:"",duree:60};
+  sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>Nouveau rendez-vous</h2></div></div>
+  <div class="wrap"><form class="f" id="form" novalidate>
+   ${F("rn_nom","Nom de la cliente",inp("rn_nom","",'autocomplete="off" required'))}
+   <div class="two">${F("rn_tel","Téléphone",inp("rn_tel","",'type="tel"'))}${F("rn_email","E-mail (facultatif)",inp("rn_email","",'type="email" autocomplete="off"'))}</div>
+   <div class="two">${F("rn_prest","Prestation",`<select id="rn_prest">${P.map(x=>`<option value="${esc(x.nom)}" data-d="${n(x.duree)||60}">${esc(x.nom)}</option>`).join("")}<option value="" data-d="60">Autre…</option></select>`)}${F("rn_duree","Durée (minutes)",inp("rn_duree",String(n(p0.duree)||60),'inputmode="numeric"'))}</div>
+   <div id="rn_autreBox" hidden>${F("rn_autre","Laquelle ?",inp("rn_autre","",'placeholder="ex. Remise en forme"'))}</div>
+   <div class="two">${F("rn_date","Date",dateI("rn_date",today()))}${F("rn_heure","Heure",`<input type="time" id="rn_heure" step="900" value="10:00">`)}</div>
+   ${F("rn_lieu","Lieu",`<select id="rn_lieu"><option value="salon">À ${esc(c.ville||"Cesson-Sévigné")}</option><option value="domicile">Chez la cliente</option></select>`)}
+   <div id="rn_domBox" hidden>${F("rn_adr","Adresse de la cliente",inp("rn_adr","",'autocomplete="off"'))}
+    <div class="two">${F("rn_km","Distance (km, facultatif)",inp("rn_km","",'inputmode="decimal"'))}${F("rn_frais","Frais de déplacement (€)",inp("rn_frais",String(fraisDep(1)||""),'inputmode="decimal"'))}</div></div>
+   ${F("rn_msg","Note (facultatif)",`<textarea id="rn_msg" rows="2"></textarea>`)}
+   <p class="note">Le rendez-vous est enregistré comme confirmé et le créneau est bloqué sur le site. Tu pourras prévenir la cliente par WhatsApp ou par e-mail depuis sa carte.</p>
+   <p class="err" id="formErr" hidden></p>
+   <button class="btn" type="submit">Enregistrer</button>
+  </form></div>`;
+  sh.hidden=false;document.body.style.overflow="hidden";setTimeout(()=>{const e=$("#rn_nom");if(e)e.focus()},50)}
+function rdvChevauche(date,heure,duree,sauf){const deb=h=>{const[a,b]=String(h).split(":");return Number(a)*60+Number(b||0)};const d0=deb(heure),d1=d0+duree;
+  return rdvListe().find(x=>x.id!==sauf&&x.date===date&&["À confirmer","Confirmé"].includes(rdvSt(x))&&deb(x.heure)<d1&&d0<deb(x.heure)+(Number(x.duree)||60))}
+async function saveRdvNouveau(){const v=id=>String(($("#"+id)||{}).value||"").trim();const eb=$("#formErr");const err=t=>{eb.textContent=t;eb.hidden=false};
+  const nom=v("rn_nom"),tel=v("rn_tel"),email=v("rn_email"),date=v("rn_date"),heure=v("rn_heure"),duree=Math.max(15,Math.round(n(v("rn_duree")))||60),lieu=v("rn_lieu");
+  const prest=v("rn_prest")||v("rn_autre")||"Rendez-vous";
+  const miss=[];if(nom.length<2)miss.push("le nom");if(!/^\d{4}-\d{2}-\d{2}$/.test(date))miss.push("la date");if(!/^\d{2}:\d{2}$/.test(heure))miss.push("l'heure");
+  if(miss.length)return err("Il manque "+miss.join(", ")+".");
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return err("L'e-mail semble incomplet.");
+  const ch=rdvChevauche(date,heure,duree);const fm=$("#form");
+  if(ch&&fm.dataset.force!=="1"){fm.dataset.force="1";return err(`Ce créneau croise déjà le rendez-vous de ${ch.nom||"une cliente"} (${ch.heure}–${rdvFin(ch)}). Appuie encore sur « Enregistrer » pour le garder quand même.`)}
+  const now=new Date().toISOString();
+  const data={type:"rdv",origine:"app",nom,telephone:tel,email,message:v("rn_msg"),prestation:prest,duree,date,heure,lieu,rdvStatut:"Confirmé",statut:"Traitée",envoyeLe:now,traiteLe:now,par:myId||"",
+    ...(lieu==="domicile"?{adresseCliente:v("rn_adr"),kmEstime:v("rn_km")?n(v("rn_km")):null,fraisDeplacement:n(v("rn_frais"))}:{})};
+  const bt=fm.querySelector("button[type=submit]");if(bt)bt.disabled=true;
+  try{await db.collection("demandes").doc().set(data);closeSheet();S.rdvFilter="avenir";toast("Rendez-vous enregistré");render()}
+  catch(e){if(bt)bt.disabled=false;err(dbErr(e))}}
 async function rdvStatut(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;const st=b.dataset.st;b.disabled=true;
   try{await db.collection("demandes").doc(d.id).update({rdvStatut:st,statut:st==="À confirmer"?"Nouvelle":"Traitée",traiteLe:new Date().toISOString(),prevenue:null});
     toast(st==="Confirmé"?"Confirmé : préviens la cliente":st==="Refusé"?"Refusé : préviens la cliente":st==="Annulé"?"Annulé : préviens la cliente":"Remis à confirmer");
@@ -2281,6 +2316,7 @@ document.addEventListener("click",e=>{
   if(!a&&b.dataset.tab){S.tab=b.dataset.tab;S.page=null;S.q="";window.scrollTo(0,0);render();return}
   if(a==="vis-open"){closeSheet(true);VIS.gal=null;S.page="visuel";S.pageId=b.dataset.id;$("#view").dataset.page="";window.scrollTo(0,0);render();return}
   if(a==="lots-edit"){openLots();return}
+  if(a==="rdv-new"){openRdvNouveau();return}
   if(a==="gal-save"){galEnregistrer(b);return}
   if(a==="gal-open"||a==="gal-dl"||a==="gal-share"||a==="gal-del"){galAction(a,b);return}
   if(a==="vis-raz"){try{localStorage.removeItem(visCle())}catch(_){}VIS.gal=null;VIS.galOuvrir=null;$("#view").dataset.page="";render();return}
@@ -2368,7 +2404,7 @@ document.addEventListener("click",e=>{
   else if(a==="edit"){e.preventDefault();openForm(b.dataset.col,b.dataset.id)}
   else if(a==="new"){const pre=b.dataset.pre==="depot"?{nature:"Dépôt d'espèces à la banque",description:"Dépôt d'espèces",date:today()}:b.dataset.pre==="retrait"?{nature:"Retrait d'espèces pour la caisse",description:"Retrait pour la caisse",date:today()}:undefined;openForm(b.dataset.col,null,pre)}
   else if(a==="close"){closeSheet()}
-  else if(a==="save"){current&&current.col==="reglages"?saveReglages():current&&current.col==="lots"?saveLots():save()}
+  else if(a==="save"){current&&current.col==="reglages"?saveReglages():current&&current.col==="lots"?saveLots():current&&current.col==="rdvNew"?saveRdvNouveau():save()}
   else if(a==="del"){del(b)}
   else if(a==="pointer"){pointer(b)}
   else if(a==="reglages"){openReglages()}
@@ -2408,7 +2444,7 @@ window.addEventListener("popstate",e=>{const st=e.state;if(!st)return;
   NAV_ST.forEach(k=>{if(k in st)S[k]=st[k]});$("#view").dataset.page="";doRender();setTimeout(()=>window.scrollTo(0,st.y||0),30)});
 try{if(!history.state)history.replaceState({...navSnap(),d:0,y:0},"")}catch(_){}
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#sheet form"))$("#sheet").dataset.dirty="1"},true);$("#plusTop").addEventListener("click",openChooser);
-document.addEventListener("submit",e=>{e.preventDefault();if(current&&["annonce","ouverture"].includes(current.col))return;if(current&&current.col==="reglages")saveReglages();else if(current&&current.col==="lots")saveLots();else save()});
+document.addEventListener("submit",e=>{e.preventDefault();if(current&&["annonce","ouverture"].includes(current.col))return;if(current&&current.col==="reglages")saveReglages();else if(current&&current.col==="lots")saveLots();else if(current&&current.col==="rdvNew")saveRdvNouveau();else save()});
 document.addEventListener("input",e=>{
   if(e.target.matches&&e.target.matches('input[name="ville"],input[name="cpVille"],#dv_ville'))villeAuto(e.target);
   if(e.target.id==="cliente"&&current&&current.col==="codes_promo"&&!current.id){const c=$("#code");if(c&&(!c.value||c.value===current.autoCode)){current.autoCode=e.target.value.trim()?codeAuto(e.target.value):"";c.value=current.autoCode}}
@@ -2430,6 +2466,9 @@ document.addEventListener("input",e=>{
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#visForm"))setTimeout(visGarder,0)});
 document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#visForm"))setTimeout(visGarder,0)});
 document.addEventListener("change",e=>{
+  if(e.target.id==="rn_prest"){const o=e.target.selectedOptions[0];const d=$("#rn_duree");if(d&&o)d.value=o.dataset.d||"60";const ab=$("#rn_autreBox");if(ab)ab.hidden=!!e.target.value;return}
+  if(e.target.id==="rn_lieu"){const bx=$("#rn_domBox");if(bx)bx.hidden=e.target.value!=="domicile";return}
+  if(["rn_date","rn_heure","rn_duree"].includes(e.target.id)){const f=$("#form");if(f)delete f.dataset.force;const eb=$("#formErr");if(eb)eb.hidden=true}
   if(e.target.id==="visFile"){const f=e.target.files&&e.target.files[0];if(f&&!VIS.rec){document.querySelectorAll(".vis-th").forEach(x=>x.classList.remove("on"));e.target.closest(".vis-th").classList.add("on");visCharger(URL.createObjectURL(f),/^video\//.test(f.type)?"video":"image");visSourceEnvoyer(f)}return}
   if(e.target.id==="visProd"||e.target.id==="visFmt"||e.target.id==="visMode"||e.target.id==="visLogo"||e.target.id==="visTheme"||e.target.id==="fpFond"||e.target.id==="visMise"||["visAnnStyle","visAnnPos","visFx","visAnim","visAnnColSel","visWm","visWmC"].includes(e.target.id)){if(e.target.id==="visAnnColSel"&&e.target.value){const ci=$("#visAnnCol");if(ci)ci.value=e.target.value}if(e.target.id==="visProd"){if(S.pageId!==(e.target.value||null))visChangerArticle(e.target.value)}else{if(!VIS.rec)VIS.out=null;visDraw();visActs()}return}
   if(e.target.id==="utiliserCagnotte"){toggleCagnotte(e.target.checked);return}
