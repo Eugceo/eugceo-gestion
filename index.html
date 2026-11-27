@@ -1240,9 +1240,17 @@ function pRdv(){
   <div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
 /* rendez-vous pris par téléphone, WhatsApp ou en direct : confirmé tout de suite, créneau bloqué sur le site */
+/* clientes connues : ventes, ambassadrices et anciens rendez-vous, sans doublon (même e-mail, téléphone ou nom) */
+function clientesConnues(){const L=[];const deja=(nom,tel,em)=>L.find(x=>(em&&x.email&&x.email.toLowerCase()===em.toLowerCase())||(tel&&telSimple(x.tel)===telSimple(tel))||(nomSimple(x.nom)===nomSimple(nom)));
+  const add=(nom,tel,em,adr,amb)=>{nom=String(nom||"").trim();if(nom.length<2)return;const x=deja(nom,tel,em);if(x){if(!x.tel&&tel)x.tel=tel;if(!x.email&&em)x.email=em;if(!x.adresse&&adr)x.adresse=adr;if(amb)x.amb=amb;return}L.push({nom,tel:tel||"",email:em||"",adresse:adr||"",amb:amb||""})};
+  (S.codes||[]).forEach(c=>add(c.cliente,c.telephone,c.email,"",c.id));
+  try{clientesListe().forEach(c=>add(c.nom,c.tel,c.email,[c.adresse,c.ville].filter(Boolean).join(", ")))}catch(_){}
+  rdvListe().forEach(d=>add(d.nom,d.telephone,d.email,d.adresseCliente||""));
+  return L.sort((a,b)=>a.nom.localeCompare(b.nom,"fr"))}
 function openRdvNouveau(){const c=rdvCfg();const P=(c.prestations||[]).filter(x=>x&&x.nom);current={col:"rdvNew"};const sh=$("#sheet");const p0=P[0]||{nom:"",duree:60};
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>Nouveau rendez-vous</h2></div></div>
   <div class="wrap"><form class="f" id="form" novalidate>
+   ${(()=>{const PC=clientesConnues();VIS.rnPers=PC;return PC.length?F("rn_qui","Cliente déjà enregistrée",`<select id="rn_qui"><option value="">Nouvelle cliente (je remplis)</option>${PC.map((x,i)=>`<option value="${i}">${esc(x.nom)}${x.amb?" · ambassadrice":""}${x.tel?" · "+esc(x.tel):""}</option>`).join("")}</select>`,"Choisis-la pour remplir son nom, son téléphone et son e-mail tout seuls."):""})()}
    ${F("rn_nom","Nom de la cliente",inp("rn_nom","",'autocomplete="off" required'))}
    <div class="two">${F("rn_tel","Téléphone",inp("rn_tel","",'type="tel"'))}${F("rn_email","E-mail (facultatif)",inp("rn_email","",'type="email" autocomplete="off"'))}</div>
    <div class="two">${F("rn_prest","Prestation",`<select id="rn_prest">${P.map(x=>`<option value="${esc(x.nom)}" data-d="${n(x.duree)||60}">${esc(x.nom)}</option>`).join("")}<option value="" data-d="60">Autre…</option></select>`)}${F("rn_duree","Durée (minutes)",inp("rn_duree",String(n(p0.duree)||60),'inputmode="numeric"'))}</div>
@@ -2467,6 +2475,7 @@ document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#vi
 document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#visForm"))setTimeout(visGarder,0)});
 document.addEventListener("change",e=>{
   if(e.target.id==="rn_prest"){const o=e.target.selectedOptions[0];const d=$("#rn_duree");if(d&&o)d.value=o.dataset.d||"60";const ab=$("#rn_autreBox");if(ab)ab.hidden=!!e.target.value;return}
+  if(e.target.id==="rn_qui"){const x=(VIS.rnPers||[])[+e.target.value];const set=(k,v)=>{const el=$("#"+k);if(el)el.value=v||""};if(x){set("rn_nom",x.nom);set("rn_tel",x.tel);set("rn_email",x.email);if(x.adresse)set("rn_adr",x.adresse)}else{set("rn_nom","");set("rn_tel","");set("rn_email","")}return}
   if(e.target.id==="rn_lieu"){const bx=$("#rn_domBox");if(bx)bx.hidden=e.target.value!=="domicile";return}
   if(["rn_date","rn_heure","rn_duree"].includes(e.target.id)){const f=$("#form");if(f)delete f.dataset.force;const eb=$("#formErr");if(eb)eb.hidden=true}
   if(e.target.id==="visFile"){const f=e.target.files&&e.target.files[0];if(f&&!VIS.rec){document.querySelectorAll(".vis-th").forEach(x=>x.classList.remove("on"));e.target.closest(".vis-th").classList.add("on");visCharger(URL.createObjectURL(f),/^video\//.test(f.type)?"video":"image");visSourceEnvoyer(f)}return}
