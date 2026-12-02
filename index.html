@@ -3425,16 +3425,18 @@ function factPreparer(){if(S.page!=="facture")return null;const v=S.ventes.find(
   if(FPDF.key===k&&(FPDF.file||FPDF.enCours))return FPDF.enCours||Promise.resolve(FPDF.file);
   FPDF.key=k;FPDF.file=null;const pr=(async()=>{try{const pdf=await facturePdf();const f=new File([pdf.output("blob")],nomFacture(v),{type:"application/pdf"});if(FPDF.key===k)FPDF.file=f;return f}catch(e){console.error(e);if(FPDF.key===k)FPDF.key="";throw e}finally{if(FPDF.key===k)FPDF.enCours=null;const bt=document.querySelector("[data-act=fact-pdf]");if(bt&&FPDF.file)bt.textContent="Télécharger le PDF"}})();
   FPDF.enCours=pr;return pr}
+/* partager seulement sur téléphone ou tablette ; sur ordinateur, téléchargement classique */
+function surMobile(){return/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
 function factOffrir(file){
-  if(navigator.canShare&&navigator.canShare({files:[file]})){return navigator.share({files:[file],title:file.name}).catch(e=>{if(e&&e.name==="AbortError")return;factOuvrir(file)})}
+  if(surMobile()&&navigator.canShare&&navigator.canShare({files:[file]})){return navigator.share({files:[file],title:file.name}).catch(e=>{if(e&&e.name==="AbortError")return;factOuvrir(file)})}
   factOuvrir(file)}
-function factOuvrir(file){const u=URL.createObjectURL(file);const a=document.createElement("a");a.href=u;a.download=file.name;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},60000)}
+function factOuvrir(file){const u=URL.createObjectURL(file);const a=document.createElement("a");a.href=u;a.download=file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},60000)}
 async function factPdfDl(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;
   if(FPDF.file&&FPDF.key===factCle(v)){factOffrir(FPDF.file);return}
   const t="Télécharger le PDF";b.disabled=true;b.textContent="Préparation du PDF…";
   try{await factPreparer();b.disabled=false;b.textContent="PDF prêt : appuie pour l'enregistrer";b.classList.add("pret");
     /* sur ordinateur le téléchargement part tout de suite ; sur iPhone il faut un nouvel appui */
-    if(!(navigator.canShare&&FPDF.file&&navigator.canShare({files:[FPDF.file]}))){factOuvrir(FPDF.file);b.textContent=t}}
+    if(!(surMobile()&&navigator.canShare&&FPDF.file&&navigator.canShare({files:[FPDF.file]}))){factOuvrir(FPDF.file);b.textContent=t;b.classList.remove("pret")}}
   catch(e){b.disabled=false;b.textContent=t;toast("Le PDF n'a pas pu être créé ("+String(e&&e.message||e).slice(0,80)+")")}}
 async function factMail(b){
   const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!v.email)return;
