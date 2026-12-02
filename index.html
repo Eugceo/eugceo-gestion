@@ -51,7 +51,7 @@ img{max-width:100%}[hidden]{display:none!important}
 .line.tr{grid-template-columns:minmax(0,1fr) 5.2em 0 auto}
 .line.tr .trLib{grid-column:1/-1;grid-row:2}
 .line.mt{grid-template-columns:minmax(0,1fr) 4.2em auto auto}
-.line.av{grid-template-columns:minmax(0,1fr) 6.5em auto}
+.line.av{grid-template-columns:minmax(0,1fr) 5.5em 9em auto}
 .line select,.line input{padding:8px 8px;font-size:15px}
 .line .u{color:var(--muted);font-size:13px}
 .line .rm{padding:6px;color:var(--muted)}
@@ -366,6 +366,7 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}button.til
 @media (min-width:640px){.acts{grid-template-columns:repeat(4,minmax(0,1fr))}.hub{grid-template-columns:repeat(2,minmax(0,1fr))}.acts.small{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:1024px){body[data-tab="accueil"] #view>.full{grid-column:1/-1}.hub{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* ===== fiche de prix : cases à cocher ===== */
+.iv-regl-t{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#a08a5a}
 .iv-pay{margin:18px 0 6px;padding:14px 16px;border:1px solid #d9cfc0;border-radius:6px;background:#faf7f2}.iv-pay-g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}.iv-pay-g b{font-size:12.5px;letter-spacing:.04em}.iv-pay-cb{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.iv-pay-cb img{width:92px;height:92px;flex:none;image-rendering:pixelated}.iv-pay a{color:#5e4c42;word-break:break-all}@media(max-width:520px){.iv-pay-g{grid-template-columns:1fr}}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.gal-i{display:flex;flex-direction:column;gap:4px}.gal-th{aspect-ratio:4/5;border-radius:10px;background:#1a1714 center/cover no-repeat;position:relative;border:1px solid var(--hair)}.gal-th i{position:absolute;inset:auto auto 8px 8px;color:#fff;font-style:normal;background:rgba(0,0,0,.5);border-radius:99px;padding:2px 8px;font-size:12px}.gal-a{display:flex;flex-wrap:wrap;gap:4px}.gal-a .sitebtn{font-size:12px;padding:4px 8px}.act.off{opacity:.45}
 .vis-fx{border:1px solid var(--hair);border-radius:12px;padding:10px 12px;margin:4px 0 14px}.vis-fx summary{cursor:pointer;font-weight:600;padding:4px 0}.vis-fx[open] summary{margin-bottom:10px}
@@ -1956,9 +1957,9 @@ function readLines(){
   const matieres=[...document.querySelectorAll("#mtLines .line")].map(l=>{const sel=l.querySelector(".mtId");const o=sel.selectedOptions[0];const mm=S.matieres.find(x=>x.id===sel.value);return{id:sel.value,nom:mm?mm.nom:(o?o.textContent:""),prix:mm?n(mm.prix):n(o&&o.dataset.prix),qte:n(l.querySelector(".mtQ").value)}}).filter(x=>x.id&&x.qte>0);
   return{travaux,matieres};
 }
-function avLine(x){x=x||{};return`<div class="line av"><select class="avMoyen" aria-label="Moyen">${L.paiements.map(o=>`<option${o===(x.moyen||"Espèces")?" selected":""}>${esc(o)}</option>`).join("")}</select><input class="avM" inputmode="decimal" placeholder="€" value="${x.montant===""||x.montant==null?"":String(x.montant).replace(".",",")}" aria-label="Montant"><button type="button" class="linkbtn rm" data-act="line-rm" aria-label="Retirer">✕</button></div>`}
-function readAv(){return[...document.querySelectorAll("#avLines .line")].map(l=>({moyen:l.querySelector(".avMoyen").value,montant:n(l.querySelector(".avM").value)})).filter(x=>x.montant>0)}
-function detailAv(v){return Array.isArray(v.avanceDetail)&&v.avanceDetail.length?v.avanceDetail.map(x=>eur(n(x.montant))+" "+String(x.moyen||"").toLowerCase()).join(" + "):""}
+function avLine(x){x=x||{};return`<div class="line av"><select class="avMoyen" aria-label="Moyen">${L.paiements.map(o=>`<option${o===(x.moyen||"Espèces")?" selected":""}>${esc(o)}</option>`).join("")}</select><input class="avM" inputmode="decimal" placeholder="€" value="${x.montant===""||x.montant==null?"":String(x.montant).replace(".",",")}" aria-label="Montant"><input class="avD" type="date" value="${esc(x.date||"")}" aria-label="Date (vide = date du versement)" title="Date de ce paiement (vide = date du versement)"><button type="button" class="linkbtn rm" data-act="line-rm" aria-label="Retirer">✕</button></div>`}
+function readAv(){return[...document.querySelectorAll("#avLines .line")].map(l=>{const d=(l.querySelector(".avD")||{}).value||"";return{moyen:l.querySelector(".avMoyen").value,montant:n(l.querySelector(".avM").value),...(d?{date:d}:{})}}).filter(x=>x.montant>0)}
+function detailAv(v){return Array.isArray(v.avanceDetail)&&v.avanceDetail.length?v.avanceDetail.map(x=>eur(n(x.montant))+" "+String(x.moyen||"").toLowerCase()+(x.date&&x.date!==v.avanceDate?" le "+dfr(x.date):"")).join(" + "):""}
 function portHintDep(){const k=rdvCfg().km;return`Chez la cliente : <input id="kmDep" inputmode="decimal" placeholder="km" aria-label="Distance en km" style="width:5em;padding:4px 6px;font-size:14px;display:inline-block"> km → ${n(k.forfait)>0?"forfait "+eur(n(k.forfait)):eur(n(k.prix))+" par tranche de "+esc(k.tranche)+" km"+(k.allerRetour?" (aller-retour)":"")}. Vide si c'est à Cesson.`}
 function fVente(d){
   const paid=d.statut||"Payée";
@@ -1995,7 +1996,7 @@ function fVente(d){
   <fieldset><legend>Avance versée</legend>
     ${F("avanceType","Type d'avance",sel("avanceType",["Aucune","Acompte","Arrhes"],d.avanceType||"Aucune"),"Acompte : la vente est ferme, la cliente doit tout payer. Arrhes : elle peut annuler en les perdant (statut « Annulée »).")}
     <div class="two">${F("avanceMontant","Montant (€)",money("avanceMontant",d.avanceMontant))}${F("avanceDate","Date du versement",dateI("avanceDate",d.avanceDate))}</div>
-    <div class="field"><span class="lbl">Payée comment ?</span><span class="hint">Si l'avance a été payée en plusieurs fois ou de plusieurs façons (ex. 35 € en espèces + 65 € par virement), détaille ici : le montant se calcule tout seul.</span><div class="lines" id="avLines">${(Array.isArray(d.avanceDetail)?d.avanceDetail:[]).map(avLine).join("")}</div><button type="button" class="linkbtn addline" data-act="av-add">+ Ajouter un moyen de paiement</button></div>
+    <div class="field"><span class="lbl">Payée comment ?</span><span class="hint">Si l'avance a été payée en plusieurs fois ou de plusieurs façons (ex. 35 € en espèces + 65 € par virement), détaille ici : le montant se calcule tout seul. Date vide = date du versement. Le dernier paiement qui solde la vente ne se met pas ici : passe la vente en « Payée » avec sa date et son moyen de paiement.</span><div class="lines" id="avLines">${(Array.isArray(d.avanceDetail)?d.avanceDetail:[]).map(avLine).join("")}</div><button type="button" class="linkbtn addline" data-act="av-add">+ Ajouter un moyen de paiement</button></div>
   </fieldset>
   <details class="more"${d.adresse||d.ville||d.email||d.telephone?" open":""}><summary>Coordonnées et adresse pour la facture</summary><div>
     <div class="two">${F("email","E-mail",inp("email",d.email,'type="email" autocomplete="off"'))}${F("telephone","Téléphone",inp("telephone",d.telephone,'type="tel"'))}</div>
@@ -2649,7 +2650,7 @@ function nextFacture(date){const y=(date||today()).slice(0,4);return nextRef("ve
 function inExercice(d){const s=soc();return d&&d>=s.debutExercice&&d<=s.finExercice}
 function encaissements(v){
   const out=[];const t=venteTotal(v);const av=v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0;
-  const avs=d=>{const det=Array.isArray(v.avanceDetail)?v.avanceDetail.filter(x=>n(x.montant)>0):[];if(det.length)det.forEach(x=>out.push({d,m:n(x.montant),moyen:x.moyen}));else out.push({d,m:av,moyen:v.avanceMoyen||v.paiement})};
+  const avs=d=>{const det=Array.isArray(v.avanceDetail)?v.avanceDetail.filter(x=>n(x.montant)>0):[];if(det.length)det.forEach(x=>out.push({d:x.date||d,m:n(x.montant),moyen:x.moyen,av:1}));else out.push({d,m:av,moyen:v.avanceMoyen||v.paiement,av:1})};
   if(v.statut==="Payée"){if(av){avs(v.avanceDate||v.date);out.push({d:v.dateEncaissement||v.date,m:r2(t-av),moyen:v.paiement})}else out.push({d:v.dateEncaissement||v.date,m:t,moyen:v.paiement})}
   else if(v.statut==="En attente de paiement"||(v.statut==="Annulée"&&v.avanceType==="Arrhes")){if(av)avs(v.avanceDate||v.date)}
   return out;
@@ -3270,7 +3271,7 @@ function pFacture(id){
     ${n(v.port)?`<tr><td>${p&&isPrestation(p)?"Frais de déplacement":"Frais de livraison"}</td><td></td><td></td><td class="r num">${eur(n(v.port))}</td></tr>`:""}
     ${n(v.remise)?`<tr><td>Remise${v.codePromo?" (code "+esc(v.codePromo)+")":v.cagnotteCode?" (cagnotte)":""}</td><td></td><td></td><td class="r num">− ${eur(n(v.remise))}</td></tr>`:""}</tbody></table>
    <div class="iv-total"><span>Total${s.tva==="Oui"?" TTC":""}</span><b class="num">${eur(tot)}</b></div>
-   ${av||!paid?`<div class="iv-sub">${av?`<div><span>${esc(v.avanceType)} versé${v.avanceType==="Arrhes"?"es":""} le ${dfr(v.avanceDate||v.date)}${detailAv(v)?`<span class="iv-mini">${esc(detailAv(v))}</span>`:""}</span><span class="num">− ${eur(av)}</span></div>`:""}<div class="iv-reste"><span>Reste à payer</span><span class="num">${eur(reste)}</span></div></div>`:""}
+   ${av||!paid?`<div class="iv-sub">${(()=>{const E=encaissements(v).filter(x=>n(x.m)>0);if(!E.length)return"";return`<div class="iv-regl-t"><span>Règlements</span><span></span></div>`+E.map(x=>`<div><span>${x.av?esc(v.avanceType==="Arrhes"?"Arrhes":"Acompte"):"Solde"} versé${x.av&&v.avanceType==="Arrhes"?"es":""} le ${dfr(x.d)}${x.moyen?`<span class="iv-mini">${esc(String(x.moyen).toLowerCase())}</span>`:""}</span><span class="num">− ${eur(n(x.m))}</span></div>`).join("")})()}<div class="iv-reste"><span>Reste à payer</span><span class="num">${eur(reste)}</span></div></div>`:""}
    ${factPayBloc(v,s,reste)}
    <p class="iv-merci">Merci pour votre confiance.</p>
    <footer class="iv-f"><div class="iv-rule"></div>
