@@ -3252,7 +3252,7 @@ function pFacture(id){
   const poseTxt=poseH?`Durée de la pose : ${hTxt(poseH)}.`:"";
   const tvaLine=s.tva==="Oui"?"":"TVA non applicable, article 293 B du CGI";
   const reste=paid?0:Math.max(0,r2(tot-av));
-  setTimeout(()=>{if(factAPayer(v)&&!v.payToken)assurerJeton(v).then(t=>{if(t&&S.page==="facture")render()});qrRemplir()},0);
+  setTimeout(()=>{if(factAPayer(v)&&!v.payToken){assurerJeton(v).then(t=>{if(t&&S.page==="facture")render()});return}qrRemplir().then(()=>setTimeout(()=>{const p=factPreparer();if(p)p.catch(()=>{})},400))},0);
   return`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
     <button class="linkbtn back" data-act="page" data-p="factures">‹ Retour</button>
     <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" style="width:auto" data-act="fact-pdf" data-id="${esc(v.id)}">Télécharger le PDF</button><button class="btn ghost" style="width:auto" data-act="print">Imprimer</button></span></div>
@@ -3418,14 +3418,24 @@ async function facturePdf(){
     return pdf}finally{box.remove()}
 }
 function nomFacture(v){return"Facture_"+String(v.numero||"EUGCEO").replace(/[^A-Za-z0-9-]/g,"_")+".pdf"}
-async function factPdfDl(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const t=b.textContent;b.textContent="Préparation…";
-  let pdf;try{pdf=await facturePdf()}catch(e){console.error(e);toast("Le PDF n'a pas pu être créé ("+String(e&&e.message||e).slice(0,80)+")");b.disabled=false;b.textContent=t;return}
-  try{const blob=pdf.output("blob");const file=new File([blob],nomFacture(v),{type:"application/pdf"});
-    /* sur téléphone : feuille de partage (Enregistrer dans Fichiers, WhatsApp, Mail…) */
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nomFacture(v)})}catch(e){if(e&&e.name!=="AbortError")throw e}}
-    else{const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=nomFacture(v);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000)}
-  }catch(e){console.error(e);try{window.open(URL.createObjectURL(pdf.output("blob")),"_blank")}catch(_){toast("Le PDF est prêt mais n'a pas pu s'ouvrir ("+String(e&&e.message||e).slice(0,60)+")")}}
-  finally{b.disabled=false;b.textContent=t}}
+/* PDF préparé à l'avance : sur iPhone, la feuille « Enregistrer dans Fichiers » ne s'ouvre que si l'appui sur le bouton la lance tout de suite */
+const FPDF={key:"",file:null,enCours:null};
+function factCle(v){return v?v.id+"|"+(v.modifieLe||"")+"|"+(v.payToken||"")+"|"+v.statut:""}
+function factPreparer(){if(S.page!=="facture")return null;const v=S.ventes.find(x=>x.id===S.pageId);if(!v||!$("#invoice"))return null;const k=factCle(v);
+  if(FPDF.key===k&&(FPDF.file||FPDF.enCours))return FPDF.enCours||Promise.resolve(FPDF.file);
+  FPDF.key=k;FPDF.file=null;const pr=(async()=>{try{const pdf=await facturePdf();const f=new File([pdf.output("blob")],nomFacture(v),{type:"application/pdf"});if(FPDF.key===k)FPDF.file=f;return f}catch(e){console.error(e);if(FPDF.key===k)FPDF.key="";throw e}finally{if(FPDF.key===k)FPDF.enCours=null;const bt=document.querySelector("[data-act=fact-pdf]");if(bt&&FPDF.file)bt.textContent="Télécharger le PDF"}})();
+  FPDF.enCours=pr;return pr}
+function factOffrir(file){
+  if(navigator.canShare&&navigator.canShare({files:[file]})){return navigator.share({files:[file],title:file.name}).catch(e=>{if(e&&e.name==="AbortError")return;factOuvrir(file)})}
+  factOuvrir(file)}
+function factOuvrir(file){const u=URL.createObjectURL(file);const a=document.createElement("a");a.href=u;a.download=file.name;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},60000)}
+async function factPdfDl(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;
+  if(FPDF.file&&FPDF.key===factCle(v)){factOffrir(FPDF.file);return}
+  const t="Télécharger le PDF";b.disabled=true;b.textContent="Préparation du PDF…";
+  try{await factPreparer();b.disabled=false;b.textContent="PDF prêt : appuie pour l'enregistrer";b.classList.add("pret");
+    /* sur ordinateur le téléchargement part tout de suite ; sur iPhone il faut un nouvel appui */
+    if(!(navigator.canShare&&FPDF.file&&navigator.canShare({files:[FPDF.file]}))){factOuvrir(FPDF.file);b.textContent=t}}
+  catch(e){b.disabled=false;b.textContent=t;toast("Le PDF n'a pas pu être créé ("+String(e&&e.message||e).slice(0,80)+")")}}
 async function factMail(b){
   const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!v.email)return;
   if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer l'envoi à "+v.email;return}
