@@ -388,17 +388,21 @@ Deno.serve(async (req: Request) => {
         envoyeLe: now,
         paiementId: s.id,
         montant: P.total,
-        message: `Solde payé en ligne : ${eur(P.total)}${
-          P.numero ? " (facture " + P.numero + ")" : ""
-        }. La création peut être expédiée.`,
+        message: P.origine === "facture"
+          ? `Facture réglée en ligne : ${eur(P.total)}${P.numero ? " (facture " + P.numero + ")" : ""}.`
+          : `Solde payé en ligne : ${eur(P.total)}${
+            P.numero ? " (facture " + P.numero + ")" : ""
+          }. La création peut être expédiée.`,
       },
     });
     await mail(
       email,
-      "EUGCEO · Solde reçu",
-      `Bonjour ${prenom},\n\nNous avons bien reçu le solde de ${
-        eur(P.total)
-      }. Votre création part très vite, nous vous envoyons le suivi dès l'expédition.\n\nÀ très vite,\nEUGCEO`,
+      P.origine === "facture" ? "EUGCEO · Paiement reçu" : "EUGCEO · Solde reçu",
+      P.origine === "facture"
+        ? `Bonjour ${prenom},\n\nNous avons bien reçu votre paiement de ${eur(P.total)}${P.numero ? " pour la facture " + P.numero : ""}. Merci !\n\nÀ très vite,\nEUGCEO`
+        : `Bonjour ${prenom},\n\nNous avons bien reçu le solde de ${
+          eur(P.total)
+        }. Votre création part très vite, nous vous envoyons le suivi dès l'expédition.\n\nÀ très vite,\nEUGCEO`,
     );
     await mail(
       "contact@eugceo.fr",

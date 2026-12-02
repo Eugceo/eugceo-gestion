@@ -366,6 +366,7 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}button.til
 @media (min-width:640px){.acts{grid-template-columns:repeat(4,minmax(0,1fr))}.hub{grid-template-columns:repeat(2,minmax(0,1fr))}.acts.small{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:1024px){body[data-tab="accueil"] #view>.full{grid-column:1/-1}.hub{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* ===== fiche de prix : cases à cocher ===== */
+.iv-pay{margin:18px 0 6px;padding:14px 16px;border:1px solid #d9cfc0;border-radius:6px;background:#faf7f2}.iv-pay-g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}.iv-pay-g b{font-size:12.5px;letter-spacing:.04em}.iv-pay-cb{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.iv-pay-cb img{width:92px;height:92px;flex:none;image-rendering:pixelated}.iv-pay a{color:#5e4c42;word-break:break-all}@media(max-width:520px){.iv-pay-g{grid-template-columns:1fr}}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.gal-i{display:flex;flex-direction:column;gap:4px}.gal-th{aspect-ratio:4/5;border-radius:10px;background:#1a1714 center/cover no-repeat;position:relative;border:1px solid var(--hair)}.gal-th i{position:absolute;inset:auto auto 8px 8px;color:#fff;font-style:normal;background:rgba(0,0,0,.5);border-radius:99px;padding:2px 8px;font-size:12px}.gal-a{display:flex;flex-wrap:wrap;gap:4px}.gal-a .sitebtn{font-size:12px;padding:4px 8px}.act.off{opacity:.45}
 .vis-fx{border:1px solid var(--hair);border-radius:12px;padding:10px 12px;margin:4px 0 14px}.vis-fx summary{cursor:pointer;font-weight:600;padding:4px 0}.vis-fx[open] summary{margin-bottom:10px}
 .lotrow{display:grid;grid-template-columns:repeat(var(--n,3),1fr) auto;gap:8px;align-items:center;margin-bottom:10px;padding:10px;border:1px solid var(--hair);border-radius:12px}.lotrow select{min-width:0;width:100%}.lotrow .lotM{grid-column:1/-1}
@@ -2528,7 +2529,7 @@ function codeCouleur(nom){const c=refCouleurs().find(x=>x.nom===nom);return c?c.
 function bonusCouleur(nom){if(!nom||nom==="Naturelle")return 0;const c=refCouleurs().find(x=>x.nom===nom);if(c)return n(c.bonus);return (BONUS["Couleur spéciale"][nom])||0}
 
 /* ---------- société ---------- */
-const DEF_SOCIETE={denomination:"EUGCEO",forme:"SASU",capital:1000,adresse:"",cpVille:"",siren:"",villeRcs:"",tvaIntra:"",president:"",email:"",site:"",iban:"",
+const DEF_SOCIETE={denomination:"EUGCEO",forme:"SASU",capital:1000,adresse:"",cpVille:"",siren:"",villeRcs:"",tvaIntra:"",president:"",email:"",site:"",iban:"",bic:"",titulaire:"",
   debutExercice:"2026-10-12",finExercice:"2027-12-31",banqueDebut:0,tva:"Non",tauxTva:0.2,isTauxReduit:0.15,isPlafond:42500,isTauxNormal:0.25,
   conditions:"Paiement à réception de la facture.",mention:""};
 function soc(){return{...DEF_SOCIETE,...(S.societe||{})}}
@@ -3225,6 +3226,20 @@ function pFactures(){
   const rows=vs.map(v=>`<button class="row" data-act="facture" data-id="${esc(v.id)}"><span class="t">${esc(v.numero)} · ${esc(v.client)}</span><span class="v num">${eur(venteTotal(v))}</span><span class="s">${dfr(v.date)} · ${esc(v.statut)}</span></button>`).join("");
   return`${pageHead("Factures","Une facture par vente, numérotée automatiquement à l'enregistrement.")}<div class="list">${rows||`<div class="empty">Aucune facture. Elles apparaissent dès qu'une vente est enregistrée.</div>`}</div>`;
 }
+/* lien de paiement de la facture : jeton secret enregistré sur la vente, page eugceo.fr/#/regler/<jeton> */
+const PAY_SITE="https://eugceo.fr/#/regler/";
+function factAPayer(v){if(!v||v.statut!=="En attente de paiement")return 0;const av=v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0;return Math.max(0,r2(venteTotal(v)-av))}
+async function assurerJeton(v){if(!v||v.payToken||!(db&&canWrite)||!factAPayer(v))return v&&v.payToken;
+  const a=new Uint8Array(18);crypto.getRandomValues(a);const t=[...a].map(x=>x.toString(36).padStart(2,"0")).join("").slice(0,28);
+  try{await db.collection("ventes").doc(v.id).update({payToken:t});v.payToken=t;return t}catch(_){return""}}
+function ibanEspaces(x){return String(x||"").replace(/\s+/g,"").replace(/(.{4})/g,"$1 ").trim()}
+async function qrRemplir(){const els=[...document.querySelectorAll("img[data-qr]")];if(!els.length)return;try{await loadLib("vendor/qrcode.js",()=>window.qrcode)}catch(_){return}
+  els.forEach(el=>{try{const q=qrcode(0,"M");q.addData(el.dataset.qr);q.make();el.src=q.createDataURL(5,2);el.hidden=false}catch(_){}})}
+function factPayBloc(v,s,reste){if(!(reste>0)||v.statut!=="En attente de paiement")return"";const url=v.payToken?PAY_SITE+v.payToken:"";const t=s.titulaire||s.denomination||"EUGCEO";
+  const avOk=v.avanceType&&v.avanceType!=="Aucune"&&n(v.avanceMontant)>0;
+  return`<section class="iv-pay"><div class="iv-lbl">Régler ${avOk?"le reste":"la facture"} : ${eur(reste)}</div>
+   <div class="iv-pay-g">${s.iban?`<div><b>Par virement</b><div class="iv-small">Titulaire : ${esc(t)}<br>IBAN : ${esc(ibanEspaces(s.iban))}${s.bic?`<br>BIC : ${esc(s.bic)}`:""}<br>Référence : ${esc(v.numero||"")}</div></div>`:""}
+   ${url?`<div class="iv-pay-cb"><div><b>Par carte, en ligne</b><div class="iv-small">Scannez le code ou ouvrez :<br><a data-paylink href="${esc(url)}">${esc(url.replace(/^https:\/\//,""))}</a></div></div><img data-qr="${esc(url)}" alt="" hidden></div>`:(db&&canWrite?`<div class="iv-small noprint">Lien de paiement en préparation…</div>`:"")}</div></section>`}
 function pFacture(id){
   const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Facture")+`<div class="empty">Vente introuvable.</div>`;
   const s=soc();const p=prod(v.produitId);const q=Math.max(1,n(v.quantite)||1);const tot=venteTotal(v);
@@ -3237,6 +3252,7 @@ function pFacture(id){
   const poseTxt=poseH?`Durée de la pose : ${hTxt(poseH)}.`:"";
   const tvaLine=s.tva==="Oui"?"":"TVA non applicable, article 293 B du CGI";
   const reste=paid?0:Math.max(0,r2(tot-av));
+  setTimeout(()=>{if(factAPayer(v)&&!v.payToken)assurerJeton(v).then(t=>{if(t&&S.page==="facture")render()});qrRemplir()},0);
   return`<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
     <button class="linkbtn back" data-act="page" data-p="factures">‹ Retour</button>
     <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" style="width:auto" data-act="fact-pdf" data-id="${esc(v.id)}">Télécharger le PDF</button><button class="btn ghost" style="width:auto" data-act="print">Imprimer</button></span></div>
@@ -3255,9 +3271,10 @@ function pFacture(id){
     ${n(v.remise)?`<tr><td>Remise${v.codePromo?" (code "+esc(v.codePromo)+")":v.cagnotteCode?" (cagnotte)":""}</td><td></td><td></td><td class="r num">− ${eur(n(v.remise))}</td></tr>`:""}</tbody></table>
    <div class="iv-total"><span>Total${s.tva==="Oui"?" TTC":""}</span><b class="num">${eur(tot)}</b></div>
    ${av||!paid?`<div class="iv-sub">${av?`<div><span>${esc(v.avanceType)} versé${v.avanceType==="Arrhes"?"es":""} le ${dfr(v.avanceDate||v.date)}${detailAv(v)?`<span class="iv-mini">${esc(detailAv(v))}</span>`:""}</span><span class="num">− ${eur(av)}</span></div>`:""}<div class="iv-reste"><span>Reste à payer</span><span class="num">${eur(reste)}</span></div></div>`:""}
+   ${factPayBloc(v,s,reste)}
    <p class="iv-merci">Merci pour votre confiance.</p>
    <footer class="iv-f"><div class="iv-rule"></div>
-    ${paid?"":`${s.conditions?`<p>${esc(s.conditions)}</p>`:""}${s.iban?`<p>IBAN : ${esc(s.iban)}</p>`:""}`}
+    ${paid?"":`${s.conditions?`<p>${esc(s.conditions)}</p>`:""}${s.iban&&!(reste>0&&v.statut==="En attente de paiement")?`<p>IBAN : ${esc(ibanEspaces(s.iban))}${s.bic?" · BIC "+esc(s.bic):""}</p>`:""}`}
     <p>${esc(s.denomination)} · ${esc(s.forme)} au capital de ${eur(n(s.capital))} · ${esc(s.adresse)}, ${esc(s.cpVille)}</p>
     <p>SIREN ${esc(s.siren)} · RCS ${esc(s.villeRcs)}${s.tvaIntra?" · TVA "+esc(s.tvaIntra):""}${tvaLine?" · "+tvaLine:""}</p>
     <p>${esc(s.email)}${s.site?" · "+esc(s.site):""}</p>
@@ -3276,6 +3293,7 @@ function pSociete(){
    ${f("president","Président(e)")}
    <div class="two">${f("email","E-mail")}${f("site","Site internet")}</div>
    ${f("iban","IBAN","Celui du compte Qonto (commence par FR76). Affiché sur les factures pas encore payées.",'autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="FR76 …"')}
+   <div class="two">${f("bic","BIC","Sur ton RIB Qonto (en général QNTOFRP1XXX).",'autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="QNTOFRP1XXX"')}${f("titulaire","Titulaire du compte","Vide = la dénomination de la société.")}</div>
    <fieldset><legend>Exercice</legend><div class="two">${f("debutExercice","Début","",'type="date"')}${f("finExercice","Fin","",'type="date"')}</div>${f("banqueDebut","Argent en banque au début (€)","0 pour le premier exercice.",'inputmode="decimal"')}</fieldset>
    <fieldset><legend>Factures</legend>${f("conditions","Conditions de paiement")}${f("mention","Mention en bas de facture")}</fieldset>
    <p class="err" id="socMsg" hidden></p>
@@ -3390,11 +3408,13 @@ function loadLib(src,ok){return ok()?Promise.resolve():new Promise((res,rej)=>{c
 async function facturePdf(){
   await loadLib("vendor/html2canvas.min.js",()=>window.html2canvas);await loadLib("vendor/jspdf.umd.min.js",()=>window.jspdf);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  {const id=(document.querySelector("[data-act=fact-pdf]")||{}).dataset;const v=id&&S.ventes.find(x=>x.id===id.id);if(v&&factAPayer(v)&&!v.payToken){await assurerJeton(v);render();await new Promise(r=>setTimeout(r,60))}await qrRemplir()}
   const src=$("#invoice");const box=document.createElement("div");box.style.cssText="position:fixed;left:-10000px;top:0;width:794px;background:#fff";
   const c=src.cloneNode(true);c.removeAttribute("id");c.style.cssText="border:0;border-radius:0;padding:56px 60px 40px;min-height:1123px;box-sizing:border-box";box.appendChild(c);document.body.appendChild(box);
   try{let cv;try{cv=await html2canvas(c,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false})}catch(e1){console.warn("pdf x2",e1);cv=await html2canvas(c,{scale:1.25,backgroundColor:"#ffffff",useCORS:true,logging:false})}
     const pdf=new jspdf.jsPDF({unit:"pt",format:"a4"});const W=595.28,H=841.89;const h=cv.height*W/cv.width;const img=cv.toDataURL("image/jpeg",0.92);
     let y=0;pdf.addImage(img,"JPEG",0,0,W,h);while(h-y>H+2){y+=H;pdf.addPage();pdf.addImage(img,"JPEG",0,-y,W,h)}
+    {const k=W/c.offsetWidth,r0=c.getBoundingClientRect();c.querySelectorAll("[data-paylink],img[data-qr]").forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const url=el.getAttribute("href")||el.dataset.qr;const yy=(r.top-r0.top)*k;const pg=Math.floor(yy/H);pdf.setPage(pg+1);pdf.link((r.left-r0.left)*k,yy-pg*H,r.width*k,r.height*k,{url})});pdf.setPage(1)}
     return pdf}finally{box.remove()}
 }
 function nomFacture(v){return"Facture_"+String(v.numero||"EUGCEO").replace(/[^A-Za-z0-9-]/g,"_")+".pdf"}
@@ -3413,7 +3433,8 @@ async function factMail(b){
   try{const pdf=await facturePdf();const content=pdf.output("datauristring").split(",")[1];
     const tot=venteTotal(v);const paid=v.statut==="Payée";const reste=paid?0:Math.max(0,r2(tot-(v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0)));
     const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];
-    const text=`Bonjour ${prenom},\n\nVous trouverez ci-joint votre facture n° ${v.numero||""} d'un montant de ${eur(tot)}.${paid?"\nElle est entièrement réglée, merci.":reste?"\nReste à payer : "+eur(reste)+".":""}\n\nMerci pour votre confiance,\nEUGCEO`;
+    const s0=soc();const lien=v.payToken&&factAPayer(v)?PAY_SITE+v.payToken:"";
+    const text=`Bonjour ${prenom},\n\nVous trouverez ci-joint votre facture n° ${v.numero||""} d'un montant de ${eur(tot)}.${paid?"\nElle est entièrement réglée, merci.":reste?"\nReste à payer : "+eur(reste)+"."+(lien?"\n\nPour régler par carte : "+lien:"")+(s0.iban&&v.statut==="En attente de paiement"?"\nPar virement : IBAN "+ibanEspaces(s0.iban)+(s0.bic?", BIC "+s0.bic:"")+", référence "+(v.numero||""):""):""}\n\nMerci pour votre confiance,\nEUGCEO`;
     await sendMail({to:v.email,subject:"EUGCEO · Votre facture "+(v.numero||""),text,attachments:[{filename:nomFacture(v),content}]});
     try{await db.collection("ventes").doc(v.id).update({factureEnvoyeeLe:new Date().toISOString(),factureEnvoyeeA:v.email})}catch(_){}
     toast("Facture envoyée à "+v.email);

@@ -443,6 +443,73 @@ Deno.serve(async (req: Request) => {
       });
       return json(req, { url: s.url });
     }
+    /* ---------- reste d'une facture (lien imprimé sur la facture, sans connexion) ---------- */
+    if (b?.type === "facture") {
+      const token = String(b.token || "");
+      if (token.length < 20) return json(req, { error: "invalide" }, 400);
+      const { data: rows } = await admin.from("ventes").select("id,data").eq(
+        "data->>payToken",
+        token,
+      ).limit(1);
+      const v: any = rows && rows[0];
+      if (!v) return json(req, { error: "introuvable" }, 404);
+      const d: any = v.data;
+      const q = Math.max(1, num(d.quantite) || 1);
+      const total = r2(
+        q * num(d.prixTTC) + num(d.supplements) - num(d.remise) + num(d.port),
+      );
+      const av = d.avanceType && d.avanceType !== "Aucune"
+        ? num(d.avanceMontant)
+        : 0;
+      const reste = r2(total - av);
+      if (d.statut !== "En attente de paiement" || !(reste > 0)) {
+        return json(req, { error: "rien_a_payer" }, 409);
+      }
+      const params: any = {
+        mode: "payment",
+        locale: "fr",
+        expires_at: expires,
+        success_url: `${SITE}/#/regler/${encodeURIComponent(token)}?ok=1`,
+        cancel_url: `${SITE}/#/regler/${encodeURIComponent(token)}`,
+        line_items: {
+          0: {
+            price_data: {
+              currency: "eur",
+              unit_amount: cents(reste),
+              product_data: {
+                name: `${av > 0 ? "Reste à payer" : "Règlement"} · ${d.designation || "facture"}${
+                  d.numero ? " · facture " + d.numero : ""
+                }`,
+              },
+            },
+            quantity: 1,
+          },
+        },
+        metadata: { type: "solde" },
+        payment_intent_data: { description: `Facture ${d.numero || ""}` },
+      };
+      if (EMAIL.test(d.email || "")) params.customer_email = d.email;
+      const s = await stripeSession(params);
+      await admin.from("paiements").insert({
+        id: s.id,
+        data: {
+          type: "solde",
+          origine: "facture",
+          statut: "en_attente",
+          venteId: v.id,
+          numero: d.numero || "",
+          client: {
+            nom: d.client,
+            email: d.email || "",
+            telephone: d.telephone || "",
+          },
+          total: reste,
+          creeLe: new Date().toISOString(),
+          test: (Deno.env.get("STRIPE_SECRET_KEY") || "").startsWith("sk_test"),
+        },
+      });
+      return json(req, { url: s.url });
+    }
     /* ---------- solde d'une vente (depuis l'app, membres seulement) ---------- */
     if (b?.type === "solde") {
       const user = createClient(
