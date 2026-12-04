@@ -2974,6 +2974,7 @@ function pDevis(id){
     </div>
     ${S.dvShare&&S.dvShare.id===d.id?S.dvShare.html:""}
     ${w&&d.statut==="Envoyé"?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Refusé">La cliente refuse</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
+    ${w&&d.statut==="Accepté"&&!d.acomptePaye&&!d.venteId?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Envoyé">Annuler l'acceptation (remettre « Envoyé »)</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
     ${d.notes?`<p class="note">Notes internes : ${esc(d.notes)}</p>`:""}
   </div>
   <article class="invoice">
@@ -3003,7 +3004,7 @@ async function devisEnvoyer(id){
   render();
 }
 function waNum(t){let x=String(t).replace(/[^\d+]/g,"");if(x.startsWith("+"))return x.slice(1);if(x.startsWith("00"))return x.slice(2);if(x.startsWith("0"))return"33"+x.slice(1);return x}
-async function devisStatut(id,st){try{await db.collection("devis").doc(id).update({statut:st,modifieLe:new Date().toISOString()});toast("Devis : "+st.toLowerCase())}catch(e){toast(dbErr(e))}}
+async function devisStatut(id,st){try{const d=(S.devis||[]).find(x=>x.id===id)||{};await db.collection("devis").doc(id).update({statut:st,modifieLe:new Date().toISOString(),...(d.statut==="Accepté"&&st==="Envoyé"?{accepteLe:null,acceptePar:null}:{})});toast("Devis : "+st.toLowerCase())}catch(e){toast(dbErr(e))}}
 
 /* ---------- e-mails (réponses, devis) ---------- */
 async function sendMail(o){
