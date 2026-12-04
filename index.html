@@ -493,6 +493,52 @@ nav.tabs [data-tab][aria-current="page"]::after{background:var(--fg)}
 .aempty{padding:22px 4px;color:var(--muted);border-bottom:1px solid var(--hair);font-size:14px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .alnk{color:var(--gold)}}
 @media (max-width:899px){.aks{grid-template-columns:repeat(2,minmax(0,1fr))}.ak:nth-child(2){border-right:0}.ak:nth-child(3){padding-left:0}.ak:nth-child(n+3){border-top:1px solid var(--hair)}.acols{grid-template-columns:minmax(0,1fr)}.ah-s{max-width:none;flex-basis:100%}}
+
+/* ===== Nouveau design, toutes les rubriques ===== */
+h2,section>h2,main h2,.pagehead h2{font-family:var(--display);font-weight:600;font-size:24px;letter-spacing:0}
+.ptitle{font-family:var(--display);font-weight:600;font-size:clamp(30px,4vw,40px);line-height:1.08}
+h3{font-family:var(--display);font-weight:600}
+h3.sec,.hubg h3{font-family:var(--body);font-size:13px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:600;margin:22px 0 8px}
+.eyebrow{letter-spacing:0;text-transform:none;font-size:13px}
+.list{background:none;border:0;border-top:1px solid var(--hair);border-radius:0;box-shadow:none;overflow:visible}
+.row{padding:13px 4px;border-top:0;border-bottom:1px solid var(--hair);min-height:56px;align-content:center}
+.row:first-child{border-top:0}.row:hover{background:var(--soft)}
+.row .s{font-size:13px}
+.chip{font-size:12px;font-weight:500;padding:3px 10px}
+.tile,.card,.act,.hubt,.choice,.kv-card,.lxd,details.more,.band>span{box-shadow:none;border-color:var(--hair);border-radius:14px;background:var(--bg)}
+.tile>span:first-child{font-size:13px;letter-spacing:0;text-transform:none;color:var(--muted)}
+.tile b{font-family:var(--display);font-size:26px;font-weight:600}
+.act.main{background:var(--fg);border-color:var(--fg);color:var(--bg)}.act.main b{color:var(--bg)}.act.main span{color:var(--bg);opacity:.75}
+.act:hover,.hubt:hover,button.card:hover,button.tile:hover,.choice:hover{border-color:var(--muted);transform:none}
+.hero{background:none;color:var(--fg);border-radius:0;box-shadow:none;border-top:1px solid var(--fg);border-bottom:1px solid var(--hair);padding:18px 0}
+.hero::after{display:none}.hero .eyebrow{color:var(--muted)!important;letter-spacing:0}.hero small{color:var(--muted);opacity:1}
+.money-big{font-weight:600}
+.btn{border-radius:12px;letter-spacing:0;font-weight:500;padding:12px 18px}
+.btn.small{border-radius:10px}
+.field>label,.field .lbl,.field label{font-size:13px;letter-spacing:0;text-transform:none;color:var(--fg);font-weight:500}
+.field input,.field select,.field textarea,.line input,.line select,input.search,.search{border-radius:12px;background:var(--bg);border-color:var(--hair)}
+.field input:focus,.field select:focus,.field textarea:focus,.line input:focus,.line select:focus,.search:focus{border-color:var(--marron);box-shadow:0 0 0 3px rgba(94,76,66,.15)}
+fieldset{border-color:var(--hair);border-radius:14px}
+fieldset legend,legend{font-size:13px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:600}
+.preview{background:var(--soft);border:0}
+.tbl-wrap{background:none;border:0;border-radius:0}
+.tbl thead th,.bt thead th{font-size:12px;letter-spacing:0;text-transform:none;background:none;border-bottom:1px solid var(--fg)}
+.tbl tr.grp td{letter-spacing:0;text-transform:none;font-size:13px;font-weight:600}
+.bt{border:0;border-radius:0;background:none}
+.seg button{border-color:var(--hair);padding:7px 14px;font-size:14px}
+.sitebtn{border-color:var(--hair)}.sitebtn:hover,.sitebtn.on{border-color:var(--fg);color:var(--fg);background:var(--soft)}
+.cellbtn:hover b,.card .lines button:hover{color:var(--marron)}
+.sheet-head h2{font-weight:600;font-size:26px}
+.banner{border-radius:12px}
+.empty{padding:22px 4px}
+header.top h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (min-width:1024px){
+  header.top h1{font-family:var(--display);font-weight:600;font-size:34px}
+  header.top .wrap{padding-block:20px 16px}
+  .row{padding:14px 6px}
+  .sheet{width:min(600px,100vw)}
+  body[data-tab="page"] header.top h1{visibility:hidden}
+}
 </style>
 </head>
 <body>
