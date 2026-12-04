@@ -3045,7 +3045,7 @@ async function sendReply(){
 }
 async function devisMail(id){
   const d=S.devis.find(x=>x.id===id);if(!d||!S.dvShare)return;
-  const sujet="Ton devis EUGCEO "+d.numero;
+  const sujet="Votre devis EUGCEO "+d.numero;
   try{await sendMail({to:d.email,subject:sujet,text:window.__dvShare.text,devisId:id});await db.collection("devis").doc(id).update({mailLe:new Date().toISOString()});toast("Devis envoyé par e-mail")}
   catch(e){if(e&&e.code==="non_configure")location.href=mailtoUrl(d.email,sujet,window.__dvShare.text);else toast("L'envoi a échoué. Réessaie.")}
 }
@@ -3274,7 +3274,7 @@ function pFacture(id){
     <button class="linkbtn back" data-act="page" data-p="factures">‹ Retour</button>
     <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" style="width:auto" data-act="fact-pdf" data-id="${esc(v.id)}">Télécharger le PDF</button><button class="btn ghost" style="width:auto" data-act="print">Imprimer</button></span></div>
   <div class="noprint" id="factDl" style="text-align:right;margin:-4px 0 8px;font-size:13px"></div>
-  <div class="noprint" id="factMail">${v.email?`<button class="btn" data-act="fact-mail" data-id="${esc(v.id)}">Envoyer par e-mail à ${esc(v.email)}</button>`:`<p class="note">Pour l'envoyer par e-mail, ajoute l'e-mail de la cliente dans la vente (Coordonnées et adresse).</p>`}${v.factureEnvoyeeLe?`<p class="note">Envoyée le ${dfr(String(v.factureEnvoyeeLe).slice(0,10))} à ${esc(v.factureEnvoyeeA||"")}.</p>`:""}</div>
+  <div class="noprint" id="factMail">${v.email?`<button class="btn${FMAIL.id===v.id&&Date.now()-FMAIL.t<15000?" armed":""}" data-act="fact-mail" data-id="${esc(v.id)}"${FMAIL.envoi?" disabled":""}>${FMAIL.envoi?"Envoi en cours…":FMAIL.id===v.id&&Date.now()-FMAIL.t<15000?"Confirmer l'envoi à "+esc(v.email):(v.factureEnvoyeeLe?"Renvoyer":"Envoyer")+" par e-mail à "+esc(v.email)}</button>`:`<p class="note">Pour l'envoyer par e-mail, ajoute l'e-mail de la cliente dans la vente (Coordonnées et adresse).</p>`}${v.factureEnvoyeeLe?`<p class="note">Envoyée le ${dfr(String(v.factureEnvoyeeLe).slice(0,10))} à ${esc(v.factureEnvoyeeA||"")}.</p>`:""}</div>
   <article class="invoice" id="invoice">
    <header class="iv-top"><svg class="iv-ec" viewBox="29 39 42 25" aria-hidden="true"><path fill="#C4A046" d="M45.1 62H30.62Q30.52 62 30.52 61.8Q30.52 61.59 30.62 61.59Q31.78 61.59 32.37 61.42Q32.97 61.25 33.17 60.74Q33.37 60.23 33.37 59.25V43.5Q33.37 42.52 33.17 42.02Q32.97 41.53 32.37 41.34Q31.78 41.16 30.62 41.16Q30.52 41.16 30.52 40.95Q30.52 40.75 30.62 40.75H44.49Q44.83 40.75 44.83 41.06L44.9 45.34Q44.9 45.44 44.71 45.46Q44.53 45.48 44.49 45.37Q44.25 43.5 43.17 42.53Q42.08 41.57 40.31 41.57H38.58Q37.56 41.57 37.01 41.74Q36.47 41.91 36.26 42.36Q36.06 42.82 36.06 43.64V59.11Q36.06 59.93 36.25 60.39Q36.43 60.84 36.94 61.03Q37.45 61.22 38.37 61.22H40.62Q42.55 61.22 43.81 60.08Q45.07 58.94 45.55 56.83Q45.55 56.73 45.75 56.76Q45.95 56.8 45.95 56.9Q45.82 57.82 45.72 59.11Q45.61 60.4 45.61 61.49Q45.61 62 45.1 62ZM43.2 54.18Q43.2 52.72 42.37 52.02Q41.53 51.32 39.7 51.32H34.77V50.54H39.8Q41.53 50.54 42.35 49.95Q43.17 49.35 43.17 48.09Q43.17 48.03 43.35 48.03Q43.54 48.03 43.54 48.09Q43.54 49.15 43.52 49.73Q43.51 50.3 43.51 50.95Q43.51 51.73 43.56 52.51Q43.61 53.3 43.61 54.18Q43.61 54.25 43.4 54.25Q43.2 54.25 43.2 54.18ZM61.73 40.38Q63.02 40.38 64.13 40.49Q65.23 40.61 66.2 40.89Q67.17 41.16 68.05 41.6Q68.33 41.7 68.38 41.82Q68.43 41.94 68.46 42.35L68.9 46.63Q68.9 46.7 68.72 46.75Q68.53 46.8 68.5 46.67Q67.65 43.84 65.91 42.4Q64.18 40.95 61.49 40.95Q58.77 40.95 56.73 42.21Q54.69 43.47 53.54 45.77Q52.38 48.06 52.38 51.19Q52.38 53.5 53.09 55.44Q53.81 57.38 55.08 58.82Q56.36 60.27 58.04 61.05Q59.72 61.83 61.66 61.83Q64.38 61.83 66.06 60.47Q67.75 59.11 68.77 56.32Q68.84 56.22 69.01 56.25Q69.18 56.29 69.18 56.39L68.8 60.27Q68.77 60.67 68.68 60.78Q68.6 60.88 68.36 61.01Q66.63 61.8 65.05 62.12Q63.46 62.44 61.66 62.44Q58.06 62.44 55.25 61.03Q52.45 59.62 50.85 57.12Q49.25 54.62 49.25 51.32Q49.25 48.88 50.19 46.87Q51.12 44.86 52.82 43.4Q54.52 41.94 56.78 41.16Q59.04 40.38 61.73 40.38Z"/></svg><div class="iv-brand">${esc(s.denomination||"EUGCEO")}</div><div class="iv-tag">La Maison</div></header>
    <div class="iv-rule"></div>
@@ -3459,10 +3459,12 @@ async function factPdfDl(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)
     /* sur ordinateur le téléchargement part tout de suite ; sur iPhone il faut un nouvel appui */
     if(!(surMobile()&&navigator.canShare&&FPDF.file&&navigator.canShare({files:[FPDF.file]}))){factOuvrir(FPDF.file);b.textContent=t;b.classList.remove("pret")}}
   catch(e){b.disabled=false;b.textContent=t;toast("Le PDF n'a pas pu être créé ("+String(e&&e.message||e).slice(0,80)+")")}}
+const FMAIL={id:"",t:0,envoi:false};
 async function factMail(b){
-  const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!v.email)return;
-  if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer l'envoi à "+v.email;return}
-  b.disabled=true;b.textContent="Envoi en cours…";
+  const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!v.email)return;if(FMAIL.envoi)return;
+  /* deux appuis : le premier arme (gardé même si la page se redessine entre-temps) */
+  if(!(FMAIL.id===v.id&&Date.now()-FMAIL.t<15000)){FMAIL.id=v.id;FMAIL.t=Date.now();b.classList.add("armed");b.textContent="Confirmer l'envoi à "+v.email;return}
+  FMAIL.id="";FMAIL.envoi=true;const bt=()=>document.querySelector("[data-act=fact-mail]")||b;bt().disabled=true;bt().textContent="Envoi en cours…";
   try{const pdf=await facturePdf();const content=pdf.output("datauristring").split(",")[1];
     const tot=venteTotal(v);const paid=v.statut==="Payée";const reste=paid?0:Math.max(0,r2(tot-(v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0)));
     const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];
@@ -3470,8 +3472,8 @@ async function factMail(b){
     const text=`Bonjour ${prenom},\n\nVous trouverez ci-joint votre facture n° ${v.numero||""} d'un montant de ${eur(tot)}.${paid?"\nElle est entièrement réglée, merci.":reste?"\nReste à payer : "+eur(reste)+"."+(lien?"\n\nPour régler par carte : "+lien:"")+(s0.iban&&v.statut==="En attente de paiement"?"\nPar virement : IBAN "+ibanEspaces(s0.iban)+(s0.bic?", BIC "+s0.bic:"")+", référence "+(v.numero||""):""):""}\n\nMerci pour votre confiance,\nEUGCEO`;
     await sendMail({to:v.email,subject:"EUGCEO · Votre facture "+(v.numero||""),text,attachments:[{filename:nomFacture(v),content}]});
     try{await db.collection("ventes").doc(v.id).update({factureEnvoyeeLe:new Date().toISOString(),factureEnvoyeeA:v.email})}catch(_){}
-    toast("Facture envoyée à "+v.email);
-  }catch(e){console.error(e);b.disabled=false;b.classList.remove("armed");b.textContent="Envoyer par e-mail à "+v.email;toast(e&&e.code==="non_configure"?"L'envoi d'e-mails n'est pas configuré":"L'envoi n'a pas marché ("+String(e&&(e.code||e.message)||e).slice(0,60)+")")}
+    toast("Facture envoyée à "+v.email);FMAIL.envoi=false;const b2=bt();b2.disabled=false;b2.classList.remove("armed");b2.textContent="Renvoyer par e-mail à "+v.email;
+  }catch(e){console.error(e);FMAIL.envoi=false;const b2=bt();b2.disabled=false;b2.classList.remove("armed");b2.textContent="Envoyer par e-mail à "+v.email;toast(e&&e.code==="non_configure"?"L'envoi d'e-mails n'est pas configuré":"L'envoi n'a pas marché ("+String(e&&(e.code||e.message)||e).slice(0,60)+")")}
 }
 function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement("script");s.src="vendor/xlsx.full.min.js";s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 async function exportExcel(){
