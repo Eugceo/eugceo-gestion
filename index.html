@@ -573,6 +573,26 @@ header.top .status:empty{display:none}
  .vt td:nth-child(1){grid-area:1/1}.vt td:nth-child(2),.vt td:nth-child(3){display:none}.vt td:nth-child(4){grid-area:1/2;font-weight:500}.vt td:nth-child(5){grid-area:2/2;font-size:13px;color:var(--muted)}.vt td:nth-child(5):not(:empty)::before{content:"reste "}.vt td:nth-child(6){grid-area:2/1}}
 .vt.st .sq{font-family:var(--display);font-size:22px;font-weight:600}
 @media (max-width:640px){.vt.st td:nth-child(1){grid-area:1/1}.vt.st td:nth-child(2){grid-area:2/1;text-align:left;color:var(--muted);display:block}.vt.st td:nth-child(3){display:none}.vt.st td:nth-child(4){grid-area:1/2/3/3;align-self:center;font-weight:400;display:block}.vt.st td:nth-child(5){display:none}.vt.st td:nth-child(2)::before{content:none}}
+.vbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.vbar .vq{flex:1;max-width:280px;height:42px;padding:0 12px}
+.aks.a3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:899px){.aks.a3{grid-template-columns:minmax(0,1fr)}.aks.a3 .ak{border-right:0;padding-left:0;border-top:1px solid var(--hair)}.aks.a3 .ak:first-child{border-top:0}.vbar .vq{max-width:none;flex-basis:100%}}
+.mleg{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:0 0 10px}.mleg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--marron);margin-right:6px}.mleg i.o{background:var(--muted);opacity:.45}
+.mbars .mr{display:grid;grid-template-columns:52px minmax(0,1fr) 100px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair)}
+.mbars .tr{display:grid;gap:4px}.mbars i{display:block;height:10px;border-radius:5px;background:var(--marron);min-width:2px}.mbars i.o{background:var(--muted);opacity:.45}
+.mbars .r{text-align:right;font-size:14px;white-space:nowrap}
+nav.tabs .cnt{margin-left:auto;font-size:12px;background:var(--warn-bg);color:var(--warn);border-radius:20px;padding:1px 8px;font-weight:500}
+nav.tabs [aria-current="page"] .cnt{background:var(--bg);color:var(--fg)}
+@media (max-width:1023px){nav.tabs .cnt{display:none}}
+header.top .reload{display:none}
+.fiche{display:flex;flex-direction:column;gap:14px;padding-block:18px 40px}
+.fh{display:flex;justify-content:space-between;align-items:center}
+.vt.fl tbody tr{cursor:default}.vt.fl tbody tr:hover{background:none}
+@media (max-width:640px){.vt.fl thead{display:table-header-group}.vt.fl tr{display:table-row}.vt.fl td{display:table-cell;padding:10px 6px;border-bottom:1px solid var(--hair)}}
+.ftot{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--fg)}.ftot.big{font-family:var(--display);font-size:26px;font-weight:600}
+.xbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--hair);background:none;cursor:pointer;font-size:16px;color:var(--fg)}
+.sheet-head h2{flex:1}
+.factions{display:flex;gap:10px;flex-wrap:wrap}.factions .btn{width:auto;flex:1 1 auto}
+.rgcols{columns:2 380px;column-gap:44px}.rgs{break-inside:avoid;margin-bottom:30px;display:block}
 /* clientes en cartes */
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .ccard{display:flex;flex-direction:column;gap:14px;text-align:left;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--bg);font:inherit;color:inherit;cursor:pointer}
@@ -727,6 +747,7 @@ function n(v){if(v===null||v===undefined||v==="")return 0;const x=typeof v==="nu
 function r2(x){return Math.round(x*100)/100}
 const fmtE=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"});
 function eur(x){return fmtE.format(r2(x)).replace(/ /g," ")}
+function eurC(x){const v=r2(x);return Number.isInteger(v)?eur(v).replace(/,00(?=\s|\u202f|\u00a0|€)/,""):eur(v)}
 function dfr(s){if(!s)return"";const [y,m,d]=s.split("-");return d+"/"+m+"/"+y}
 function monthName(k){const [y,m]=k.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}
 function addMonths(k,d){let [y,m]=k.split("-").map(Number);m+=d;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
@@ -966,7 +987,7 @@ function doRender(){
   const titles={accueil:"Aujourd'hui",ventes:"Ventes",carnet:"Carnet",stock:"Stock",frais:"Argent"};setTimeout(navSave,0);document.body.dataset.tab=S.page?"page":S.tab;
   if(S._scrollY&&S.loaded.size>=3){const y=S._scrollY;S._scrollY=0;setTimeout(()=>window.scrollTo(0,y),60)}
   $("#screenTitle").textContent=titles[S.tab];
-  {const na=navActive();document.querySelectorAll("nav.tabs [data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===na||(b.dataset.nav==="more"&&["clientes","stock","argent","visuels","reglages"].includes(na))?"page":"false"))}
+  {const na=navActive();const nb=S.ventes.filter(v=>v.statut==="En attente de paiement").length+(S.devis||[]).filter(d=>d.statut==="Envoyé").length;const vb=document.querySelector('nav.tabs [data-nav="ventes"]');if(vb){let c=vb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";vb.append(c)}c.textContent=nb||"";c.hidden=!nb}document.querySelectorAll("nav.tabs [data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===na||(b.dataset.nav==="more"&&["clientes","stock","argent","visuels","reglages"].includes(na))?"page":"false"))}
   $("#plusBtn").disabled=!(db&&canWrite);$("#plusTop").disabled=!(db&&canWrite);
   const st=$("#status");
   st.textContent=dbState==="ok"?"":dbState==="wait"?"Connexion…":dbState==="none"?"Hors ligne":"";if(!navigator.onLine)st.textContent="Hors ligne";
@@ -983,8 +1004,8 @@ function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"vente
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
   if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
   if(["inventaire","liste"].includes(p))return"stock";return"reglages"}
-function tabHead(){const T={ventes:["Ventes et devis","Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock",(()=>{const L=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p));const nb=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0),0);const val=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0)*(prixBaseDe(p)||0),0);return nb+" pièce"+(nb>1?"s":"")+" en stock · valeur de vente "+eur(val)})(),'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent","",'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
-  return`<div class="ph"><div><h1 class="pt">${T[0]}</h1>${T[1]?`<p class="note">${T[1]}</p>`:""}</div>${T[2]&&db&&canWrite?`<button class="btn phb" ${T[2]}>+ ${T[3]}</button>`:""}</div>${S.tab==="ventes"?`<div class="seg vseg"><button aria-pressed="true">Ventes</button><button data-act="page" data-p="devis" aria-pressed="false">Devis</button></div>`:""}`}
+function tabHead(){const T={ventes:["Ventes et devis","Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock",(()=>{const L=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p));const nb=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0),0);const val=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0)*(prixBaseDe(p)||0),0);return nb+" pièce"+(nb>1?"s":"")+" en stock · valeur de vente "+eur(val)})(),'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent",(S.fraisFilter||"mois")==="comptes"?"":monthName(S.month).replace(/^./,c=>c.toUpperCase()),'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
+  return`<div class="ph"><div><h1 class="pt">${T[0]}</h1>${T[1]?`<p class="note">${T[1]}</p>`:""}</div>${T[2]&&db&&canWrite?`<button class="btn phb" ${T[2]}>+ ${T[3]}</button>`:""}</div>${S.tab==="ventes"?`<div class="vbar"><div class="seg vseg"><button aria-pressed="true">Ventes · ${S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||"")).length}</button><button data-act="page" data-p="devis" aria-pressed="false">Devis · ${(S.devis||[]).length}</button></div><input class="search vq" id="q" type="search" placeholder="Filtrer…" value="${esc(S.q)}" aria-label="Filtrer"></div>`:""}`}
 function banner(){
   if(dbState==="refus")return`<div class="banner">Cette adresse e-mail n'est pas autorisée sur l'application. Demande à Danerik de l'ajouter, puis reconnecte-toi. <button class="linkbtn" data-act="logout">Se déconnecter</button></div>`;
   if(dbState==="none")return`<div class="banner">Pas de connexion internet : les données s'afficheront au retour du réseau.</div>`;
@@ -1015,16 +1036,16 @@ function vAccueil(){
   const ico={warn:"!",ok:"✓","":"•"};
   const rdv=rdvListe().filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,4);
   const ven=[...S.ventes].filter(v=>!/^\s*\[test\]/i.test(v.client||"")&&v.statut!=="Annulée").sort((a,b)=>((b.date||"")+(b.creeLe||"")).localeCompare((a.date||"")+(a.creeLe||""))).slice(0,5);
-  const stc=s=>s==="Payée"?"ok":s==="En attente de paiement"?"warn":"";
+  
   return `${banner()}
   <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
 </div>
   <div class="ak-head"><span class="note">Chiffres du mois</span>${monthBar()}</div>
   <div class="aks">
-    ${K('data-act="goto" data-tab="ventes" data-filter="tout"',"Ventes du mois",eur(m.ca),m.nb+" vente"+(m.nb>1?"s":""))}
-    ${K('data-act="goto" data-tab="ventes" data-filter="attente"',"Reste à encaisser",eur(reste),att.length+" vente"+(att.length>1?"s":"")+" en attente",reste?"var(--bad)":"")}
-    ${K('data-act="goto" data-tab="frais" data-filter="mois"',"Résultat du mois",eur(m.res),"ventes − coût − frais ("+eur(m.dep)+")",m.res<0?"var(--bad)":"")}
-    ${K('data-act="page" data-p="tresorerie"',"En banque (estimé)",eur(t),caisse()?"+ "+eur(caisse())+" en espèces":"sur Qonto")}
+    ${K('data-act="goto" data-tab="ventes" data-filter="tout"',"Ventes du mois",eurC(m.ca),m.nb+" vente"+(m.nb>1?"s":""))}
+${(()=>{const en=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((s0,x)=>s0+x.m,0));return K('data-act="goto" data-tab="frais" data-filter="entrees"',"Encaissé ce mois",eurC(en),"acomptes et soldes")})()}
+    ${K('data-act="goto" data-tab="ventes" data-filter="attente"',"Reste à encaisser",eurC(reste),att.length+" vente"+(att.length>1?"s":"")+" en attente",reste?"var(--bad)":"")}
+    ${(()=>{const d7=addDays(today(),6);const nb=rdvListe().filter(d=>["Confirmé","À confirmer"].includes(rdvSt(d))&&d.date>=today()&&d.date<=d7).length;return K('data-act="page" data-p="rdv" data-f="semaine"',"Rendez-vous",String(nb),"sur les 7 prochains jours")})()}
   </div>
   <div class="acols">
     <section class="asec"><h2 class="ah2">À faire <span class="note">${todo.length?todo.length+" point"+(todo.length>1?"s":""):""}</span></h2>
@@ -1035,7 +1056,7 @@ function vAccueil(){
         <div class="alist">${rdv.length?rdv.map(d=>`<button class="arow" data-act="page" data-p="rdv" data-f="avenir"><span class="atime">${esc(d.heure||"")}</span><span class="at"><b>${esc(d.nom||"Cliente")}</b><small>${d.date===today()?"Aujourd'hui":esc(rdvJour(d.date).replace(/^./,c=>c.toUpperCase()))} · ${esc(d.prestation||"")}</small></span></button>`).join(""):`<div class="aempty">Aucun rendez-vous confirmé à venir.</div>`}</div>
       </section>
       <section class="asec"><h2 class="ah2">Dernières ventes <button class="alnk" data-act="goto" data-tab="ventes" data-filter="tout">Tout voir</button></h2>
-        <div class="alist">${ven.length?ven.map(v=>{const p=prod(v.produitId);return`<button class="arow" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"Cliente")}</b><small>${dfr(v.date)} · ${esc(v.designation||(p?designation(p):""))}</small></span><span class="av"><b class="num">${eur(venteTotal(v))}</b><span class="chip ${stc(v.statut)}">${esc(v.statut==="En attente de paiement"?"À encaisser":v.statut||"")}</span></span></button>`}).join(""):`<div class="aempty">Pas encore de vente.</div>`}</div>
+        <div class="alist">${ven.length?ven.map(v=>{const p=prod(v.produitId);return`<button class="arow" data-act="vfiche" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"Cliente")}</b><small>${dfr(v.date)} · ${esc(v.designation||(p?designation(p):""))}</small></span><span class="av"><b class="num">${eurC(venteTotal(v))}</b>${(s2=>`<span class="chip ${s2[1]}">${s2[0]}</span>`)(venteStatut(v))}</span></button>`}).join(""):`<div class="aempty">Pas encore de vente.</div>`}</div>
       </section>
     </div>
   </div>`;
@@ -1122,29 +1143,43 @@ function reporteeDans(v,k){if(!dansCA(v)||!v.date||ym(v.date)>=k||k>ym(today()))
 function monthBar(){return`<div class="monthbar"><button class="iconbtn" data-act="mprev" aria-label="Mois précédent">‹</button><strong>${esc(monthName(S.month))}</strong><button class="iconbtn" data-act="mnext" aria-label="Mois suivant">›</button></div>`}
 function moreLinks(items){return`<div class="morel">${items.map(([attrs,l,badge])=>`<button type="button" class="sitebtn" ${attrs}>${esc(l)}${badge?` <span class="chip warn">${badge}</span>`:""}</button>`).join("")}</div>`}
 function vVentes(){
-  let f=S.ventesFilter;if(!["tout","attente","expedier"].includes(f))f="tout";
-  const q=S.q.trim().toLowerCase();let list=[...S.ventes];
+  let f=S.ventesFilter;if(!["tout","attente","payees","expedier"].includes(f))f="tout";
+  const q=S.q.trim().toLowerCase();let list=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||""));
   if(f==="attente")list=list.filter(v=>v.statut==="En attente de paiement");
+  else if(f==="payees")list=list.filter(v=>v.statut==="Payée");
   else if(f==="expedier")list=list.filter(aExpedier);
-  let report=[];
-  if(f==="tout"&&!q){report=S.ventes.filter(v=>reporteeDans(v,S.month)).sort((a,b)=>(a.date||"").localeCompare(b.date||""));list=list.filter(v=>ym(v.date)===S.month)}
   if(q)list=list.filter(v=>(v.client+" "+(prod(v.produitId)?.code||"")+" "+(v.designation||"")+" "+(v.numFacture||"")).toLowerCase().includes(q));
   list.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.creeLe||"").localeCompare(a.creeLe||""));
-  const row=(v,rep)=>{const p=prod(v.produitId);const enc=venteEncaisse(v);const s2=v.statut==="Payée"?["Payée","ok"]:v.statut==="En attente de paiement"?[enc>0?"Acompte reçu":"À encaisser","warn"]:[v.statut||"","bad"];
-    const et=aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:v.etape&&v.etape!=="À préparer"&&v.etape!=="Retirée en main propre"?`<span class="chip ok">${esc(v.etape.toLowerCase())}</span>`:"";
-    return`<tr data-act="edit" data-col="ventes" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||(p?designation(p):"?"))}</small></td><td class="code">${esc(v.numFacture||"")}</td><td>${dfr(v.date)}</td><td class="r num">${eur(venteTotal(v))}</td><td class="r num" data-m="reste">${venteReste(v)?eur(venteReste(v)):""}</td><td>${rep?`<span class="chip warn">reportée</span>`:`<span class="chip ${s2[1]}">${s2[0]}</span>`} ${et}</td></tr>`};
-  const tbl=r=>`<table class="vt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th class="r">Total</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${r}</tbody></table>`;
-  const rows=list.map(v=>row(v,false)).join("");const repRows=report.map(v=>row(v,true)).join("");
-  const ca=list.filter(dansCA);const tot=r2(ca.reduce((t,v)=>t+venteTotal(v),0)),reste=r2(list.concat(report).reduce((t,v)=>t+venteReste(v),0));
+  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}):"";
+  const row=v=>{const p=prod(v.produitId);const s2=venteStatut(v);
+    const et=aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:"";
+    return`<tr data-act="vfiche" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||(p?designation(p):"?"))}</small></td><td>${esc(v.numFacture||"")}</td><td style="white-space:nowrap">${dc(v.date)}</td><td class="r num">${eurC(venteTotal(v))}</td><td class="r num" data-m="reste">${venteReste(v)?eurC(venteReste(v)):""}</td><td><span class="chip ${s2[1]}">${s2[0]}</span> ${et}</td></tr>`};
   const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
-  return`${banner()}${filterBar("ventesFilter",f,[["tout","Toutes"],["attente","À encaisser"],["expedier","À expédier"]])}
-  ${f==="tout"&&!q?monthBar():`<p class="note">${q?"Recherche sur tous les mois.":"Tous les mois confondus."}</p>`}
-  <div class="band"><span><b class="num">${ca.length}</b>vente${ca.length>1?"s":""}</span><span><b class="num">${eur(tot)}</b>au total</span><span><b class="num${reste?" warnv":""}">${eur(reste)}</b>reste à encaisser</span></div>
-  <input class="search" id="q" type="search" placeholder="Chercher une cliente, un code, une facture" value="${esc(S.q)}">
-  ${loadingOr("ventes",`${repRows?`<h3 class="sec">Reportées des mois précédents</h3>${tbl(repRows)}<h3 class="sec">Ventes du mois</h3>`:""}${rows?tbl(rows):`<div class="empty">${f==="tout"&&!q?"Aucune vente ce mois-ci.":"Rien ici."}</div>`}`)}
-  ${repRows?`<p class="note">Une vente pas entièrement payée revient chaque mois suivant, jusqu'à ce que le reste soit à zéro. Elle reste comptée dans le chiffre d'affaires de son mois d'origine.</p>`:""}
+  const rows=list.map(row).join("");
+  return`${banner()}
+  ${filterBar("ventesFilter",f,[["tout","Toutes"],["attente","À encaisser"],["payees","Payées"],["expedier","À expédier"]])}
+  ${loadingOr("ventes",rows?`<table class="vt"><thead><tr><th>Cliente</th><th>N°</th><th>Date</th><th class="r">Total</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">${q?"Aucune vente ne correspond.":"Rien ici."}</div>`)}
   ${moreLinks([['data-act="page" data-p="factures"',"Factures"],['data-act="page" data-p="demandes"',"Demandes du site",nDem],['data-act="page" data-p="ambassadrices"',"Ambassadrices"]])}`;
 }
+function venteStatut(v){if(v.statut==="Payée")return["Payée","ok"];if(v.statut==="En attente de paiement")return venteEncaisse(v)>0?["Acompte reçu","warn"]:["À régler","bad"];return[v.statut||"",""]}
+function vFiche(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const p=prod(v.produitId);const s2=venteStatut(v);const E=encaissements(v);const q=Math.max(1,n(v.quantite)||1);
+  const dl=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
+  const sh=$("#sheet");current=null;
+  sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Vente${v.numFacture?" "+esc(v.numFacture):""}</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div>
+  <div class="wrap fiche">
+   <div class="fh"><span class="chip ${s2[1]}">${s2[0]}</span><span class="note">${dl(v.date)}</span></div>
+   <dl class="kv"><dt>Cliente</dt><dd>${esc(v.client||"")}</dd>${v.telephone?`<dt>Téléphone</dt><dd>${esc(v.telephone)}</dd>`:""}${p&&!isPrestation(p)?`<dt>Livraison</dt><dd>${esc(etapeVente(v))}</dd>`:""}${v.numeroSuivi?`<dt>Suivi</dt><dd>${esc(v.transporteur||"")} ${esc(v.numeroSuivi)}</dd>`:""}</dl>
+   <table class="vt fl"><thead><tr><th>Article</th><th class="r">Qté</th><th class="r">Prix</th></tr></thead><tbody>
+    <tr><td><b>${esc(v.designation||(p?designation(p):""))}</b>${Array.isArray(v.lotItems)&&v.lotItems.length?`<small>Composé de : ${v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+esc(pp?pp.code:"")}).join(", ")}</small>`:""}</td><td class="r">${q}</td><td class="r num">${eurC(venteBrut(v))}</td></tr>
+    ${n(v.remise)?`<tr><td>Remise</td><td></td><td class="r num">− ${eurC(n(v.remise))}</td></tr>`:""}${n(v.port)?`<tr><td>${p&&isPrestation(p)?"Déplacement":"Livraison"}</td><td></td><td class="r num">${eurC(n(v.port))}</td></tr>`:""}</tbody></table>
+   <div class="ftot big"><span>Total</span><span class="num">${eurC(venteTotal(v))}</span></div>
+   <h3 class="sec">Règlements</h3>
+   <div class="list">${E.filter(x=>x.m>0).map(x=>`<div class="row" style="cursor:default"><span class="t">${eurC(x.m)}${x.moyen?" · "+esc(x.moyen):""}</span><span class="v"><span class="chip ok">reçu</span></span><span class="s">${dl(x.d)}${x.av?" · acompte":""}</span></div>`).join("")||`<div class="empty">Aucun règlement pour l'instant.</div>`}</div>
+   <div class="ftot big"><span>Reste à payer</span><span class="num" style="color:${venteReste(v)?"var(--bad)":"var(--ok)"}">${eurC(venteReste(v))}</span></div>
+   ${v.commentaire?`<p class="note">${esc(v.commentaire)}</p>`:""}
+   <div class="factions">${db&&canWrite?`<button class="btn" data-act="edit" data-col="ventes" data-id="${esc(v.id)}">${venteReste(v)?"Encaisser ou modifier":"Modifier"}</button>`:""}<button class="btn ghost" data-act="vfact" data-id="${esc(v.id)}">Voir la facture</button></div>
+  </div>`;
+  sh.hidden=false;sh.scrollTop=0;document.body.style.overflow="hidden"}
 function exChip(d){return""}
 function vMatieres(){
   const list=[...S.matieres].sort((a,b)=>(a.nom||"").localeCompare(b.nom||""));
@@ -1211,7 +1246,7 @@ function vStock(){
   L2.sort((a,b)=>(a.p.code||"").localeCompare(b.p.code||""));
   const rows=L2.map(({p,q})=>{const ec=q===null?0:enCommande(p);const pv=prixBaseDe(p);const enL=p.site&&p.site.enLigne;
     const st=q===null?`<span class="chip">prestation</span>`:q<=0?`<span class="chip bad">Rupture</span>`:q<=n(p.seuil)?`<span class="chip warn">Bas</span>`:"";
-    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${pv>0?eur(pv):"—"}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
+    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${pv>0?eurC(pv):"—"}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
   const LT=f==="tout"&&!q?lotsInfos().filter(x=>x.lg.length):[];
   const lots=LT.length?`<h2 class="ah2" style="margin-top:26px">Lots de 3 bundles <button class="alnk" data-act="lots-edit">Modifier</button></h2><div class="cgrid">${LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code):"article manquant").join(" + ")}</small></span><span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span></div>`).join("")}</div>`:"";
   return`${banner()}${stockBar(f)}
@@ -1290,13 +1325,20 @@ function vFrais(){
   } else {
     const E=entreesMois(k);const tv=r2(E.filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0)),ta=r2(E.filter(x=>x.k==="apports").reduce((t,x)=>t+x.m,0));
     const X=sortiesMois(k),m=moisStats(k),cur=k===ym(today()),ap=aPayer();
+    const mv=[...E,...X.achats,...X.abos,...X.deps,...X.remb].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+    const six=[5,4,3,2,1,0].map(i=>{const km=addMonths(k,-i);const e=r2(entreesMois(km).reduce((t,x)=>t+x.m,0)),o=r2(sortiesMois(km).total);return{km,e,o}});const mx=Math.max(1,...six.flatMap(x=>[x.e,x.o]));
+    const ent=r2(tv+ta),res=r2(ent-X.total);
     body=`${monthBar()}
-    <section class="hero"><p class="eyebrow">${cur?"Argent en banque aujourd'hui (estimé)":"Argent en banque fin "+esc(monthName(k))}</p><div class="money-big num">${eur(cur?tresorerie():soldeFin(k))}</div><small>Doit correspondre au relevé Qonto. Sinon, il manque un paiement ou une date de paiement.</small></section>
-    ${caisse()||mouvementsArgent().some(x=>x.c==="caisse")?`<button class="card" data-act="page" data-p="caisse"><span class="kline head"><span>En caisse (espèces)</span><span class="num">${eur(caisse())}</span></span><span class="kline"><span>Pas sur Qonto : ventes et dépenses en liquide</span><span>›</span></span></button>`:""}
-    <button class="card" data-act="filter" data-name="fraisFilter" data-val="entrees"><span class="kline head"><span class="in">↓ Entrées</span><span class="in num">+ ${eur(tv+ta)}</span></span><span class="kline"><span>Ventes encaissées</span><span class="num">${eur(tv)}</span></span><span class="kline"><span>Apports (capital, associés)</span><span class="num">${eur(ta)}</span></span></button>
-    <button class="card" data-act="filter" data-name="fraisFilter" data-val="sorties"><span class="kline head"><span class="out">↑ Sorties</span><span class="out num">− ${eur(X.total)}</span></span><span class="kline"><span>Achats de marchandise</span><span class="num">${eur(X.tAchats)}</span></span><span class="kline"><span>Abonnements</span><span class="num">${eur(X.tAbos)}</span></span><span class="kline"><span>Dépenses</span><span class="num">${eur(X.tDeps)}</span></span>${X.tRemb?`<span class="kline"><span>Remboursements</span><span class="num">${eur(X.tRemb)}</span></span>`:""}</button>
-    <div class="card"><span class="kline head"><span>Résultat du mois</span><span class="num" style="color:${m.res<0?"var(--bad)":"var(--ok)"}">${eur(m.res)}</span></span><span class="kline"><span>Ventes</span><span class="num">${eur(m.ca)}</span></span><span class="kline"><span>− coût des pièces vendues</span><span class="num">${eur(m.cout)}</span></span><span class="kline"><span>− frais (dépenses, abonnements)</span><span class="num">${eur(m.dep)}</span></span><span class="note">Les achats de stock ne sont pas une perte : ils restent en stock et comptent quand la pièce est vendue.</span></div>
-    ${ap.length?`<h3 class="sec">À payer (tous mois)</h3><div class="list">${ap.map(x=>`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(x.k)}"><span class="t">${esc(x.nom)}</span><span class="v num">${eur(x.m)}</span></button>`).join("")}</div>`:""}`;
+    <div class="aks a3"><button class="ak" data-act="filter" data-name="fraisFilter" data-val="entrees"><span>Encaissé ce mois</span><b class="num">${eurC(ent)}</b><small>ventes ${eurC(tv)}${ta?" · apports "+eurC(ta):""}</small></button><button class="ak" data-act="filter" data-name="fraisFilter" data-val="sorties"><span>Sorties ce mois</span><b class="num">${eurC(X.total)}</b><small>achats, dépenses, abonnements</small></button><div class="ak" style="cursor:default"><span>Reste après sorties</span><b class="num" style="color:${res<0?"var(--bad)":"inherit"}">${eurC(res)}</b><small>résultat du mois : ${eurC(m.res)}</small></div></div>
+    <div class="acols">
+     <section class="asec"><h2 class="ah2">Mouvements du mois</h2><div class="list">${mv.map(x=>x.html).join("")||`<div class="empty">Aucun mouvement ce mois-ci.</div>`}</div>
+      ${ap.length?`<h2 class="ah2" style="margin-top:30px">À payer</h2><div class="list">${ap.map(x=>`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(x.k)}"><span class="t">${esc(x.nom)}</span><span class="v num">${eurC(x.m)}</span></button>`).join("")}</div>`:""}</section>
+     <div>
+      <section class="asec"><h2 class="ah2">En banque</h2><div class="money-big num">${eurC(cur?tresorerie():soldeFin(k))}</div><p class="note">${cur?"Estimé aujourd'hui":"Fin "+esc(monthName(k))} · doit correspondre au relevé Qonto.${caisse()?` + ${eurC(caisse())} en espèces (<button class="alnk" data-act="page" data-p="caisse">caisse</button>).`:""}</p></section>
+      <section class="asec"><h2 class="ah2">6 derniers mois</h2><div class="mleg"><span><i></i>Encaissé</span><span><i class="o"></i>Sorties</span></div>
+       <div class="mbars">${six.map(x=>`<div class="mr"><span class="note" style="text-transform:capitalize">${esc(new Date(x.km+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"short"}))}</span><span class="tr"><i style="width:${x.e/mx*100}%"></i><i class="o" style="width:${x.o/mx*100}%"></i></span><span class="r num">${x.e-x.o>=0?"+":"−"} ${eurC(Math.abs(r2(x.e-x.o)))}</span></div>`).join("")}</div></section>
+     </div>
+    </div>`;
   }
   return`${banner()}${bar}${loadingOr("depenses",body)}`;
 }
@@ -1320,7 +1362,7 @@ function vCarnet(){
 function carnetClientes(){
   const q=nomSimple(S.cq||"");let L2=clientesListe();if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
   return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">
-  ${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eur(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eur(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`}
+  ${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eurC(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eurC(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`}
 /* même fournisseur même s'il est écrit un peu différemment (majuscules, accents, « Co., Ltd. »…) */
 function fournKey(s){return nomSimple(s).replace(/[.,()&'’\-]/g," ").replace(/\b(co|ltd|limited|company|sarl|sasu|sas|inc|llc|gmbh|eurl|sa)\b/g," ").replace(/\s+/g," ").trim()}
 function commandes(achats){
@@ -1429,7 +1471,6 @@ function pRdv(){
   const cfg=rdvCfg();const ouvert=Object.values(cfg.jours||{}).some(x=>x&&x.length);
   return`${pageHead("Rendez-vous","Pris sur le site, ou ajoutés par toi avec « Nouveau rendez-vous » pour ceux pris par téléphone ou WhatsApp. Un créneau demandé est bloqué pour les autres clientes jusqu'à ta réponse. Après « Confirmer » ou « Refuser », préviens la cliente par WhatsApp ou par e-mail : le message est déjà écrit.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
-  ${db&&canWrite?`<button type="button" class="btn phb" data-act="rdv-new">+ Nouveau rendez-vous</button>`:""}
   ${filterBar("rdvFilter",f,[["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
   ${f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
@@ -1469,7 +1510,7 @@ function rdvSemaine(){const off=S.rdvWk||0;const now=new Date();const mon=new Da
   const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return iso(d)});
   const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d)));const t=today();
   const lab=x=>new Date(x+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
-  return`<div class="wkbar"><button class="btn ghost small" data-act="rdv-wk" data-d="-1">‹ Précédente</button><button class="btn ghost small" data-act="rdv-wk" data-d="0"${off?"":" disabled"}>Cette semaine</button><button class="btn ghost small" data-act="rdv-wk" data-d="1">Suivante ›</button><span class="note">Du ${lab(days[0])} au ${lab(days[6])}</span></div>
+  return`<div class="wkbar"><button class="btn ghost small" data-act="rdv-wk" data-d="-1">‹ Semaine précédente</button><button class="btn ghost small" data-act="rdv-wk" data-d="0"${off?"":" disabled"}>Cette semaine</button><button class="btn ghost small" data-act="rdv-wk" data-d="1">Semaine suivante ›</button></div>
   ${days.map(d=>{const X=L.filter(x=>x.date===d).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));const w=new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long"});
     return`<div class="wday${d===t?" today":""}"><div class="wdn"><b>${w.charAt(0).toUpperCase()+w.slice(1)}</b><small>${lab(d)}${d===t?" · aujourd'hui":""}</small></div><div>${X.map(x=>`<button class="wslot" data-act="${rdvSt(x)==="À confirmer"?"filter\" data-name=\"rdvFilter\" data-val=\"confirmer":"rdv-edit"}" data-id="${esc(x.id)}"><span class="atime">${esc(x.heure||"")}</span><span class="at"><b>${esc(x.nom||"")} — ${esc(x.prestation||"")}</b><small>jusqu'à ${esc(rdvFin(x))} · ${x.lieu==="domicile"?"chez la cliente":"à "+esc(rdvCfg().ville||"")}</small></span>${rdvSt(x)==="À confirmer"?'<span class="chip warn">à confirmer</span>':""}</button>`).join("")||`<div class="wfree">Libre${d>=t&&db&&canWrite?` <button class="alnk" data-act="rdv-new">+ Ajouter</button>`:""}</div>`}</div></div>`}).join("")}`}
 function rdvChevauche(date,heure,duree,sauf){const deb=h=>{const[a,b]=String(h).split(":");return Number(a)*60+Number(b||0)};const d0=deb(heure),d1=d0+duree;
@@ -1999,26 +2040,26 @@ async function visShare(){try{const f=await visFichier();if(!f)return;if(navigat
 function pReglages(){
   const R=(attrs,t,sub,badge)=>`<button class="row" ${attrs}><span class="t">${t}${badge?` <span class="chip warn">${badge}</span>`:""}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
   const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
-  return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les 5 espaces du bas.")}
-  <h3 class="sec">Prix</h3><div class="list">
+  return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les autres rubriques.")}<div class="rgcols">
+  <section class="rgs"><h2 class="ah2">Prix</h2><div class="list">
     ${R('data-act="reglages"',"Réglages des prix","Marges, transport, grille, options")}
     ${R('data-act="page" data-p="prix"',"Contrôle des prix","Tes prix, le calcul, les planchers",prixAlertes().length||"")}
     ${R('data-act="page" data-p="referentiel"',"Référentiel","Listes, codes, fourchettes d'achat")}
-  </div>
-  <h3 class="sec">Site eugceo.fr</h3><div class="list">
+  </div></section>
+  <section class="rgs"><h2 class="ah2">Site eugceo.fr</h2><div class="list">
     ${R('data-act="page" data-p="site"',"Le site","Textes, photos, créations en ligne")}
     ${R('data-act="page" data-p="rdvreglages"',"Rendez-vous en ligne","Jours, heures, prestations, déplacement")}
     ${R('data-act="page" data-p="demandes"',"Demandes reçues","Commandes et messages",nDem||"")}
-  </div>
-  <h3 class="sec">Société</h3><div class="list">
+  </div></section>
+  <section class="rgs"><h2 class="ah2">Société</h2><div class="list">
     ${R('data-act="page" data-p="societe"',"Société","SIREN, adresse, mentions des factures")}
     ${R('data-act="page" data-p="controles"',"Contrôles","Ce qui manque ou paraît anormal")}
-  </div>
-  <h3 class="sec">Données et compte</h3><div class="list">
+  </div></section>
+  <section class="rgs"><h2 class="ah2">Données et compte</h2><div class="list">
     ${R('data-act="export-xlsx"',"Exporter pour Excel","Un fichier pour le comptable")}
     ${R('data-act="export"',"Sauvegarde","Toutes les données dans un fichier")}
     ${R('data-act="logout"',"Se déconnecter",esc(myId||""))}
-  </div>`}
+  </div></section></div>`}
 
 /* ---------- formulaires ---------- */
 const FORMS={
@@ -2556,6 +2597,8 @@ document.addEventListener("click",e=>{
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="plus-open"){openChooser();return}
+  if(a==="vfiche"){vFiche(b.dataset.id);return}
+  if(a==="vfact"){closeSheet(true);S.page="facture";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="rdv-wk"){S.rdvWk=b.dataset.d==="0"?0:(S.rdvWk||0)+Number(b.dataset.d);render();return}
   if(a==="nav-more"){const sh=$("#sheet");const it=[['data-act="goto" data-tab="carnet" data-filter="clientes"',"Clientes","Fiches, achats, ambassadrices"],['data-tab="stock"',"Stock","Articles, tarifs, lots"],['data-tab="frais"',"Argent","Banque, dépenses, résultat"],['data-act="page" data-p="visuels"',"Visuels","Affiches et vidéos"],['data-act="page" data-p="reglages"',"Réglages","Prix, site, société"]];
     sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Menu</h2><button class="linkbtn" data-act="close">Fermer</button></div></div><div class="wrap"><div class="choices">${it.map(([at,t,sub])=>`<button class="choice" data-nm="1" ${at}><b>${t}</b><span>${sub}</span></button>`).join("")}</div></div>`;sh.hidden=false;return}
@@ -3356,10 +3399,11 @@ async function lienSolde(b){
 
 /* ---------- pages de gestion ---------- */
 function pageHead(t,sub){const top=["rdv","visuels","reglages","devis"].includes(S.page);const r=["societe","referentiel","controles","site","demandes","rdvreglages"].includes(S.page);
-  if(S.page==="rdv"){t="Agenda";sub="Rendez-vous pris sur le site, ou ajoutés par vous (téléphone, WhatsApp). Après « Confirmer » ou « Refuser », le message pour prévenir la cliente est déjà écrit."}
+  if(S.page==="rdv"){t="Agenda";const off=S.rdvWk||0;const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7)+off*7);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const o={day:"numeric",month:"long"};sub=(S.rdvFilter||"semaine")==="semaine"?"Semaine du "+mon.toLocaleDateString("fr-FR",o)+" – "+sun.toLocaleDateString("fr-FR",o):"Rendez-vous pris sur le site ou ajoutés par vous."}
   if(S.page==="devis")t="Ventes et devis";if(S.page==="visuels")t="Visuels";
-  const seg=S.page==="devis"?`<div class="seg vseg"><button data-act="goto" data-tab="ventes" data-filter="tout" aria-pressed="false">Ventes</button><button aria-pressed="true">Devis</button></div>`:S.page==="visuels"&&db&&canWrite?`<div class="morel"><button type="button" class="sitebtn" data-act="page" data-p="visuel">+ Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">+ Fiche de prix</button></div>`:"";
-  return`${top?"":`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="${r?"reglages":""}">‹ Retour</button></div>`}<div class="ph"><div><h1 class="pt">${esc(t)}</h1>${sub?`<p class="note">${sub}</p>`:""}</div></div>${seg}`}
+  const seg=S.page==="devis"?`<div class="vbar"><div class="seg vseg"><button data-act="goto" data-tab="ventes" data-filter="tout" aria-pressed="false">Ventes · ${S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||"")).length}</button><button aria-pressed="true">Devis · ${(S.devis||[]).length}</button></div></div>`:S.page==="visuels"&&db&&canWrite?`<div class="morel"><button type="button" class="sitebtn" data-act="page" data-p="visuel">+ Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">+ Fiche de prix</button></div>`:"";
+  const btn=S.page==="rdv"&&db&&canWrite?`<button type="button" class="btn phb" data-act="rdv-new">+ Nouveau rendez-vous</button>`:"";
+  return`${top?"":`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="${r?"reglages":""}">‹ Retour</button></div>`}<div class="ph"><div><h1 class="pt">${esc(t)}</h1>${sub?`<p class="note">${sub}</p>`:""}</div>${btn}</div>${seg}`}
 function table(head,rows,foot){return`<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${head.length}" class="muted">Rien pour l'instant.</td></tr>`}</tbody>${foot?`<tfoot>${foot}</tfoot>`:""}</table></div>`}
 
 function pResultat(){
