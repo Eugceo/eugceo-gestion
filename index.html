@@ -3426,13 +3426,13 @@ function loadLib(src,ok){return ok()?Promise.resolve():new Promise((res,rej)=>{c
 async function facturePdf(){
   await loadLib("vendor/html2canvas.min.js",()=>window.html2canvas);await loadLib("vendor/jspdf.umd.min.js",()=>window.jspdf);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-  {const id=(document.querySelector("[data-act=fact-pdf]")||{}).dataset;const v=id&&S.ventes.find(x=>x.id===id.id);if(v&&factAPayer(v)&&!v.payToken){await assurerJeton(v);render();await new Promise(r=>setTimeout(r,60))}await qrRemplir()}
+  try{const id=(document.querySelector("[data-act=fact-pdf]")||{}).dataset;const v=id&&S.ventes.find(x=>x.id===id.id);if(v&&factAPayer(v)&&!v.payToken){await assurerJeton(v);render();await new Promise(r=>setTimeout(r,60))}await qrRemplir()}catch(e){console.warn("prépa PDF",e)}
   const src=$("#invoice");const box=document.createElement("div");box.style.cssText="position:fixed;left:-10000px;top:0;width:794px;background:#fff";
   const c=src.cloneNode(true);c.removeAttribute("id");c.style.cssText="border:0;border-radius:0;padding:56px 60px 40px;min-height:1123px;box-sizing:border-box";box.appendChild(c);document.body.appendChild(box);
   try{let cv;try{cv=await html2canvas(c,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false})}catch(e1){console.warn("pdf x2",e1);cv=await html2canvas(c,{scale:1.25,backgroundColor:"#ffffff",useCORS:true,logging:false})}
     const pdf=new jspdf.jsPDF({unit:"pt",format:"a4"});const W=595.28,H=841.89;const h=cv.height*W/cv.width;const img=cv.toDataURL("image/jpeg",0.92);
     let y=0;pdf.addImage(img,"JPEG",0,0,W,h);while(h-y>H+2){y+=H;pdf.addPage();pdf.addImage(img,"JPEG",0,-y,W,h)}
-    {const k=W/c.offsetWidth,r0=c.getBoundingClientRect();c.querySelectorAll("[data-paylink],img[data-qr]").forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const url=el.getAttribute("href")||el.dataset.qr;const yy=(r.top-r0.top)*k;const pg=Math.floor(yy/H);pdf.setPage(pg+1);pdf.link((r.left-r0.left)*k,yy-pg*H,r.width*k,r.height*k,{url})});pdf.setPage(1)}
+    try{const k=W/c.offsetWidth,r0=c.getBoundingClientRect();const nb=pdf.getNumberOfPages();c.querySelectorAll("[data-paylink],img[data-qr]").forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const url=el.getAttribute("href")||el.dataset.qr;const yy=(r.top-r0.top)*k;const pg=Math.min(nb-1,Math.max(0,Math.floor(yy/H)));pdf.setPage(pg+1);pdf.link((r.left-r0.left)*k,yy-pg*H,r.width*k,r.height*k,{url})});pdf.setPage(1)}catch(e){console.warn("lien PDF",e)}
     return pdf}finally{box.remove()}
 }
 function nomFacture(v){return"Facture_"+String(v.numero||"EUGCEO").replace(/[^A-Za-z0-9-]/g,"_")+".pdf"}
@@ -3465,7 +3465,8 @@ async function factMail(b){
   /* deux appuis : le premier arme (gardé même si la page se redessine entre-temps) */
   if(!(FMAIL.id===v.id&&Date.now()-FMAIL.t<15000)){FMAIL.id=v.id;FMAIL.t=Date.now();b.classList.add("armed");b.textContent="Confirmer l'envoi à "+v.email;return}
   FMAIL.id="";FMAIL.envoi=true;const bt=()=>document.querySelector("[data-act=fact-mail]")||b;bt().disabled=true;bt().textContent="Envoi en cours…";
-  try{const pdf=await facturePdf();const content=pdf.output("datauristring").split(",")[1];
+  try{let file=FPDF.file&&FPDF.key===factCle(v)?FPDF.file:null;if(!file){const pr=factPreparer();file=pr?await pr:null}if(!file){const pdf=await facturePdf();file=new File([pdf.output("blob")],nomFacture(v),{type:"application/pdf"})}
+    const content=await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=()=>ko(fr.error);fr.readAsDataURL(file)});
     const tot=venteTotal(v);const paid=v.statut==="Payée";const reste=paid?0:Math.max(0,r2(tot-(v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0)));
     const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];
     const s0=soc();const lien=v.payToken&&factAPayer(v)?PAY_SITE+v.payToken:"";
