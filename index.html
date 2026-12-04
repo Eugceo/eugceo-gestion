@@ -611,7 +611,7 @@ function stockQty(p){
   if(isPrestation(p))return null;
   let q=n(p.stockDepart);
   for(const a of S.achats)if(a.produitId===p.id&&a.dateReception)q+=n(a.quantite);
-  for(const v of S.ventes)if(v.produitId===p.id&&v.statut!=="Annulée")q-=Math.max(1,n(v.quantite)||1);
+  for(const v of S.ventes){if(v.statut==="Annulée")continue;if(Array.isArray(v.lotItems)){for(const it of v.lotItems)if(it.produitId===p.id)q-=n(it.qte)*Math.max(1,n(v.quantite)||1)}else if(v.produitId===p.id)q-=Math.max(1,n(v.quantite)||1)}
   for(const m of S.mouvements)if(m.produitId===p.id)q+=n(m.quantite)*(L.motifs[m.motif]||-1);
   return q;
 }
@@ -1848,6 +1848,14 @@ function inp(id,v,attrs=""){return`<input id="${id}" name="${id}" value="${esc(v
 function money(id,v){return inp(id,v===undefined||v===null||v===""?"":String(v).replace(".",","),'inputmode="decimal" autocomplete="off"')}
 function dateI(id,v){return inp(id,v,'type="date"')}
 function sel(id,list,cur,blank){return`<select id="${id}" name="${id}">${opt(list,cur,blank)}</select>`}
+/* vente : produits + lots de bundles composés (le lot retire chaque bundle du stock) */
+function prodSelectVente(d){const h=prodSelect("produitId",d.produitId);const LT=lotsInfos();const cur=d.produitId||"";
+  const opts=LT.map(x=>`<option value="lot:${x.i}"${cur==="lot:"+x.i&&!d.lotItems?" selected":""}>Lot ${esc(x.m)} ${esc(x.lab)} (${x.poss} possible${x.poss>1?"s":""})</option>`).join("");
+  const sauve=/^lot/.test(cur)&&Array.isArray(d.lotItems)?`<option value="${esc(cur)}" selected>${esc(d.designation||"Lot")}</option>`:"";
+  if(!opts&&!sauve)return h;return h.replace('<option value="">Choisir…</option>',`<option value="">Choisir…</option><optgroup label="Lots de bundles">${sauve}${opts}</optgroup>`)}
+function lotDeVente(d){if(!/^lot/.test(d.produitId||""))return null;const x=lotParId(d.produitId);
+  if(x&&x.ok){const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);return{nom:"Lot "+x.m+" "+x.lab,items:Object.entries(need).map(([produitId,qte])=>({produitId,qte})),tot:x.tot,rem:r2(x.tot-x.px)}}
+  return null}
 function prodSelect(id,cur,onlyStock,withArch){
   const arch=withArch?S.produits.filter(p=>p.statut==="Archivé"&&p.id!==cur&&!isPrestation(p)).sort((a,b)=>a.code.localeCompare(b.code)):[];
   const ps=S.produits.filter(p=>p.statut!=="Archivé"||p.id===cur).filter(p=>!onlyStock||!isPrestation(p)).sort((a,b)=>a.code.localeCompare(b.code));
@@ -1965,7 +1973,7 @@ function fVente(d){
   const paid=d.statut||"Payée";
   return`${F("date","Date de la vente",dateI("date",d.date||today()))}
   ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required'))}
-  ${F("produitId","Produit ou prestation",prodSelect("produitId",d.produitId))}
+  ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}
   <fieldset><legend>Fiche de création</legend>
     <div class="two">${F("couleurSpe","Couleur obtenue",`<select id="couleurSpe" name="couleurSpe"><option value="Naturelle">Naturelle (pas de changement)</option>${refCouleurs().map(c=>`<option${c.nom===d.couleurSpe?" selected":""}>${esc(c.nom)}</option>`).join("")}${d.couleurSpe&&d.couleurSpe!=="Naturelle"&&!refCouleurs().some(c=>c.nom===d.couleurSpe)?`<option selected>${esc(d.couleurSpe)}</option>`:""}</select>`,"Liste modifiable dans Accueil → Référentiel.")}</div>
     <div class="two">${F("collection","Collection",sel("collection",Object.keys(BONUS["Collection"]),d.collection||"Basique"))}${F("packaging","Packaging",sel("packaging",L.packaging,d.packaging||(isBundle(prod(d.produitId))?"Bundle":"Standard")))}</div>
@@ -2204,8 +2212,13 @@ async function save(){
       eb.textContent="Ce produit existe déjà : "+ex.code+". Choisis-le dans la liste au lieu de le recréer.";eb.hidden=false;return}
     d.code=codeFor(d,id,orig.code);const st=readSiteFields();if(st){if(st.prix===""&&n(d.prixBase)>0)st.prix=n(d.prixBase);d.site=st}}
   if(col==="ventes"){const p=prod(d.produitId);d.designation=p?designation(p):"";if(d.statut!=="Payée")d.dateEncaissement="";
-    const cv=coutVente(p,d);if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero)d.numero=nextFacture(d.date);
-    {const det=prixVenteDetail(p,d);const sp=n(d.supplements);d.supDetail=sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]}
+    let cv=coutVente(p,d);
+    if(/^lot/.test(d.produitId||"")){const L0=d.produitId===orig.produitId&&Array.isArray(orig.lotItems)?{nom:orig.designation,items:orig.lotItems}:lotDeVente(d);
+      if(!L0){const eb=$("#formErr");eb.textContent="Ce lot n'existe plus ou un de ses bundles est introuvable : choisis-le à nouveau.";eb.hidden=false;return}
+      d.designation=L0.nom;d.lotItems=L0.items;let rv=0,pl=0;for(const it of L0.items){const pi=prod(it.produitId);const c=pi&&coutVente(pi,{...d,produitId:pi.id,quantite:1,heures:0,travaux:[],matieres:[],packaging:"Aucun"});if(c){rv+=c.revient*it.qte;pl+=c.plancher*it.qte}}
+      rv+=d.packaging==="Bundle"?n(S.reglages.packBundle):0;cv={revient:r2(rv),plancher:Math.round(pl)}}else d.lotItems=null;
+    if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero)d.numero=nextFacture(d.date);
+    {const det=p?prixVenteDetail(p,d):null;const sp=n(d.supplements);d.supDetail=sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]}
     if(d.etape==="Expédiée"&&orig.etape!=="Expédiée"&&!d.expedieLe)d.expedieLe=today();
     if(["Livrée","Retirée en main propre"].includes(d.etape)&&!orig.livreLe)d.livreLe=today();
     d.codePromo=normCode(d.codePromo);
@@ -2386,7 +2399,7 @@ document.addEventListener("click",e=>{
   if(a==="dv-copy"){if(window.__dvShare&&navigator.clipboard)navigator.clipboard.writeText(window.__dvShare.url).then(()=>toast("Lien copié"),()=>{});return}
   if(a==="dv-mail"){devisMail(b.dataset.id);return}
   if(a==="dv-st"){devisStatut(b.dataset.id,b.dataset.st);return}
-  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const hp=r2(devisTotal(d)-n(d.port));openForm("ventes",null,{client:d.client,adresse:d.adresse,ville:d.ville,date:today(),prixTTC:hp,port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id}return}
+  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const hp=r2(devisTotal(d)-n(d.port));const lotL=(d.lignes||[]).filter(l=>n(l.prix)>0);openForm("ventes",null,{...(lotL.length===1&&lotL[0].lot&&n(lotL[0].qte)<=1?{produitId:lotL[0].lot,packaging:"Bundle",quantite:1}:{}),client:d.client,adresse:d.adresse,ville:d.ville,date:today(),prixTTC:hp,port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id}return}
   if(a==="rp-send"){sendReply();return}
   if(a==="dem-reply"){openReply(b.dataset.id);return}
   if(a==="dem-devis"){const dm=(S.demandes||[]).find(x=>x.id===b.dataset.id);if(dm){const p=dm.produitId?prod(dm.produitId):null;const pr=p&&p.site&&p.site.prix;const lib=dm.produit||(p?(p.site&&p.site.titre)||designation(p):"")||dm.prestation||"";openDevis(null,{client:dm.nom,email:dm.email,telephone:dm.telephone,objet:lib,lignes:[{libelle:lib,qte:1,prix:pr||""}]});current.demId=dm.id}return}
@@ -2488,6 +2501,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#visForm"))setTimeout(visGarder,0)});
 document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#visForm"))setTimeout(visGarder,0)});
 document.addEventListener("change",e=>{
+  if(e.target.id==="dvLotAdd"&&e.target.value){const x=lotParId(e.target.value);if(x){$("#dvLines").insertAdjacentHTML("beforeend",dvLine({libelle:"Lot "+x.m+" "+x.lab,qte:1,prix:x.tot,lot:e.target.value}));const rem=r2(x.tot-x.px);if(rem>0){const r=$("#dv_remise");r.value=String(r2(n(r.value)+rem)).replace(".",",")}dvPreview()}e.target.value="";return}
   if(e.target.id==="rn_prest"){const o=e.target.selectedOptions[0];const d=$("#rn_duree");if(d&&o)d.value=o.dataset.d||"60";const ab=$("#rn_autreBox");if(ab)ab.hidden=!!e.target.value;return}
   if(e.target.id==="rn_qui"){const x=(VIS.rnPers||[])[+e.target.value];const set=(k,v)=>{const el=$("#"+k);if(el)el.value=v||""};if(x){set("rn_nom",x.nom);set("rn_tel",x.tel);set("rn_email",x.email);if(x.adresse)set("rn_adr",x.adresse)}else{set("rn_nom","");set("rn_tel","");set("rn_email","")}return}
   if(e.target.id==="rn_lieu"){const bx=$("#rn_domBox");if(bx)bx.hidden=e.target.value!=="domicile";return}
@@ -2497,6 +2511,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="utiliserCagnotte"){toggleCagnotte(e.target.checked);return}
   if(e.target.id==="prixTTC"&&current&&current.col==="ventes"){prixSousBase();return}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&n(($("#remisePrix")||{}).value))remisePrixSet(0);
+  if(e.target.id==="produitId"&&current&&current.col==="ventes"&&/^lot:/.test(e.target.value)){const L0=lotDeVente({produitId:e.target.value});if(L0){const set=(k,v)=>{const el=$("#"+k);if(el){el.value=String(v).replace(".",",");el.dispatchEvent(new Event("input",{bubbles:true}))}};set("quantite",1);set("prixTTC",L0.tot);set("remise",L0.rem||"");const pk=$("#packaging");if(pk)pk.value="Bundle"}}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&!current.id){const box=$("#trLines");const p=prod(e.target.value);if(box&&p){const base=box.querySelector(".line .trNom");const h=prepBase(p);
     const pk=$("#packaging");if(pk&&isPrestation(p))pk.value="Aucun";else if(pk&&isBundle(p))pk.value="Bundle";else if(pk&&pk.value==="Bundle")pk.value="Standard";
     if(isPose(p)&&!box.children.length)box.insertAdjacentHTML("beforeend",trLine({nom:"Pose",heures:n(S.reglages.poseBaseH)||1.5}));
@@ -2888,8 +2903,8 @@ function devisLien(d){return SITE_URL+"/#/devis/"+encodeURIComponent(d.token||""
 function devisExpire(d){return d.statut==="Envoyé"&&d.validite&&d.validite<today()}
 function devisChip(d){if(devisExpire(d))return`<span class="chip bad">expiré</span>`;const c={Brouillon:"",Envoyé:"warn",Accepté:"ok",Refusé:"bad",Annulé:"bad"}[d.statut||"Brouillon"];return`<span class="chip ${c}">${esc((d.statut||"Brouillon").toLowerCase())}</span>`}
 function newToken(){const a=new Uint8Array(18);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function dvLine(l){l=l||{};return`<div class="line dv"><input class="dvLib" placeholder="ex. Body Wave 26″, lace HD 13x4" value="${esc(l.libelle||"")}" aria-label="Désignation"><input class="dvQ" inputmode="decimal" value="${l.qte===undefined?"1":String(l.qte).replace(".",",")}" aria-label="Quantité"><input class="dvP" inputmode="decimal" placeholder="Prix €" value="${l.prix===undefined||l.prix===""?"":String(l.prix).replace(".",",")}" aria-label="Prix unitaire"><button type="button" class="linkbtn rm" data-act="dv-rm" aria-label="Retirer">✕</button></div>`}
-function dvRead(){return[...document.querySelectorAll("#dvLines .line")].map(l=>({libelle:l.querySelector(".dvLib").value.trim(),qte:n(l.querySelector(".dvQ").value)||1,prix:n(l.querySelector(".dvP").value)})).filter(x=>x.libelle||x.prix)}
+function dvLine(l){l=l||{};return`<div class="line dv"${l.lot?` data-lot="${esc(l.lot)}"`:""}><input class="dvLib" placeholder="ex. Body Wave 26″, lace HD 13x4" value="${esc(l.libelle||"")}" aria-label="Désignation"><input class="dvQ" inputmode="decimal" value="${l.qte===undefined?"1":String(l.qte).replace(".",",")}" aria-label="Quantité"><input class="dvP" inputmode="decimal" placeholder="Prix €" value="${l.prix===undefined||l.prix===""?"":String(l.prix).replace(".",",")}" aria-label="Prix unitaire"><button type="button" class="linkbtn rm" data-act="dv-rm" aria-label="Retirer">✕</button></div>`}
+function dvRead(){return[...document.querySelectorAll("#dvLines .line")].map(l=>({libelle:l.querySelector(".dvLib").value.trim(),qte:n(l.querySelector(".dvQ").value)||1,prix:n(l.querySelector(".dvP").value),...(l.dataset.lot?{lot:l.dataset.lot}:{})})).filter(x=>x.libelle||x.prix)}
 function dvPreview(){const b=$("#dvTot");if(!b)return;const d={lignes:dvRead(),remise:$("#dv_remise").value,port:$("#dv_port").value};b.innerHTML=`Total du devis : <b class="num">${eur(devisTotal(d))}</b>`}
 function openDevis(id,prefill){
   const d=id?{...(S.devis.find(x=>x.id===id)||{})}:{date:today(),validite:addDays(today(),30),lignes:[{qte:1}],delai:"15 à 30 jours après réception de l'acompte.",conditions:"Acompte à la commande, solde à la livraison ou au retrait.",...(prefill||{})};
@@ -2905,7 +2920,7 @@ function openDevis(id,prefill){
    ${t("objet","Objet","ex. Création sur mesure, remise en forme…",'placeholder="Création sur mesure"')}
    <div class="two">${F("dv_date","Date",`<input id="dv_date" type="date" value="${esc(d.date||today())}">`)}${F("dv_validite","Valable jusqu'au",`<input id="dv_validite" type="date" value="${esc(d.validite||"")}">`)}</div>
    <fieldset><legend>Détail</legend><div class="lines" id="dvLines">${(d.lignes&&d.lignes.length?d.lignes:[{qte:1}]).map(dvLine).join("")}</div>
-    ${ro?"":`<button type="button" class="linkbtn addline" data-act="dv-add">+ Ajouter une ligne</button>`}
+    ${ro?"":`<button type="button" class="linkbtn addline" data-act="dv-add">+ Ajouter une ligne</button>${lotsInfos().length?`<select id="dvLotAdd" style="margin-top:6px"><option value="">+ Ajouter un lot de bundles…</option>${lotsInfos().map(x=>`<option value="lot:${x.i}">Lot ${esc(x.m)} ${esc(x.lab)} (${eurLot(x.tot)}${x.px<x.tot?", remise "+eurLot(x.tot-x.px):""})</option>`).join("")}</select>`:""}`}
     <div class="two">${F("dv_remise","Remise (€)",money("dv_remise",d.remise))}${F("dv_port","Livraison (€)",money("dv_port",d.port))}</div>
     <p class="note" id="dvTot"></p></fieldset>
    ${F("dv_acompte","Acompte demandé (€)",money("dv_acompte",d.acompte),"Laisse vide s'il n'y a pas d'acompte.")}
@@ -3267,7 +3282,7 @@ function pFacture(id){
     <div class="iv-right"><div class="iv-lbl">Facture</div><div class="iv-num">${esc(v.numero||"(non numérotée)")}</div><div class="iv-small">Le ${dfr(v.date)}<br>${nature}</div>${paid?`<div class="iv-paid">Payée le ${dfr(v.dateEncaissement||v.date)}</div>${v.paiement?`<div class="iv-mini">${esc(v.paiement.toLowerCase())}</div>`:""}`:""}</div>
    </section>
    <table class="iv-tbl"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr></thead>
-    <tbody><tr><td><div class="iv-des">${esc(des)}</div>${poseTxt?`<div class="iv-small">${esc(poseTxt)}</div>`:""}${persoTxt.length?`<div class="iv-small">Personnalisation incluse : ${esc(persoTxt.join(", "))}</div>`:""}${p?`<div class="iv-small iv-code">Réf. ${esc(p.code)}</div>`:""}</td><td class="r">${q}</td><td class="r num">${eur(n(v.prixTTC))}</td><td class="r num">${eur(q*n(v.prixTTC))}</td></tr>
+    <tbody><tr><td><div class="iv-des">${esc(des)}</div>${Array.isArray(v.lotItems)&&v.lotItems.length?`<div class="iv-small">Composé de : ${esc(v.lotItems.map(it=>{const pi=prod(it.produitId);return(it.qte>1?it.qte+" × ":"")+(pi?designation(pi):"bundle")}).join(" ; "))}</div>`:""}${poseTxt?`<div class="iv-small">${esc(poseTxt)}</div>`:""}${persoTxt.length?`<div class="iv-small">Personnalisation incluse : ${esc(persoTxt.join(", "))}</div>`:""}${p?`<div class="iv-small iv-code">Réf. ${esc(p.code)}</div>`:""}</td><td class="r">${q}</td><td class="r num">${eur(n(v.prixTTC))}</td><td class="r num">${eur(q*n(v.prixTTC))}</td></tr>
     ${(Array.isArray(v.supDetail)&&v.supDetail.length?v.supDetail:(n(v.supplements)?[{nom:"Suppléments",montant:n(v.supplements)}]:[])).map(x=>`<tr><td>${esc(x.nom)}</td><td></td><td></td><td class="r num">${eur(n(x.montant))}</td></tr>`).join("")}
     ${n(v.port)?`<tr><td>${p&&isPrestation(p)?"Frais de déplacement":"Frais de livraison"}</td><td></td><td></td><td class="r num">${eur(n(v.port))}</td></tr>`:""}
     ${n(v.remise)?`<tr><td>Remise${v.codePromo?" (code "+esc(v.codePromo)+")":v.cagnotteCode?" (cagnotte)":""}</td><td></td><td></td><td class="r num">− ${eur(n(v.remise))}</td></tr>`:""}</tbody></table>
