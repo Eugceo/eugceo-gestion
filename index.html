@@ -434,6 +434,65 @@ button.card:hover{border-color:var(--gold)}
 .grid2.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:640px){.grid2.g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (min-width:1024px){header.top .plustop{display:none}nav.tabs .plus{display:flex}}
+
+/* ===== Nouveau design (maquette validée) : blanc, encre, marron EUGCEO ===== */
+:root{--gold:#5e4c42;--gold-d:#5e4c42;--hair:#e9e3de;--side:#faf8f6;--shadow:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--gold:#cfb19c;--gold-d:#cfb19c;--hair:#2c2724;--side:#161311}}
+:root[data-theme="dark"]{--gold:#cfb19c;--gold-d:#cfb19c;--hair:#2c2724;--side:#161311}
+header.top{--fg:#111111;--muted:#5c5c5c;--line:#e3e3e3;background:var(--bg);color:var(--fg);box-shadow:inset 0 -1px 0 var(--hair)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) header.top{--fg:#ffffff;--muted:#a8a8a8;--line:#333333}}:root[data-theme="dark"] header.top{--fg:#ffffff;--muted:#a8a8a8;--line:#333333}
+header.top .brand{color:var(--fg)}header.top .hd-ec{display:none}
+header.top .reload,header.top .hdbtn{color:var(--muted)}header.top .reload:hover,header.top .hdbtn:hover{color:var(--fg)}
+header.top .plustop{background:var(--fg);color:var(--bg)}header.top .plustop:hover{background:var(--fg);color:var(--bg);opacity:.85}
+section>h2::after{display:none}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+nav.tabs .plus{background:var(--fg);color:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+nav.tabs [data-tab][aria-current="page"] svg{stroke:currentColor}
+nav.tabs [data-tab][aria-current="page"]::after{background:var(--fg)}
+.btn:not(.ghost):not(.danger):hover{background:var(--fg);color:var(--bg);opacity:.88;box-shadow:none}
+.toast{background:var(--fg);color:var(--bg);border:0;border-radius:14px}
+.empty{font-family:var(--body);font-style:normal;font-size:14px}
+@media (min-width:1024px){
+  nav.tabs{background:var(--side)}
+  nav.tabs [data-tab][aria-current="page"]{background:var(--fg);color:var(--bg)}
+  nav.tabs [data-tab][aria-current="page"] svg{stroke:currentColor}
+  nav.tabs button:hover{background:var(--soft)}
+  .side-brand{flex-direction:row;align-items:baseline;justify-content:flex-start;padding:4px 10px 22px;border-bottom:0}
+  .side-brand svg{display:none}.side-brand span{font:600 27px/1 var(--display);letter-spacing:.06em;padding-left:0}.side-brand small{font-size:12px;letter-spacing:0;text-transform:none;color:var(--muted);padding-left:6px}
+  nav.tabs .plus{background:var(--fg);color:var(--bg);border-radius:12px;box-shadow:none}
+  body[data-tab="accueil"] #view{display:flex;flex-direction:column;gap:0}
+  body[data-tab="accueil"] header.top h1{visibility:hidden}
+}
+/* accueil */
+.ah{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.ah-t{font-family:var(--display);font-weight:600;font-size:clamp(32px,4.4vw,46px);line-height:1.05}
+.ah-s{flex:1;max-width:420px;min-width:220px}.ah-s .search.big{padding:11px 14px;border-radius:12px;background:var(--soft);border-color:var(--hair)}
+.gs{margin-bottom:22px}
+.ak-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.ak-head .monthbar strong{font-size:17px}.ak-head .iconbtn{width:34px;height:34px}
+.aks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--fg);border-bottom:1px solid var(--hair);margin-bottom:34px}
+.ak{background:none;border:0;border-right:1px solid var(--hair);padding:18px 18px 18px 0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.ak+.ak{padding-left:18px}.ak:last-child{border-right:0}.ak:hover b{opacity:.75}
+.ak>span{display:block;color:var(--muted);font-size:13px}
+.ak b{display:block;font-family:var(--display);font-size:clamp(28px,3.2vw,40px);font-weight:600;line-height:1.1;margin:4px 0 2px;white-space:nowrap}
+.ak small{color:var(--muted);font-size:13px}
+.acols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.asec+.asec{margin-top:34px}
+.ah2{font-family:var(--display);font-weight:600;font-size:26px;margin:0 0 10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ah2 .note{font-family:var(--body);font-weight:500}
+.alnk{font:500 14px var(--body);color:var(--marron);background:none;border:0;cursor:pointer;padding:0}
+.alist{border-top:1px solid var(--hair)}
+.arow{display:flex;align-items:center;gap:14px;width:100%;padding:13px 4px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;cursor:pointer;min-height:58px;font:inherit;color:inherit}
+.arow:hover{background:var(--soft)}
+.at{flex:1;min-width:0}.at b{display:block;font-weight:500}.at small{color:var(--muted);font-size:13px}
+.adot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--marron);font-weight:600;font-size:14px}
+.adot.warn{background:var(--warn-bg);color:var(--warn)}.adot.ok{background:var(--ok-bg);color:var(--ok)}
+.ago{color:var(--muted)}
+.atime{font-family:var(--display);font-size:24px;font-weight:600;width:64px;flex:none;line-height:1}
+.av{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
+.aempty{padding:22px 4px;color:var(--muted);border-bottom:1px solid var(--hair);font-size:14px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .alnk{color:var(--gold)}}
+@media (max-width:899px){.aks{grid-template-columns:repeat(2,minmax(0,1fr))}.ak:nth-child(2){border-right:0}.ak:nth-child(3){padding-left:0}.ak:nth-child(n+3){border-top:1px solid var(--hair)}.acols{grid-template-columns:minmax(0,1fr)}.ah-s{max-width:none;flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -815,41 +874,39 @@ function aFaire(){
   const px=prixAlertes().length;add(px,"Prix à vérifier",px+" article"+(px>1?"s":"")+" (plancher, site, calcul)",'data-act="page" data-p="prix"',"warn");
   return L2}
 function vAccueil(){
-  const k=S.month,m=moisStats(k),t=tresorerie();
-  const todo=aFaire();
-  const A=(attrs,titre,sous,cls)=>`<button class="act${cls?" "+cls:""}" ${attrs}><b>${titre}</b><span>${sous}</span></button>`;
+  const k=S.month,m=moisStats(k),t=tresorerie(),todo=aFaire();
+  const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((s,v)=>s+venteReste(v),0));
+  const h=new Date().getHours();const loc=String(myId||"").split("@")[0];const qui=/eug[eè]ne|saiti/i.test(loc)?" Eugène":/danerik|bajazet/i.test(loc)?" Danerik":"";
+  const jour=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const K=(attrs,lab,val,sub,col)=>`<button class="ak" ${attrs}><span>${lab}</span><b class="num"${col?` style="color:${col}"`:""}>${val}</b><small>${sub}</small></button>`;
+  const ico={warn:"!",ok:"✓","":"•"};
+  const rdv=rdvListe().filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,4);
+  const ven=[...S.ventes].filter(v=>!/^\s*\[test\]/i.test(v.client||"")&&v.statut!=="Annulée").sort((a,b)=>((b.date||"")+(b.creeLe||"")).localeCompare((a.date||"")+(a.creeLe||""))).slice(0,5);
+  const stc=s=>s==="Payée"?"ok":s==="En attente de paiement"?"warn":"";
   return `${banner()}
-  <section class="full gs" aria-label="Recherche">
-    <input class="search big" id="gq" type="search" placeholder="Chercher : cliente, fournisseur, code, facture…" value="${esc(S.gq||"")}" autocomplete="off">
-    ${(S.gq||"").trim().length>=2?gsearchHtml(S.gq):""}
-  </section>
-  <section class="full" aria-label="Actions">
-    <div class="acts">
-      ${A('data-act="new" data-col="ventes"',"+ Vente","Une création ou une prestation","main")}
-      ${A('data-act="new" data-col="achats"',"+ Achat","Une commande fournisseur")}
-      ${A('data-act="new" data-col="depenses"',"+ Dépense","Frais, matériel, emballage…")}
-      ${A('data-act="goto" data-tab="stock" data-filter="tarifs"',"Les prix","Le tarif de chaque article")}
+  <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
+    <div class="ah-s"><input class="search big" id="gq" type="search" placeholder="Chercher une cliente, une facture, un code…" value="${esc(S.gq||"")}" autocomplete="off" aria-label="Rechercher"></div></div>
+  ${(S.gq||"").trim().length>=2?`<section class="gs">${gsearchHtml(S.gq)}</section>`:""}
+  <div class="ak-head"><span class="note">Chiffres du mois</span>${monthBar()}</div>
+  <div class="aks">
+    ${K('data-act="goto" data-tab="ventes" data-filter="tout"',"Ventes du mois",eur(m.ca),m.nb+" vente"+(m.nb>1?"s":""))}
+    ${K('data-act="goto" data-tab="ventes" data-filter="attente"',"Reste à encaisser",eur(reste),att.length+" vente"+(att.length>1?"s":"")+" en attente",reste?"var(--bad)":"")}
+    ${K('data-act="goto" data-tab="frais" data-filter="mois"',"Résultat du mois",eur(m.res),"ventes − coût − frais ("+eur(m.dep)+")",m.res<0?"var(--bad)":"")}
+    ${K('data-act="page" data-p="tresorerie"',"En banque (estimé)",eur(t),caisse()?"+ "+eur(caisse())+" en espèces":"sur Qonto")}
+  </div>
+  <div class="acols">
+    <section class="asec"><h2 class="ah2">À faire <span class="note">${todo.length?todo.length+" point"+(todo.length>1?"s":""):""}</span></h2>
+      <div class="alist">${todo.length?todo.map(x=>`<button class="arow" ${x.attrs}><span class="adot ${x.lvl}">${x.n}</span><span class="at"><b>${esc(x.t)}</b><small>${esc(x.sub)}</small></span><span class="ago">›</span></button>`).join(""):`<div class="aempty">Rien d'urgent. Tout est à jour.</div>`}</div>
+    </section>
+    <div>
+      <section class="asec"><h2 class="ah2">Prochains rendez-vous <button class="alnk" data-act="page" data-p="rdv" data-f="avenir">Tout voir</button></h2>
+        <div class="alist">${rdv.length?rdv.map(d=>`<button class="arow" data-act="page" data-p="rdv" data-f="avenir"><span class="atime">${esc(d.heure||"")}</span><span class="at"><b>${esc(d.nom||"Cliente")}</b><small>${d.date===today()?"Aujourd'hui":esc(rdvJour(d.date).replace(/^./,c=>c.toUpperCase()))} · ${esc(d.prestation||"")}</small></span></button>`).join(""):`<div class="aempty">Aucun rendez-vous confirmé à venir.</div>`}</div>
+      </section>
+      <section class="asec"><h2 class="ah2">Dernières ventes <button class="alnk" data-act="goto" data-tab="ventes" data-filter="tout">Tout voir</button></h2>
+        <div class="alist">${ven.length?ven.map(v=>{const p=prod(v.produitId);return`<button class="arow" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"Cliente")}</b><small>${dfr(v.date)} · ${esc(v.designation||(p?designation(p):""))}</small></span><span class="av"><b class="num">${eur(venteTotal(v))}</b><span class="chip ${stc(v.statut)}">${esc(v.statut==="En attente de paiement"?"À encaisser":v.statut||"")}</span></span></button>`}).join(""):`<div class="aempty">Pas encore de vente.</div>`}</div>
+      </section>
     </div>
-  </section>
-  <section class="full" aria-label="À faire">
-    <h2>À faire</h2>
-    <div class="list">${todo.length?todo.map(x=>`<button class="row" ${x.attrs}><span class="t">${x.t}</span><span class="v">${x.lvl?`<span class="chip ${x.lvl}">${x.n}</span>`:`<b class="num">${x.n}</b>`}</span><span class="s">${esc(x.sub)}</span></button>`).join(""):`<div class="empty">Rien d'urgent. Tout est à jour.</div>`}</div>
-  </section>
-  ${(()=>{const L=rdvListe().filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,3);return L.length?`<section class="full" aria-label="Rendez-vous"><h2>Prochains rendez-vous</h2><div class="list">${L.map(d=>`<button class="row" data-act="page" data-p="rdv" data-f="avenir"><span class="t" style="text-transform:capitalize">${esc(rdvJour(d.date))} · ${esc(d.heure)}</span><span class="v">›</span><span class="s">${esc(d.prestation||"")} · ${esc(d.nom||"")} · ${d.lieu==="domicile"?"chez la cliente":"à "+esc(rdvCfg().ville)}</span></button>`).join("")}</div></section>`:""})()}
-  <section class="hero" aria-label="Trésorerie">
-    <p class="eyebrow">Argent en banque (estimé)</p>
-    <div class="money-big num">${eur(t)}</div>
-    <small>Sur Qonto${caisse()?` · + ${eur(caisse())} en caisse (espèces)`:""}.</small>
-  </section>
-  <section style="display:flex;flex-direction:column;gap:10px">
-    ${monthBar()}
-    <div class="grid2">
-      <button class="tile" data-act="goto" data-tab="ventes" data-filter="tout"><span>Ventes</span><b class="num">${eur(m.ca)}</b><span>${m.nb} vente${m.nb>1?"s":""}</span></button>
-      <div class="tile"><span>Marge sur les produits</span><b class="num">${eur(m.marge)}</b><span>ventes − coût des pièces vendues</span></div>
-      <button class="tile" data-act="goto" data-tab="frais" data-filter="sorties"><span>Frais du mois</span><b class="num">${eur(m.dep)}</b><span>dépenses + abonnements</span></button>
-      <button class="tile" data-act="goto" data-tab="frais" data-filter="mois"><span>Résultat du mois</span><b class="num" style="color:${m.res<0?"var(--bad)":"var(--ok)"}">${eur(m.res)}</b><span>${m.arrhes?"dont arrhes gardées "+eur(m.arrhes):"avant impôt"}</span></button>
-    </div>
-  </section>`;
+  </div>`;
 }
 /* ---------- recherche globale ---------- */
 function gsearchHtml(q0){
