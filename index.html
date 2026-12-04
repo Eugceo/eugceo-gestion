@@ -2550,11 +2550,11 @@ async function uploadFile(file){
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act],button[data-tab]");if(!b)return;
   const a=b.dataset.act;
+  if(b.dataset.nm)closeSheet(true);
   if(!a&&b.dataset.tab){S.tab=b.dataset.tab;S.page=null;S.q="";window.scrollTo(0,0);render();return}
   if(a==="vis-open"){closeSheet(true);VIS.gal=null;S.page="visuel";S.pageId=b.dataset.id;$("#view").dataset.page="";window.scrollTo(0,0);render();return}
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
-  if(b.dataset.nm)closeSheet(true);
   if(a==="plus-open"){openChooser();return}
   if(a==="rdv-wk"){S.rdvWk=b.dataset.d==="0"?0:(S.rdvWk||0)+Number(b.dataset.d);render();return}
   if(a==="nav-more"){const sh=$("#sheet");const it=[['data-act="goto" data-tab="carnet" data-filter="clientes"',"Clientes","Fiches, achats, ambassadrices"],['data-tab="stock"',"Stock","Articles, tarifs, lots"],['data-tab="frais"',"Argent","Banque, dépenses, résultat"],['data-act="page" data-p="visuels"',"Visuels","Affiches et vidéos"],['data-act="page" data-p="reglages"',"Réglages","Prix, site, société"]];
