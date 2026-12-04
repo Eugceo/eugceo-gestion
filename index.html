@@ -1203,7 +1203,7 @@ function vStock(){
   if(S.stockFilter==="attente")return vAttente();
   if(S.stockFilter==="tarifs")return vTarifs();
   let f=S.stockFilter;if(!["tout","dispo","alerte","archives"].includes(f))f="tout";let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
-  const withQ=list.map(p=>({p,q:stockQty(p)}));
+  list=list.filter(p=>!isPrestation(p));const withQ=list.map(p=>({p,q:stockQty(p)}));
   let L2=withQ;
   if(f==="dispo")L2=withQ.filter(x=>x.q===null||x.q>0);
   if(f==="alerte")L2=withQ.filter(x=>x.q!==null&&(x.q<=0||x.q<=n(x.p.seuil)));
