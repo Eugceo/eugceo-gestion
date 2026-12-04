@@ -348,7 +348,7 @@ Deno.serve(async (req: Request) => {
       `EUGCEO · Acompte reçu pour le devis ${P.numero}`,
       `Bonjour ${prenom},\n\nNous avons bien reçu votre acompte de ${
         eur(P.total)
-      } pour le devis ${P.numero}. Votre création est lancée : nous revenons vers vous très vite.\n\nÀ très vite,\nEUGCEO`,
+      } pour le devis ${P.numero}, merci ! Votre commande est confirmée.\n\nPour rappel, votre commande vous sera expédiée une fois le solde réglé. Nous vous enverrons votre facture avec le lien de paiement dès qu'elle sera prête.\n\nMerci pour votre confiance et à très vite,\nEUGCEO`,
     );
     await mail(
       "contact@eugceo.fr",
