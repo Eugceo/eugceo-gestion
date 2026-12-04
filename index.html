@@ -539,22 +539,99 @@ header.top h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-widt
   .sheet{width:min(600px,100vw)}
   body[data-tab="page"] header.top h1{visibility:hidden}
 }
+
+/* ===== Structure de la maquette : menu à 8 rubriques, barre de recherche, titres, tableaux ===== */
+header.top h1,header.top .gear{display:none}
+header.top .wrap{gap:12px;align-items:center}
+.hs{position:relative;flex:1;max-width:460px;min-width:0}
+.hs>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.7;stroke-linecap:round}
+.hs input{width:100%;height:42px;border-radius:12px;background:var(--soft);border:1px solid var(--hair);padding:0 12px 0 38px;font-size:16px}
+.hres{position:absolute;left:0;right:0;top:48px;z-index:30;background:var(--bg);border:1px solid var(--hair);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.14);padding:4px 10px 10px;max-height:70vh;overflow:auto;min-width:min(420px,90vw)}
+.hres h3.sec{margin:12px 0 4px}
+.btn.hadd{width:auto;margin-left:auto;padding:10px 18px;white-space:nowrap}
+header.top .status:empty{display:none}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pt{font-family:var(--display);font-weight:600;font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0;flex:none}
+.ph .note{margin-top:6px;max-width:70ch}
+.btn.phb{width:auto;align-self:flex-start;padding:11px 18px}
+.ph .btn.phb{align-self:flex-end}
+.seg.vseg{display:inline-flex;align-self:flex-start;background:var(--soft);border-radius:12px;padding:4px;gap:0}
+.seg.vseg button{border:0;background:none;border-radius:9px;padding:8px 18px;font-weight:500;color:var(--muted)}
+.seg.vseg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.band{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--fg);border-bottom:1px solid var(--hair)}
+.band>span{border:0;border-right:1px solid var(--hair);border-radius:0;background:none;padding:14px 14px 14px 0;font-size:13px}
+.band>span+span{padding-left:14px}.band>span:last-child{border-right:0}
+.band b{font-family:var(--display);font-size:clamp(24px,3vw,34px);font-weight:600}
+/* ventes en tableau */
+.vt{width:100%;border-collapse:collapse;font-size:14.5px}
+.vt th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--fg)}
+.vt td{padding:12px 10px;border-bottom:1px solid var(--hair);vertical-align:middle}
+.vt td b{font-weight:500;display:block}.vt td small{display:block;color:var(--muted);font-size:13px}
+.vt .r{text-align:right;white-space:nowrap}
+.vt tbody tr{cursor:pointer}.vt tbody tr:hover{background:var(--soft)}
+@media (max-width:640px){.vt thead{display:none}.vt tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 4px;border-bottom:1px solid var(--hair)}.vt td{border:0;padding:0}
+ .vt td:nth-child(1){grid-area:1/1}.vt td:nth-child(2),.vt td:nth-child(3){display:none}.vt td:nth-child(4){grid-area:1/2;font-weight:500}.vt td:nth-child(5){grid-area:2/2;font-size:13px;color:var(--muted)}.vt td:nth-child(5):not(:empty)::before{content:"reste "}.vt td:nth-child(6){grid-area:2/1}}
+/* clientes en cartes */
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ccard{display:flex;flex-direction:column;gap:14px;text-align:left;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--bg);font:inherit;color:inherit;cursor:pointer}
+.ccard:hover{border-color:var(--muted)}
+.cc1{display:flex;gap:12px;align-items:center}.cc1 b{display:block;font-weight:500}.cc1 small{color:var(--muted);font-size:13px}
+.cav{width:44px;height:44px;border-radius:50%;background:var(--marron);color:#fff;display:grid;place-items:center;font-family:var(--display);font-size:20px;font-weight:600;flex:none}
+.cc2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.chip.amb{background:var(--fg);color:var(--bg)}
+/* agenda semaine */
+.wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wkbar .btn{width:auto}.wkbar .note{margin-left:6px}
+.wday{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;border-top:1px solid var(--hair);padding:14px 0}
+.wday:last-child{border-bottom:1px solid var(--hair)}
+.wdn b{font-family:var(--display);font-size:24px;font-weight:600;display:block;line-height:1.1}.wdn small{color:var(--muted);font-size:13px}
+.wday.today .wdn b{color:var(--marron)}
+.wslot{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:10px 14px;border-radius:12px;background:var(--soft);border:0;font:inherit;color:inherit;cursor:pointer;margin-bottom:8px;min-height:56px}
+.wslot:hover{outline:1px solid var(--muted)}
+.wfree{color:var(--muted);font-size:14px;padding:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+@media (max-width:640px){.wday{grid-template-columns:minmax(0,1fr);gap:6px}}
+/* menu */
+nav.tabs button>span.sh{display:none}
+@media (max-width:640px){.hres{position:fixed;left:12px;right:12px;top:64px;min-width:0}}
+@media (min-width:1024px){
+  nav.tabs .mob{display:none!important}
+  nav.tabs [data-nav][aria-current="page"]{background:var(--fg);color:var(--bg)}
+  nav.tabs [data-nav][aria-current="page"] svg{stroke:currentColor}
+  nav.tabs [data-nav][aria-current="false"]{background:none;color:var(--muted)}
+  nav.tabs [data-nav][aria-current="false"]:hover{background:var(--soft);color:var(--fg)}
+  nav.tabs [data-nav]::after{display:none!important}
+  header.top .brand{display:none}
+}
+@media (max-width:1023px){
+  nav.tabs .dsk{display:none!important}
+  nav.tabs .wrap{grid-template-columns:repeat(5,1fr)}
+  nav.tabs [data-nav="accueil"]{order:1}nav.tabs [data-nav="ventes"]{order:2}nav.tabs .plus{order:3;display:grid!important}nav.tabs [data-nav="agenda"]{order:4}nav.tabs [data-nav="more"]{order:5}
+  nav.tabs .lg{display:none}nav.tabs button>span.sh{display:inline}
+  nav.tabs [data-nav][aria-current="page"]{color:var(--fg);font-weight:600}
+  nav.tabs [data-nav][aria-current="false"]{color:var(--muted);font-weight:400}
+  nav.tabs [data-nav][aria-current="false"]::after{display:none}
+  header.top .plustop,.btn.hadd{display:none}
+  header.top .brand{font-size:18px;letter-spacing:.06em;font-family:var(--display);font-weight:600}
+}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ec" viewBox="29 39 42 25"><path fill="#C4A046" d="M45.1 62H30.62Q30.52 62 30.52 61.8Q30.52 61.59 30.62 61.59Q31.78 61.59 32.37 61.42Q32.97 61.25 33.17 60.74Q33.37 60.23 33.37 59.25V43.5Q33.37 42.52 33.17 42.02Q32.97 41.53 32.37 41.34Q31.78 41.16 30.62 41.16Q30.52 41.16 30.52 40.95Q30.52 40.75 30.62 40.75H44.49Q44.83 40.75 44.83 41.06L44.9 45.34Q44.9 45.44 44.71 45.46Q44.53 45.48 44.49 45.37Q44.25 43.5 43.17 42.53Q42.08 41.57 40.31 41.57H38.58Q37.56 41.57 37.01 41.74Q36.47 41.91 36.26 42.36Q36.06 42.82 36.06 43.64V59.11Q36.06 59.93 36.25 60.39Q36.43 60.84 36.94 61.03Q37.45 61.22 38.37 61.22H40.62Q42.55 61.22 43.81 60.08Q45.07 58.94 45.55 56.83Q45.55 56.73 45.75 56.76Q45.95 56.8 45.95 56.9Q45.82 57.82 45.72 59.11Q45.61 60.4 45.61 61.49Q45.61 62 45.1 62ZM43.2 54.18Q43.2 52.72 42.37 52.02Q41.53 51.32 39.7 51.32H34.77V50.54H39.8Q41.53 50.54 42.35 49.95Q43.17 49.35 43.17 48.09Q43.17 48.03 43.35 48.03Q43.54 48.03 43.54 48.09Q43.54 49.15 43.52 49.73Q43.51 50.3 43.51 50.95Q43.51 51.73 43.56 52.51Q43.61 53.3 43.61 54.18Q43.61 54.25 43.4 54.25Q43.2 54.25 43.2 54.18ZM61.73 40.38Q63.02 40.38 64.13 40.49Q65.23 40.61 66.2 40.89Q67.17 41.16 68.05 41.6Q68.33 41.7 68.38 41.82Q68.43 41.94 68.46 42.35L68.9 46.63Q68.9 46.7 68.72 46.75Q68.53 46.8 68.5 46.67Q67.65 43.84 65.91 42.4Q64.18 40.95 61.49 40.95Q58.77 40.95 56.73 42.21Q54.69 43.47 53.54 45.77Q52.38 48.06 52.38 51.19Q52.38 53.5 53.09 55.44Q53.81 57.38 55.08 58.82Q56.36 60.27 58.04 61.05Q59.72 61.83 61.66 61.83Q64.38 61.83 66.06 60.47Q67.75 59.11 68.77 56.32Q68.84 56.22 69.01 56.25Q69.18 56.29 69.18 56.39L68.8 60.27Q68.77 60.67 68.68 60.78Q68.6 60.88 68.36 61.01Q66.63 61.8 65.05 62.12Q63.46 62.44 61.66 62.44Q58.06 62.44 55.25 61.03Q52.45 59.62 50.85 57.12Q49.25 54.62 49.25 51.32Q49.25 48.88 50.19 46.87Q51.12 44.86 52.82 43.4Q54.52 41.94 56.78 41.16Q59.04 40.38 61.73 40.38Z"/></symbol></svg>
 <div class="intro" id="intro" aria-hidden="true"><svg><use href="#ec"/></svg><span>EUGCEO</span><small>Gestion</small></div>
-<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><span class="status" id="status">Connexion…</span><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header>
+<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><div class="hs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Chercher une cliente, une vente, un devis…" autocomplete="off" aria-label="Rechercher"><div class="hres" id="hres" hidden></div></div><span class="status" id="status">Connexion…</span><button type="button" class="btn hadd" data-act="plus-open">+ Ajouter</button><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header>
 <div class="majbar" id="majBar" hidden>Une nouvelle version de l'app est prête. <button type="button" id="majBtn">Mettre à jour</button></div>
 <main><div class="wrap" id="view"></div></main>
 <nav class="tabs" aria-label="Sections"><div class="wrap">
   <div class="side-brand" aria-hidden="true"><svg><use href="#ec"/></svg><span>EUGCEO</span><small>Gestion</small></div>
   <button class="plus" id="plusBtn" aria-label="Ajouter">+</button>
-  <button data-tab="accueil" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Aujourd'hui</button>
-  <button data-tab="ventes"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Ventes</button>
-  <button data-tab="carnet"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/></svg>Carnet</button>
-  <button data-tab="stock"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>Stock</button>
-  <button data-tab="frais"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Argent</button>
+  <button data-nav="accueil" data-tab="accueil" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Aujourd'hui</span></button>
+  <button data-nav="ventes" data-tab="ventes"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span class="lg">Ventes et devis</span><span class="sh">Ventes</span></button>
+  <button data-nav="agenda" data-act="page" data-p="rdv" data-f="semaine"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
+  <button data-nav="clientes" class="dsk" data-act="goto" data-tab="carnet" data-filter="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span>Clientes</span></button>
+  <button data-nav="stock" class="dsk" data-tab="stock"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span>Stock</span></button>
+  <button data-nav="argent" class="dsk" data-tab="frais"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Argent</span></button>
+  <button data-nav="visuels" class="dsk" data-act="page" data-p="visuels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span>Visuels</span></button>
+  <button data-nav="reglages" class="dsk" data-act="page" data-p="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Réglages</span></button>
+  <button data-nav="more" class="mob" data-act="nav-more"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Plus</span></button>
 </div></nav>
 <div class="sheet" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden></div>
@@ -887,7 +964,7 @@ function doRender(){
   const titles={accueil:"Aujourd'hui",ventes:"Ventes",carnet:"Carnet",stock:"Stock",frais:"Argent"};setTimeout(navSave,0);document.body.dataset.tab=S.page?"page":S.tab;
   if(S._scrollY&&S.loaded.size>=3){const y=S._scrollY;S._scrollY=0;setTimeout(()=>window.scrollTo(0,y),60)}
   $("#screenTitle").textContent=titles[S.tab];
-  document.querySelectorAll("nav.tabs [data-tab]").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===S.tab?"page":"false"));
+  {const na=navActive();document.querySelectorAll("nav.tabs [data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===na||(b.dataset.nav==="more"&&["clientes","stock","argent","visuels","reglages"].includes(na))?"page":"false"))}
   $("#plusBtn").disabled=!(db&&canWrite);$("#plusTop").disabled=!(db&&canWrite);
   const st=$("#status");
   st.textContent=dbState==="ok"?"":dbState==="wait"?"Connexion…":dbState==="none"?"Hors ligne":"";if(!navigator.onLine)st.textContent="Hors ligne";
@@ -896,8 +973,16 @@ function doRender(){
     if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
-  v.innerHTML=fn();
+  v.innerHTML=tabHead()+fn();
 }
+function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"ventes",carnet:"clientes",stock:"stock",frais:"argent"}[S.tab]||"accueil";
+  if(p==="rdv")return"agenda";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
+  if(["devis","devisv","factures","facture","demandes","ambassadrices"].includes(p))return"ventes";
+  if(["client","clientes","fournisseur"].includes(p))return"clientes";
+  if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
+  if(["inventaire","liste"].includes(p))return"stock";return"reglages"}
+function tabHead(){const T={ventes:["Ventes et devis","Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock","",'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent","",'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
+  return`<div class="ph"><div><h1 class="pt">${T[0]}</h1>${T[1]?`<p class="note">${T[1]}</p>`:""}</div>${T[2]&&db&&canWrite?`<button class="btn phb" ${T[2]}>+ ${T[3]}</button>`:""}</div>${S.tab==="ventes"?`<div class="seg vseg"><button aria-pressed="true">Ventes</button><button data-act="page" data-p="devis" aria-pressed="false">Devis</button></div>`:""}`}
 function banner(){
   if(dbState==="refus")return`<div class="banner">Cette adresse e-mail n'est pas autorisée sur l'application. Demande à Danerik de l'ajouter, puis reconnecte-toi. <button class="linkbtn" data-act="logout">Se déconnecter</button></div>`;
   if(dbState==="none")return`<div class="banner">Pas de connexion internet : les données s'afficheront au retour du réseau.</div>`;
@@ -931,8 +1016,7 @@ function vAccueil(){
   const stc=s=>s==="Payée"?"ok":s==="En attente de paiement"?"warn":"";
   return `${banner()}
   <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
-    <div class="ah-s"><input class="search big" id="gq" type="search" placeholder="Chercher une cliente, une facture, un code…" value="${esc(S.gq||"")}" autocomplete="off" aria-label="Rechercher"></div></div>
-  ${(S.gq||"").trim().length>=2?`<section class="gs">${gsearchHtml(S.gq)}</section>`:""}
+</div>
   <div class="ak-head"><span class="note">Chiffres du mois</span>${monthBar()}</div>
   <div class="aks">
     ${K('data-act="goto" data-tab="ventes" data-filter="tout"',"Ventes du mois",eur(m.ca),m.nb+" vente"+(m.nb>1?"s":""))}
@@ -1044,8 +1128,10 @@ function vVentes(){
   if(f==="tout"&&!q){report=S.ventes.filter(v=>reporteeDans(v,S.month)).sort((a,b)=>(a.date||"").localeCompare(b.date||""));list=list.filter(v=>ym(v.date)===S.month)}
   if(q)list=list.filter(v=>(v.client+" "+(prod(v.produitId)?.code||"")+" "+(v.designation||"")+" "+(v.numFacture||"")).toLowerCase().includes(q));
   list.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.creeLe||"").localeCompare(a.creeLe||""));
-  const row=(v,rep)=>{const p=prod(v.produitId);const st=v.statut==="Payée"?"ok":v.statut==="En attente de paiement"?"warn":"bad";
-    return`<button class="row" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="t">${esc(v.client||"Cliente")}</span><span class="v num">${rep&&venteReste(v)?eur(venteReste(v)):eur(venteTotal(v))}</span><span class="s">${dfr(v.date)} · ${esc(p?p.code:(v.designation||"?"))} ${rep?(v.statut==="Payée"?`<span class="chip ok">soldée le ${dfr(v.dateEncaissement)}</span>`:`<span class="chip warn">reportée · reste ${eur(venteReste(v))} sur ${eur(venteTotal(v))}</span>`):`<span class="chip ${st}">${esc(v.statut)}</span>${venteReste(v)?`<span class="chip">reste ${eur(venteReste(v))}</span>`:""}`}${aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:v.etape&&v.etape!=="À préparer"?`<span class="chip ok">${esc(v.etape.toLowerCase())}</span>`:""}</span></button>`};
+  const row=(v,rep)=>{const p=prod(v.produitId);const enc=venteEncaisse(v);const s2=v.statut==="Payée"?["Payée","ok"]:v.statut==="En attente de paiement"?[enc>0?"Acompte reçu":"À encaisser","warn"]:[v.statut||"","bad"];
+    const et=aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:v.etape&&v.etape!=="À préparer"&&v.etape!=="Retirée en main propre"?`<span class="chip ok">${esc(v.etape.toLowerCase())}</span>`:"";
+    return`<tr data-act="edit" data-col="ventes" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||(p?designation(p):"?"))}</small></td><td class="code">${esc(v.numFacture||"")}</td><td>${dfr(v.date)}</td><td class="r num">${eur(venteTotal(v))}</td><td class="r num" data-m="reste">${venteReste(v)?eur(venteReste(v)):""}</td><td>${rep?`<span class="chip warn">reportée</span>`:`<span class="chip ${s2[1]}">${s2[0]}</span>`} ${et}</td></tr>`};
+  const tbl=r=>`<table class="vt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th class="r">Total</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${r}</tbody></table>`;
   const rows=list.map(v=>row(v,false)).join("");const repRows=report.map(v=>row(v,true)).join("");
   const ca=list.filter(dansCA);const tot=r2(ca.reduce((t,v)=>t+venteTotal(v),0)),reste=r2(list.concat(report).reduce((t,v)=>t+venteReste(v),0));
   const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
@@ -1053,9 +1139,9 @@ function vVentes(){
   ${f==="tout"&&!q?monthBar():`<p class="note">${q?"Recherche sur tous les mois.":"Tous les mois confondus."}</p>`}
   <div class="band"><span><b class="num">${ca.length}</b>vente${ca.length>1?"s":""}</span><span><b class="num">${eur(tot)}</b>au total</span><span><b class="num${reste?" warnv":""}">${eur(reste)}</b>reste à encaisser</span></div>
   <input class="search" id="q" type="search" placeholder="Chercher une cliente, un code, une facture" value="${esc(S.q)}">
-  ${loadingOr("ventes",`${repRows?`<h3 class="sec">Reportées des mois précédents</h3><div class="list">${repRows}</div><h3 class="sec">Ventes du mois</h3>`:""}<div class="list">${rows||`<div class="empty">${f==="tout"&&!q?"Aucune vente ce mois-ci.":"Rien ici."}</div>`}</div>`)}
+  ${loadingOr("ventes",`${repRows?`<h3 class="sec">Reportées des mois précédents</h3>${tbl(repRows)}<h3 class="sec">Ventes du mois</h3>`:""}${rows?tbl(rows):`<div class="empty">${f==="tout"&&!q?"Aucune vente ce mois-ci.":"Rien ici."}</div>`}`)}
   ${repRows?`<p class="note">Une vente pas entièrement payée revient chaque mois suivant, jusqu'à ce que le reste soit à zéro. Elle reste comptée dans le chiffre d'affaires de son mois d'origine.</p>`:""}
-  ${moreLinks([['data-act="page" data-p="rdv"',"Rendez-vous",rdvAConfirmer().length],['data-act="page" data-p="factures"',"Factures"],['data-act="page" data-p="devis"',"Devis"],['data-act="page" data-p="demandes"',"Demandes du site",nDem],['data-act="page" data-p="ambassadrices"',"Ambassadrices"]])}`;
+  ${moreLinks([['data-act="page" data-p="factures"',"Factures"],['data-act="page" data-p="demandes"',"Demandes du site",nDem],['data-act="page" data-p="ambassadrices"',"Ambassadrices"]])}`;
 }
 function exChip(d){return""}
 function vMatieres(){
@@ -1230,8 +1316,7 @@ function vCarnet(){
 function carnetClientes(){
   const q=nomSimple(S.cq||"");let L2=clientesListe();if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
   return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">
-  ${loadingOr("ventes",`<div class="list">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);return`<button class="row" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="t">${esc(c.nom)}${amb?` <span class="chip ok">ambassadrice</span>`:""}</span><span class="v num">${eur(c.total)}</span><span class="s">${c.nb} achat${c.nb>1?"s":""} · dernier le ${dfr(c.der)}${c.ville?" · "+esc(c.ville):""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}
-  <p class="note">Chaque cliente est créée à partir de ses ventes (même e-mail, même téléphone ou même nom = même cliente). Un clic : ses achats, ses factures, ses coordonnées.</p>`}
+  ${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eur(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eur(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`}
 /* même fournisseur même s'il est écrit un peu différemment (majuscules, accents, « Co., Ltd. »…) */
 function fournKey(s){return nomSimple(s).replace(/[.,()&'’\-]/g," ").replace(/\b(co|ltd|limited|company|sarl|sasu|sas|inc|llc|gmbh|eurl|sa)\b/g," ").replace(/\s+/g," ").trim()}
 function commandes(achats){
@@ -1333,16 +1418,16 @@ function rdvCarte(d){
     ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${st==="Confirmé"?`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
     ${prev}</div>`}
 function pRdv(){
-  const f=S.rdvFilter||"confirmer";const L=rdvListe();
+  const f=S.rdvFilter||"semaine";const L=rdvListe();
   let X=f==="confirmer"?L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)):f==="avenir"?L.filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)):f==="passes"?L.filter(d=>rdvSt(d)==="Confirmé"&&rdvPasse(d)):L.filter(d=>["Refusé","Annulé"].includes(rdvSt(d))||(rdvSt(d)==="À confirmer"&&rdvPasse(d)));
   X.sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));if(f==="passes"||f==="autres")X.reverse();
   const nb=L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)).length;
   const cfg=rdvCfg();const ouvert=Object.values(cfg.jours||{}).some(x=>x&&x.length);
   return`${pageHead("Rendez-vous","Pris sur le site, ou ajoutés par toi avec « Nouveau rendez-vous » pour ceux pris par téléphone ou WhatsApp. Un créneau demandé est bloqué pour les autres clientes jusqu'à ta réponse. Après « Confirmer » ou « Refuser », préviens la cliente par WhatsApp ou par e-mail : le message est déjà écrit.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
-  ${db&&canWrite?`<button type="button" class="btn" data-act="rdv-new">+ Nouveau rendez-vous</button>`:""}
-  ${filterBar("rdvFilter",f,[["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
-  <div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>
+  ${db&&canWrite?`<button type="button" class="btn phb" data-act="rdv-new">+ Nouveau rendez-vous</button>`:""}
+  ${filterBar("rdvFilter",f,[["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
+  ${f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
 /* rendez-vous pris par téléphone, WhatsApp ou en direct : confirmé tout de suite, créneau bloqué sur le site */
 /* clientes connues : ventes, ambassadrices et anciens rendez-vous, sans doublon (même e-mail, téléphone ou nom) */
@@ -1375,6 +1460,14 @@ function openRdvNouveau(d){d=d||null;const c=rdvCfg();const P=(c.prestations||[]
     set("rn_duree",String(n(d.duree)||60));set("rn_date",d.date);set("rn_heure",d.heure);set("rn_lieu",d.lieu==="domicile"?"domicile":"salon");$("#rn_domBox").hidden=d.lieu!=="domicile";
     if(d.lieu==="domicile"){set("rn_adr",d.adresseCliente);set("rn_km",d.kmEstime);set("rn_frais",d.fraisDeplacement)}set("rn_msg",d.message)}
   else setTimeout(()=>{const e=$("#rn_nom");if(e)e.focus()},50)}
+function rdvSemaine(){const off=S.rdvWk||0;const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7)+off*7);
+  const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return iso(d)});
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d)));const t=today();
+  const lab=x=>new Date(x+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
+  return`<div class="wkbar"><button class="btn ghost small" data-act="rdv-wk" data-d="-1">‹ Précédente</button><button class="btn ghost small" data-act="rdv-wk" data-d="0"${off?"":" disabled"}>Cette semaine</button><button class="btn ghost small" data-act="rdv-wk" data-d="1">Suivante ›</button><span class="note">Du ${lab(days[0])} au ${lab(days[6])}</span></div>
+  ${days.map(d=>{const X=L.filter(x=>x.date===d).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));const w=new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long"});
+    return`<div class="wday${d===t?" today":""}"><div class="wdn"><b>${w.charAt(0).toUpperCase()+w.slice(1)}</b><small>${lab(d)}${d===t?" · aujourd'hui":""}</small></div><div>${X.map(x=>`<button class="wslot" data-act="${rdvSt(x)==="À confirmer"?"filter\" data-name=\"rdvFilter\" data-val=\"confirmer":"rdv-edit"}" data-id="${esc(x.id)}"><span class="atime">${esc(x.heure||"")}</span><span class="at"><b>${esc(x.nom||"")} — ${esc(x.prestation||"")}</b><small>jusqu'à ${esc(rdvFin(x))} · ${x.lieu==="domicile"?"chez la cliente":"à "+esc(rdvCfg().ville||"")}</small></span>${rdvSt(x)==="À confirmer"?'<span class="chip warn">à confirmer</span>':""}</button>`).join("")||`<div class="wfree">Libre${d>=t&&db&&canWrite?` <button class="alnk" data-act="rdv-new">+ Ajouter</button>`:""}</div>`}</div></div>`}).join("")}`}
 function rdvChevauche(date,heure,duree,sauf){const deb=h=>{const[a,b]=String(h).split(":");return Number(a)*60+Number(b||0)};const d0=deb(heure),d1=d0+duree;
   return rdvListe().find(x=>x.id!==sauf&&x.date===date&&["À confirmer","Confirmé"].includes(rdvSt(x))&&deb(x.heure)<d1&&d0<deb(x.heure)+(Number(x.duree)||60))}
 async function saveRdvNouveau(){const v=id=>String(($("#"+id)||{}).value||"").trim();const eb=$("#formErr");const err=t=>{eb.textContent=t;eb.hidden=false};
@@ -2445,12 +2538,23 @@ async function uploadFile(file){
 }
 
 /* ---------- événements ---------- */
+{const hq=document.getElementById("hq"),hr=document.getElementById("hres");
+  hq.addEventListener("input",()=>{const q=hq.value.trim();if(q.length<2){hr.hidden=true;return}hr.innerHTML=gsearchHtml(q);hr.hidden=false});
+  hq.addEventListener("keydown",e=>{if(e.key==="Escape"){hq.value="";hr.hidden=true}});
+  document.addEventListener("click",e=>{if(!e.target.closest(".hs"))hr.hidden=true});
+  document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr[data-act]"))e.target.click()})}
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act],button[data-tab]");if(!b)return;
   const a=b.dataset.act;
   if(!a&&b.dataset.tab){S.tab=b.dataset.tab;S.page=null;S.q="";window.scrollTo(0,0);render();return}
   if(a==="vis-open"){closeSheet(true);VIS.gal=null;S.page="visuel";S.pageId=b.dataset.id;$("#view").dataset.page="";window.scrollTo(0,0);render();return}
   if(a==="lots-edit"){openLots();return}
+  if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
+  if(b.dataset.nm)closeSheet(true);
+  if(a==="plus-open"){openChooser();return}
+  if(a==="rdv-wk"){S.rdvWk=b.dataset.d==="0"?0:(S.rdvWk||0)+Number(b.dataset.d);render();return}
+  if(a==="nav-more"){const sh=$("#sheet");const it=[['data-act="goto" data-tab="carnet" data-filter="clientes"',"Clientes","Fiches, achats, ambassadrices"],['data-tab="stock"',"Stock","Articles, tarifs, lots"],['data-tab="frais"',"Argent","Banque, dépenses, résultat"],['data-act="page" data-p="visuels"',"Visuels","Affiches et vidéos"],['data-act="page" data-p="reglages"',"Réglages","Prix, site, société"]];
+    sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Menu</h2><button class="linkbtn" data-act="close">Fermer</button></div></div><div class="wrap"><div class="choices">${it.map(([at,t,sub])=>`<button class="choice" data-nm="1" ${at}><b>${t}</b><span>${sub}</span></button>`).join("")}</div></div>`;sh.hidden=false;return}
   if(a==="rdv-new"){openRdvNouveau();return}
   if(a==="rdv-edit"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d)openRdvNouveau(d);return}
   if(a==="rdv-del"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Confirmer la suppression";setTimeout(()=>{if(b.isConnected){b.dataset.ok="";b.textContent="Supprimer"}},5000);return}
@@ -3247,7 +3351,11 @@ async function lienSolde(b){
 }
 
 /* ---------- pages de gestion ---------- */
-function pageHead(t,sub){const r=["societe","referentiel","controles","site","demandes","rdvreglages"].includes(S.page);return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="${r?"reglages":""}">‹ Retour</button></div><div><h2 class="ptitle">${esc(t)}</h2>${sub?`<p class="note">${sub}</p>`:""}</div>`}
+function pageHead(t,sub){const top=["rdv","visuels","reglages","devis"].includes(S.page);const r=["societe","referentiel","controles","site","demandes","rdvreglages"].includes(S.page);
+  if(S.page==="rdv"){t="Agenda";sub="Rendez-vous pris sur le site, ou ajoutés par vous (téléphone, WhatsApp). Après « Confirmer » ou « Refuser », le message pour prévenir la cliente est déjà écrit."}
+  if(S.page==="devis")t="Ventes et devis";if(S.page==="visuels")t="Visuels";
+  const seg=S.page==="devis"?`<div class="seg vseg"><button data-act="goto" data-tab="ventes" data-filter="tout" aria-pressed="false">Ventes</button><button aria-pressed="true">Devis</button></div>`:S.page==="visuels"&&db&&canWrite?`<div class="morel"><button type="button" class="sitebtn" data-act="page" data-p="visuel">+ Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">+ Fiche de prix</button></div>`:"";
+  return`${top?"":`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="${r?"reglages":""}">‹ Retour</button></div>`}<div class="ph"><div><h1 class="pt">${esc(t)}</h1>${sub?`<p class="note">${sub}</p>`:""}</div></div>${seg}`}
 function table(head,rows,foot){return`<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${head.length}" class="muted">Rien pour l'instant.</td></tr>`}</tbody>${foot?`<tfoot>${foot}</tfoot>`:""}</table></div>`}
 
 function pResultat(){
