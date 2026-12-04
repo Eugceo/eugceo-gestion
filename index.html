@@ -571,6 +571,8 @@ header.top .status:empty{display:none}
 .vt tbody tr{cursor:pointer}.vt tbody tr:hover{background:var(--soft)}
 @media (max-width:640px){.vt thead{display:none}.vt tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 4px;border-bottom:1px solid var(--hair)}.vt td{border:0;padding:0}
  .vt td:nth-child(1){grid-area:1/1}.vt td:nth-child(2),.vt td:nth-child(3){display:none}.vt td:nth-child(4){grid-area:1/2;font-weight:500}.vt td:nth-child(5){grid-area:2/2;font-size:13px;color:var(--muted)}.vt td:nth-child(5):not(:empty)::before{content:"reste "}.vt td:nth-child(6){grid-area:2/1}}
+.vt.st .sq{font-family:var(--display);font-size:22px;font-weight:600}
+@media (max-width:640px){.vt.st td:nth-child(1){grid-area:1/1}.vt.st td:nth-child(2){grid-area:2/1;text-align:left;color:var(--muted);display:block}.vt.st td:nth-child(3){display:none}.vt.st td:nth-child(4){grid-area:1/2/3/3;align-self:center;font-weight:400;display:block}.vt.st td:nth-child(5){display:none}.vt.st td:nth-child(2)::before{content:none}}
 /* clientes en cartes */
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .ccard{display:flex;flex-direction:column;gap:14px;text-align:left;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--bg);font:inherit;color:inherit;cursor:pointer}
@@ -981,7 +983,7 @@ function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"vente
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
   if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
   if(["inventaire","liste"].includes(p))return"stock";return"reglages"}
-function tabHead(){const T={ventes:["Ventes et devis","Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock","",'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent","",'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
+function tabHead(){const T={ventes:["Ventes et devis","Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock",(()=>{const L=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p));const nb=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0),0);const val=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0)*(prixBaseDe(p)||0),0);return nb+" pièce"+(nb>1?"s":"")+" en stock · valeur de vente "+eur(val)})(),'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent","",'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
   return`<div class="ph"><div><h1 class="pt">${T[0]}</h1>${T[1]?`<p class="note">${T[1]}</p>`:""}</div>${T[2]&&db&&canWrite?`<button class="btn phb" ${T[2]}>+ ${T[3]}</button>`:""}</div>${S.tab==="ventes"?`<div class="seg vseg"><button aria-pressed="true">Ventes</button><button data-act="page" data-p="devis" aria-pressed="false">Devis</button></div>`:""}`}
 function banner(){
   if(dbState==="refus")return`<div class="banner">Cette adresse e-mail n'est pas autorisée sur l'application. Demande à Danerik de l'ajouter, puis reconnecte-toi. <button class="linkbtn" data-act="logout">Se déconnecter</button></div>`;
@@ -1163,9 +1165,9 @@ function vAttente(){
 async function marquerRecu(b){
   b.disabled=true;try{await db.collection("achats").doc(b.dataset.id).update({dateReception:today(),modifieLe:new Date().toISOString()});toast("Reçu : ajouté au stock")}catch(e){b.disabled=false;toast(dbErr(e))}
 }
-function stockBar(f){return filterBar("stockFilter",f,[["tarifs","Tarifs"],["dispo","En stock"],["attente","En route"],["alerte","Ruptures"]])}
+function stockBar(f){const nb=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)).filter(p=>{const q=stockQty(p);return q!==null&&(q<=0||q<=n(p.seuil))}).length;return filterBar("stockFilter",f,[["tout","Tous"],["alerte","À réassortir"+(nb?" · "+nb:"")],["attente","En route"],["tarifs","Tarifs"]])}
 function stockMore(){const f=S.stockFilter;const pa=prixAlertes().length;
-  return`<div class="morel">${[["tout","Tout le stock"],["archives","Archivés"],["matieres","Matières"]].map(([k,l])=>`<button type="button" class="sitebtn${f===k?" on":""}" data-act="filter" data-name="stockFilter" data-val="${k}">${l}</button>`).join("")}<button type="button" class="sitebtn" data-act="page" data-p="visuel">Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">Fiche de prix</button><button type="button" class="sitebtn" data-act="page" data-p="visuels">Mes visuels</button><button type="button" class="sitebtn" data-act="page" data-p="inventaire">Inventaire</button><button type="button" class="sitebtn" data-act="page" data-p="prix">Contrôle des prix${pa?` <span class="chip warn">${pa}</span>`:""}</button></div>`}
+  return`<div class="morel">${[["dispo","En stock seulement"],["archives","Archivés"],["matieres","Matières"]].map(([k,l])=>`<button type="button" class="sitebtn${f===k?" on":""}" data-act="filter" data-name="stockFilter" data-val="${k}">${l}</button>`).join("")}<button type="button" class="sitebtn" data-act="page" data-p="visuel">Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">Fiche de prix</button><button type="button" class="sitebtn" data-act="page" data-p="visuels">Mes visuels</button><button type="button" class="sitebtn" data-act="page" data-p="inventaire">Inventaire</button><button type="button" class="sitebtn" data-act="page" data-p="prix">Contrôle des prix${pa?` <span class="chip warn">${pa}</span>`:""}</button></div>`}
 const STOCK_FILTERS=[["tarifs","Tarifs"],["dispo","Disponibles"],["attente","En attente"],["tout","Tout"],["alerte","Ruptures"],["archives","Archivés"],["matieres","Matières"]];
 /* ---------- Tarifs : prix fixes de chaque référence, sans passer par une vente ---------- */
 function tarifGroupe(p){if(isPrestation(p))return"";if(isBundle(p))return"Bundles "+(p.modele||"");return prepBase(p)===0.5?"Demi-têtes et ponytails":"Perruques"}
@@ -1190,7 +1192,7 @@ function vTarifs(){
   const opts=SUPS.map(([k,l])=>{const a=n(S.reglages["sup_"+k+"_p"]),b=n(S.reglages["sup_"+k+"_b"]);return a||b?`<tr><td>${esc(l)}</td><td class="num">${a?eur(a):"—"}</td><td class="num">${b?eur(b):"—"}</td></tr>`:""}).join("");
   return`${stockBar("tarifs")}
   <input class="search" id="q" type="search" placeholder="Chercher : SDD 24, Bob, Cambodian…" value="${esc(S.q)}">
-  <p class="note">Prix de vente fixe de chaque référence, options non comprises. Une nouvelle commande du même article (même code) garde ce prix, quel que soit le fournisseur. Touche un prix pour le modifier. Une nouvelle longueur ou un nouveau modèle de bundle (Caribbean Curly par exemple) apparaît tout seul dès que l'article est créé, par exemple en enregistrant son achat.</p>
+  <p class="note">Prix de vente de chaque référence, options non comprises. Touchez un prix pour le modifier.</p>
   ${loadingOr("produits",blocs||`<div class="empty">Aucune référence.</div>`)}
   <h3 class="sec">Options</h3>
   <table class="tbl"><tr><th>Option</th><th class="num">Perruque</th><th class="num">Par bundle</th></tr>${opts}</table>
@@ -1200,20 +1202,22 @@ function vStock(){
   if(S.stockFilter==="matieres")return vMatieres();
   if(S.stockFilter==="attente")return vAttente();
   if(S.stockFilter==="tarifs")return vTarifs();
-  const f=S.stockFilter;let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
+  let f=S.stockFilter;if(!["tout","dispo","alerte","archives"].includes(f))f="tout";let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
   const withQ=list.map(p=>({p,q:stockQty(p)}));
   let L2=withQ;
   if(f==="dispo")L2=withQ.filter(x=>x.q===null||x.q>0);
   if(f==="alerte")L2=withQ.filter(x=>x.q!==null&&(x.q<=0||x.q<=n(x.p.seuil)));
   const q=S.q.trim().toLowerCase();if(q)L2=L2.filter(x=>(x.p.code+" "+designation(x.p)).toLowerCase().includes(q));
   L2.sort((a,b)=>(a.p.code||"").localeCompare(b.p.code||""));
-  const rows=L2.map(({p,q})=>{const ec=q===null?0:enCommande(p);const chip=(q===null?`<span class="chip">prestation</span>`:q<=0?`<span class="chip bad">rupture</span>`:q<=n(p.seuil)?`<span class="chip warn">sous le seuil</span>`:"")+(ec?` <span class="chip">${ec} en attente</span>`:"");
-    const enL=p.site&&p.site.enLigne;
-    const sb=db&&canWrite&&f!=="archives"?`<span class="s"><button type="button" class="sitebtn${enL?" on":""}" data-act="site-add" data-id="${esc(p.id)}">${enL?"✓ Sur le site":"+ Ajouter au site"}</button></span>`:"";
-    return`<div class="row" role="button" tabindex="0" data-act="edit" data-col="produits" data-id="${esc(p.id)}"><span class="t code">${esc(p.code)}</span><span class="v num">${q===null?"—":q+" en stock"}${(()=>{const pv=prixBaseDe(p);if(!(pv>0))return"";const ps=p.site&&n(p.site.prix)>0?n(p.site.prix):0;return`<br><span class="pxu">${eur(pv)} / pièce</span>${ps&&ps!==pv?`<br><span class="pxu ${ps<n(plancherSite(p))?"bad":"warn"}">site ${eur(ps)}</span>`:""}`})()}</span><span class="s">${esc(designation(p))} ${chip}${exChip(p)}</span>${sb}</div>`}).join("");
+  const rows=L2.map(({p,q})=>{const ec=q===null?0:enCommande(p);const pv=prixBaseDe(p);const enL=p.site&&p.site.enLigne;
+    const st=q===null?`<span class="chip">prestation</span>`:q<=0?`<span class="chip bad">Rupture</span>`:q<=n(p.seuil)?`<span class="chip warn">Bas</span>`:"";
+    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${pv>0?eur(pv):"—"}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
+  const LT=f==="tout"&&!q?lotsInfos().filter(x=>x.lg.length):[];
+  const lots=LT.length?`<h2 class="ah2" style="margin-top:26px">Lots de 3 bundles <button class="alnk" data-act="lots-edit">Modifier</button></h2><div class="cgrid">${LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code):"article manquant").join(" + ")}</small></span><span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span></div>`).join("")}</div>`:"";
   return`${banner()}${stockBar(f)}
   <input class="search" id="q" type="search" placeholder="Chercher un code ou un modèle" value="${esc(S.q)}">
-  ${loadingOr("produits",`<div class="list">${rows||`<div class="empty">Rien ici. Touche « + » puis « Produit » pour créer une référence.</div>`}</div>`)}
+  ${loadingOr("produits",rows?`<table class="vt st"><thead><tr><th>Article</th><th class="r">Prix</th><th class="r">Alerte sous</th><th class="r">En stock</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Rien ici. Touchez « + Nouvel article » pour créer une référence.</div>`)}
+  ${lots}
   <p class="note">Le stock compte : stock de départ + achats reçus − ventes + corrections. Un achat sans date de réception n'est pas encore en stock.</p>`;
 }
 /* ---------- Argent : le mois, entrées, sorties, comptes ---------- */
