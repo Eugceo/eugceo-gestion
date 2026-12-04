@@ -886,6 +886,8 @@ function prixPourquoi(p){const d=prixDouble(p);if(!d)return"";const F=fourchette
   if(F&&n(F.f.venteMin)>0&&n(F.f.venteMax)>0){t+=d.prix>n(F.f.venteMax)?" ⬆ Au-dessus du marché ("+eur(F.f.venteMin)+" – "+eur(F.f.venteMax)+").":d.prix<n(F.f.venteMin)?" ⬇ Sous le marché ("+eur(F.f.venteMin)+" – "+eur(F.f.venteMax)+") : tu peux monter.":" ✓ Dans le prix du marché ("+eur(F.f.venteMin)+" – "+eur(F.f.venteMax)+")."}
   return t}
 function prixBaseCalc(p){if(!p||isPrestation(p))return 0;{const cb=coutBasePrix(p);if(cb>0&&cb!==achatDe(p))p={...p,id:undefined,prixAchat:cb}}const h=prepBase(p);const pp=coutVente(p,{packaging:isBundle(p)?"Bundle":"Standard",travaux:h?[{nom:"Préparation de base",heures:h}]:[],quantite:1});const g=prixGrille(p);if(g>0)return Math.max(g,pp?pp.plancher:0);const mc=margeCibleDe(p);if(mc>0&&pp)return arrondiPrix(pp.revient*(1+mc)/(1-n(S.reglages.fraisVente)));const pc=prixConseille(p,pp,"Naturelle","Standard","Basique");if(!(pc&&pc.prix))return 0;const fl=pp?arrondiPrix(pp.plancher*1.1):0;return Math.max(pc.prix,fl)}
+function prixRemise(p){const b=prixBaseDe(p);const pc=n(p&&p.remisePct);return pc>0&&b>0?Math.round(b*(1-pc/100)):b}
+function prixAff(p){const b=prixBaseDe(p),r=prixRemise(p);return r<b?`<s class="muted">${eurC(b)}</s> ${eurC(r)} <span class="chip ok">−${n(p.remisePct)} %</span>`:(b>0?eurC(b):"—")}
 function prixBaseDe(p){if(!p)return 0;if(n(p.prixBase)>0)return n(p.prixBase);if(p.site&&n(p.site.prix)>0)return n(p.site.prix);return prixBaseConseille(p)}
 /* détail du prix d'une vente (hors prestations) : par pièce */
 function prixVenteDetail(p,d){
@@ -1246,7 +1248,7 @@ function vStock(){
   L2.sort((a,b)=>(a.p.code||"").localeCompare(b.p.code||""));
   const rows=L2.map(({p,q})=>{const ec=q===null?0:enCommande(p);const pv=prixBaseDe(p);const enL=p.site&&p.site.enLigne;
     const st=q===null?`<span class="chip">prestation</span>`:q<=0?`<span class="chip bad">Rupture</span>`:q<=n(p.seuil)?`<span class="chip warn">Bas</span>`:"";
-    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${pv>0?eurC(pv):"—"}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
+    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${prixAff(p)}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
   const LT=f==="tout"&&!q?lotsInfos().filter(x=>x.lg.length):[];
   const lots=LT.length?`<h2 class="ah2" style="margin-top:26px">Lots de 3 bundles <button class="alnk" data-act="lots-edit">Modifier</button></h2><div class="cgrid">${LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code):"article manquant").join(" + ")}</small></span><span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span></div>`).join("")}</div>`:"";
   return`${banner()}${stockBar(f)}
@@ -1602,8 +1604,8 @@ function visTextes(p){
   const lace=[p.laceTaille,p.laceQualite].filter(Boolean).join(" ");
   const l1=[isBundle(p)?"Bundle":(p.construction||"").replace(/\s*\(.*\)/,""),lace].filter(Boolean).join(" · ");
   const de=n(p.densite);const l2=[p.cheveux,p.couleur,de?Math.round(de<10?de*100:de)+" %":""].filter(Boolean).join(" · ");
-  const px=s.prix&&n(s.prix)>0?n(s.prix):prixBaseDe(p);
-  return{titre,l1,l2,prix:px>0?String(Math.round(px))+" €":"",sur:stockQty(p)>0?"Disponible":"Sur commande"}}
+  const px=n(p.remisePct)>0?prixRemise(p):s.prix&&n(s.prix)>0?n(s.prix):prixBaseDe(p);
+  return{titre,l1,l2:n(p.remisePct)>0?[("Au lieu de "+Math.round(prixBaseDe(p))+" € · −"+n(p.remisePct)+" %"),l2].filter(Boolean).join(" · "):l2,prix:px>0?String(Math.round(px))+" €":"",sur:stockQty(p)>0?"Disponible":"Sur commande"}}
 function visMedias(p){const s=(p&&p.site)||{};const L=(Array.isArray(s.photos)?s.photos:[]).filter(x=>!/^videos\//.test(x)).map(x=>({u:pubUrl(x),t:"image"}));if(s.video)L.push({u:pubUrl(s.video),t:"video"});return L}
 function pVisuel(){
   const fp=S.page==="fichePrix";VIS.promo=false;const ps=visProduits();
@@ -2296,6 +2298,7 @@ function fProduit(d){
   <datalist id="dlCol">${colors.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   <div class="two">${F("prixAchat","Prix d'achat (€)",money("prixAchat",d.prixAchat),d.id&&achatInfo(d).reel?"Pour le prix, l'app utilise le coût moyen de tes achats : "+eur(achatInfo(d).v)+" par pièce. Ce champ sert pour les articles sans achat. 0 pour une prestation.":"0 pour une prestation. Dès qu'un achat est saisi, l'app utilise le coût moyen des achats.")}${F("seuil","Seuil d'alerte",inp("seuil",d.seuil,'inputmode="numeric"'),"Alerte quand le stock descend à ce nombre.")}</div>
   ${F("prixBase","Prix de base, customisation comprise (€)",money("prixBase",d.prixBase),`Le prix de vente normal de cet article, préparation de base comprise. Dans une vente, il s'affiche tout seul et les suppléments (coloration, coupe…) s'ajoutent.${d.modele&&!isPrestation(d)?" Prix conseillé : "+eur(prixBaseConseille(d))+".":""}`)}
+  ${isPrestation(d)?"":`<div class="two">${F("remisePct","Remise (%)",inp("remisePct",d.remisePct?String(d.remisePct):"",'inputmode="decimal" placeholder="ex. 30"'),"Vide ou 0 = pas de remise.")}<div class="field"><span class="lbl">Prix après remise</span><b class="num" id="rpOut" style="font-size:20px;padding-top:8px">—</b></div></div>`}
   <div class="preview" id="pvProd"></div>
   <details class="more"${n(d.stockDepart)?" open":""}><summary>Déjà en stock au départ</summary><div>
     <div class="two">${F("stockDepart","Quantité au départ",inp("stockDepart",d.stockDepart||0,'inputmode="numeric"'))}${F("coutDepart","Coût unitaire (€)",money("coutDepart",d.coutDepart))}</div>
@@ -2333,7 +2336,7 @@ function fAbo(d){
   <div class="field"><span class="lbl">Mois avec un montant différent</span><span class="hint">Par exemple le premier mois facturé au prorata. Les autres mois gardent le montant habituel.</span><div class="lines" id="abLines">${Object.entries(d.montantsMois||{}).sort().map(([k,v])=>abLine(k,v)).join("")}</div><button type="button" class="linkbtn addline" data-act="ab-add">+ Ajouter un mois</button></div>`;
 }
 function abLine(k,v){return`<div class="line av"><input type="month" class="abK" value="${esc(k||ym(today()))}" aria-label="Mois"><input class="abV" inputmode="decimal" placeholder="€" value="${v===undefined||v===""?"":String(v).replace(".",",")}" aria-label="Montant"><button type="button" class="linkbtn rm" data-act="line-rm" aria-label="Retirer">✕</button></div>`}
-const NUMERIC=new Set(["remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
+const NUMERIC=new Set(["remisePct","remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
 let current=null;
 function openChooser(){
   const sh=$("#sheet");
@@ -2368,6 +2371,7 @@ function openForm(col,id,prefill){
   ${id&&col==="codes_promo"&&S.ventes.some(v=>v.codePromo===id||v.cagnotteCode===id)?`<p class="note">Ce code a déjà servi à des ventes : il ne peut pas être supprimé (sa cagnotte et l'historique en dépendent). Pour qu'il ne marche plus, mets « Code actif » sur Non.</p>`:""}
   ${id?`<p class="note" id="byline"></p>`:""}
   </form></div>`;
+  if(col==="produits")setTimeout(rpMaj,0);
   sh.hidden=false;document.body.style.overflow="hidden";sh.scrollTop=0;
   if(ro)sh.querySelectorAll("input,select,textarea").forEach(e=>e.disabled=true);
   livePreview();
@@ -2765,6 +2769,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="utiliserCagnotte"){toggleCagnotte(e.target.checked);return}
   if(e.target.id==="prixTTC"&&current&&current.col==="ventes"){prixSousBase();return}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&n(($("#remisePrix")||{}).value))remisePrixSet(0);
+  if(e.target.id==="produitId"&&current&&current.col==="ventes"){const pp=prod(e.target.value);if(pp&&n(pp.remisePct)>0)setTimeout(()=>{remisePrixSet(r2(prixBaseDe(pp)-prixRemise(pp)));livePreview();toast("Remise de "+n(pp.remisePct)+" % appliquée : "+eur(prixRemise(pp))+" au lieu de "+eur(prixBaseDe(pp)))},60)}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&/^lot:/.test(e.target.value)){const L0=lotDeVente({produitId:e.target.value});if(L0){const set=(k,v)=>{const el=$("#"+k);if(el){el.value=String(v).replace(".",",");el.dispatchEvent(new Event("input",{bubbles:true}))}};set("quantite",1);set("prixTTC",L0.tot);set("remise",L0.rem||"");const pk=$("#packaging");if(pk)pk.value="Bundle"}}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&!current.id){const box=$("#trLines");const p=prod(e.target.value);if(box&&p){const base=box.querySelector(".line .trNom");const h=prepBase(p);
     const pk=$("#packaging");if(pk&&isPrestation(p))pk.value="Aucun";else if(pk&&isBundle(p))pk.value="Bundle";else if(pk&&pk.value==="Bundle")pk.value="Standard";
@@ -2858,6 +2863,12 @@ function checkCode(d){
 }
 function setRemise(d,want){const el=$("#remise");if(!el)return;const rp=n(d.remisePrix);if(el.value===""||n(el.value)===r2(n(current.autoRemise)+rp)){const v=r2(want+rp);el.value=String(v).replace(".",",");d.remise=v}current.autoRemise=want}
 /* vendu sous le prix de base : la différence devient une remise */
+function rpMaj(){const b=n(($("#prixBase")||{}).value),pc=n(($("#remisePct")||{}).value),o=$("#rpOut");if(!o)return;const r=pc>0&&b>0?Math.round(b*(1-pc/100)):b;o.innerHTML=b>0?(r<b?`${eurC(r)} <s class="muted" style="font-size:14px">${eurC(b)}</s>`:eurC(b)):"—";const sp=$("#site_prix");if(sp&&b>0&&(pc>0||sp.dataset.auto==="1")){sp.value=String(r).replace(".",",");sp.dataset.auto=pc>0?"1":""}}
+document.addEventListener("input",e=>{if(e.target.id==="remisePct"||e.target.id==="prixBase")rpMaj()});
+document.addEventListener("change",e=>{const t=e.target;if((t.id==="remise"||t.id==="dv_remise")&&/%/.test(t.value)){const pc=n(t.value.replace("%",""));let base=0;
+  if(t.id==="remise")base=Math.max(1,n(($("#quantite")||{}).value)||1)*n(($("#prixTTC")||{}).value)+n(($("#supplements")||{}).value);
+  else document.querySelectorAll("#dvLines .line, .line.dv").forEach(l=>{const ins=l.querySelectorAll("input");let q=1,pr=0;ins.forEach(i=>{if(/qte|Qte|qty/i.test(i.className+i.name))q=n(i.value)||1;if(/prix|Prix/i.test(i.className+i.name))pr=n(i.value)});base+=q*pr});
+  const v=r2(base*pc/100);t.value=v?String(v).replace(".",","):"";t.dispatchEvent(new Event("input",{bubbles:true}));toast("Remise de "+pc+" % = "+eur(v))}});
 function remisePrixSet(rpu){const q=Math.max(1,n(($("#quantite")||{}).value)||1);const eu=$("#remisePrixU"),et=$("#remisePrix"),er=$("#remise");if(!eu||!et||!er)return;
   const old=n(et.value),neu=r2(n(rpu)*q);eu.value=rpu?String(r2(rpu)):"";et.value=neu?String(neu):"";const v=r2(Math.max(0,n(er.value)-old+neu));er.value=v?String(v).replace(".",","):""}
 function prixSousBase(){if(!current||current.col!=="ventes")return;const el=$("#prixTTC");const base=current.autoPrix;if(!el||!(base>0))return;const v=n(el.value);
@@ -2973,7 +2984,8 @@ function siteFields(d){
 function readSiteFields(){
   if(!$("#siteBox"))return null;
   let photos=[];try{photos=JSON.parse($("#site_photos").value||"[]")}catch(_){}
-  return{enLigne:$("#site_enLigne").checked,titre:$("#site_titre").value.trim(),description:$("#site_description").value.trim(),prix:$("#site_prix").value.trim()===""?"":n($("#site_prix").value),mode:$("#site_mode").value,photos,video:$("#site_video").value};
+  const _pc=n(($("#remisePct")||{}).value),_b=n(($("#prixBase")||{}).value);
+  return{remisePct:_pc>0?_pc:"",avant:_pc>0&&_b>0?_b:"",enLigne:$("#site_enLigne").checked,titre:$("#site_titre").value.trim(),description:$("#site_description").value.trim(),prix:$("#site_prix").value.trim()===""?"":n($("#site_prix").value),mode:$("#site_mode").value,photos,video:$("#site_video").value};
 }
 let mediaTarget=null;
 function pickMedia(group,target){mediaTarget={group,target:target||"produit"};let i=$("#mediaFile");if(!i){i=document.createElement("input");i.type="file";i.id="mediaFile";i.hidden=true;document.body.appendChild(i)}i.accept=group==="photos"||group==="image"?"image/*":"video/*";i.multiple=group==="photos";i.value="";i.click()}
