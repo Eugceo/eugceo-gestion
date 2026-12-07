@@ -719,6 +719,7 @@ nav.tabs button>span.sh{display:none}
 .svt{display:grid;gap:4px;font-size:13px}.svt>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--hair);padding-top:4px}.svt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .svls{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
 .svl{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--fg);text-decoration:none;background:transparent;cursor:pointer}
+.racf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px;margin-top:14px;padding:16px;border:1px solid var(--hair);border-radius:14px}.racf .note{grid-column:1/-1;margin:0}.racb{display:flex;gap:8px;align-items:end}
 .jg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.jg i{display:block;height:100%}
 .chip.bad{background:var(--bad-bg);color:var(--bad)}
 </style>
@@ -2434,10 +2435,24 @@ function pServices(){setTimeout(()=>svcCharger(),0);const I=COFFRE.infos||{};con
     ["Colissimo","Préparer et payer les étiquettes.","",`${L("https://www.laposte.fr/colissimo-en-ligne","Colissimo en ligne")}${L("https://www.laposte.fr/outils/suivre-vos-envois","Suivre un colis")}`],
     ["Alibaba","Les échanges avec les fournisseurs.","",`${L("https://message.alibaba.com","Messages")}${L("https://biz.alibaba.com/ta/list.htm","Commandes")}`]
   ];
+  const perso=((S.raccourcis||{}).liste||[]).map(r=>[esc(r.nom),esc(r.note||""),"",`${L(esc(r.url),"Ouvrir")}${db&&canWrite?`<button class="svl" data-act="rac-del" data-id="${esc(r.id)}">Retirer</button>`:""}`]);
   return`${pageHead("Services et raccourcis","Vous vous connectez sur chaque site comme d'habitude. L'app ne garde aucun mot de passe.")}
-  <div class="btool"><button class="btn ghost small" data-act="svc-maj">Actualiser</button>${I.le?`<span class="note">à jour à ${new Date(I.le).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`:""}</div>
-  <div class="svg">${cards.map(([n,d,body,links])=>`<section class="svc"><h2>${n}</h2><p class="note">${d}</p>${body}<div class="svls">${links}</div></section>`).join("")}</div>`}
-document.addEventListener("click",e=>{const b=e.target.closest('[data-act="svc-maj"]');if(b)svcCharger(true)});
+  <div class="btool"><button class="btn ghost small" data-act="svc-maj">Actualiser</button>${db&&canWrite?`<button class="btn small" data-act="rac-new">+ Ajouter un raccourci</button>`:""}${I.le?`<span class="note">à jour à ${new Date(I.le).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`:""}</div>
+  ${S.racNew?`<form id="racForm" class="racf"><div class="field"><label for="rac_nom">Nom</label><input id="rac_nom" placeholder="ex. Canva" required maxlength="40"></div><div class="field"><label for="rac_url">Adresse du site</label><input id="rac_url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://www.canva.com" required></div><div class="field"><label for="rac_note">À quoi ça sert (facultatif)</label><input id="rac_note" placeholder="ex. Les visuels des réseaux" maxlength="80"></div><div class="racb"><button class="btn small" type="submit">Ajouter</button><button class="btn ghost small" type="button" data-act="rac-annuler">Annuler</button></div><p class="note">Ne mettez jamais de mot de passe ici : seulement l'adresse du site.</p></form>`:""}
+  <div class="svg">${[...cards,...perso].map(([n,d,body,links])=>`<section class="svc"><h2>${n}</h2><p class="note">${d}</p>${body}<div class="svls">${links}</div></section>`).join("")}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="svc-maj"],[data-act="rac-new"],[data-act="rac-annuler"],[data-act="rac-del"]');if(!b)return;const a=b.dataset.act;
+  if(a==="svc-maj")svcCharger(true);
+  if(a==="rac-new"){S.racNew=true;render();setTimeout(()=>{const i=$("#rac_nom");if(i)i.focus()},50)}
+  if(a==="rac-annuler"){S.racNew=false;const f=$("#racForm");if(f)f.removeAttribute("data-dirty");render()}
+  if(a==="rac-del"){if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer";return}
+    const L=((S.raccourcis||{}).liste||[]).filter(r=>r.id!==b.dataset.id);db.doc("reglages/raccourcis").set({liste:L}).then(()=>toast("Raccourci retiré")).catch(()=>toast("Pas enregistré. Réessayez."))}});
+document.addEventListener("submit",e=>{if(e.target.id!=="racForm")return;e.preventDefault();e.stopImmediatePropagation();
+  const nom=$("#rac_nom").value.trim();let url=$("#rac_url").value.trim();const note=$("#rac_note").value.trim();
+  if(url&&!/^https?:\/\//i.test(url))url="https://"+url;
+  let ok=false;try{const u=new URL(url);ok=/^https?:$/.test(u.protocol)&&u.hostname.includes(".")&&!u.username&&!u.password}catch(_){}
+  if(!nom||!ok){toast("Mettez un nom et une adresse de site valable.",4000);return}
+  const L=[...((S.raccourcis||{}).liste||[]),{id:crypto.randomUUID(),nom,url,note}];
+  db.doc("reglages/raccourcis").set({liste:L}).then(()=>{S.racNew=false;const f=$("#racForm");if(f)f.removeAttribute("data-dirty");toast("Raccourci ajouté");render()}).catch(()=>toast("Pas enregistré. Réessayez."))},true);
 
 /* ---------- formulaires ---------- */
 const FORMS={
@@ -4380,6 +4395,7 @@ async function startData(session){
   db.collection("demandes").onSnapshot(snap=>{S.demandes=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("codes_promo").onSnapshot(snap=>{S.codes=S.codes_promo=snap.docs.map(d=>({id:d.id,...d.data()}));S.codesOk=true;render()},()=>{});
   db.doc("reglages/rdv").onSnapshot(x=>{S.rdvPrive=x.exists?x.data():null;render()},()=>{});
+  db.doc("reglages/raccourcis").onSnapshot(x=>{S.raccourcis=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/societe").onSnapshot(x=>{S.societe=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/referentiel").onSnapshot(x=>{S.referentiel=x.exists?x.data():null;applyListes();render()},()=>{});
   db.doc("reglages/prix").onSnapshot(s=>{if(s.exists)S.reglages={...DEF_REGLAGES,...s.data()};S.reglagesOk=true;render();syncPlanchers()},()=>{});
