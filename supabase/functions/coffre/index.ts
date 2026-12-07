@@ -6,12 +6,12 @@ import {
 } from "npm:@simplewebauthn/server@13.3.3";
 
 // Espace protégé : code à 6 chiffres et Face ID / empreinte (clés d'accès).
-// Un déverrouillage vaut pour la session de connexion de l'appareil, pendant 10 minutes.
+// Un déverrouillage vaut pour la session de connexion de l'appareil, jusqu'à la fermeture de l'app (12 h au plus).
 const ORIGINS: Record<string, string> = {
   "https://gestion.eugceo.fr": "gestion.eugceo.fr",
   "https://eugceo.github.io": "eugceo.github.io",
 };
-const DUREE_MIN = 10, ESSAIS_MAX = 5, BLOCAGE_MIN = 15;
+const DUREE_MIN = 720, ESSAIS_MAX = 5, BLOCAGE_MIN = 15;
 
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
