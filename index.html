@@ -647,6 +647,15 @@ header.top .reload{display:none}
 .tbig button{border:0;border-radius:18px;padding:16px 14px;text-align:left;min-height:100px;background:var(--soft);display:flex;flex-direction:column;justify-content:space-between;font:inherit;color:inherit;cursor:pointer}
 .tbig button.k{background:var(--fg);color:var(--bg)}.tbig i{font-style:normal;font-size:22px;line-height:1}.tbig b{font-size:15px;font-weight:600}.tbig span{font-size:12px;opacity:.75}
 .tk{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--fg);padding:12px 0 4px}.tk span{color:var(--muted);font-size:13px}.tk b{font-family:var(--display);font-size:30px;font-weight:600}
+.bsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);border:1px solid var(--hair);border-radius:12px;overflow:hidden;min-height:520px}
+.bsplit .bl{overflow:auto;max-height:calc(100vh - 260px);padding:0 4px}
+.bsplit .br{border-left:1px solid var(--hair);background:#fdfcfb;overflow:auto;max-height:calc(100vh - 260px);padding:14px 20px;display:flex;flex-direction:column;gap:14px}
+.bsplit .br .pagehead,.bsplit .br .back{display:none}.btn[data-act="dv-new"]{width:auto;align-self:flex-start}.bsplit .br .pt{font-size:30px}
+.bsplit .bl .cgrid{grid-template-columns:1fr;gap:8px;padding:8px 4px}.bsplit .bl .ccard{padding:12px}
+.bsplit .bl tbody tr[data-id],.bsplit .bl .row,.bsplit .bl .ccard{cursor:pointer}
+@media (min-width:1024px){body[data-tab="page"] main .wrap,body[data-tab="carnet"] main .wrap{max-width:1500px}}
+.match{color:var(--ok);font-size:12.5px}.ln2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hair);font-size:13.5px}
+.bt2 td small{display:block;color:var(--muted);font-size:11.5px}
 /* clientes en cartes */
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .ccard{display:flex;flex-direction:column;gap:14px;text-align:left;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--bg);font:inherit;color:inherit;cursor:pointer}
@@ -710,6 +719,7 @@ nav.tabs button>span.sh{display:none}
   <button data-nav="stock" class="dsk" data-tab="stock"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span>Stock</span></button>
   <button data-nav="visuels" class="dsk" data-act="page" data-p="visuels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span>Visuels</span></button>
   <div class="ngrp">Argent</div>
+  <button data-nav="banque" class="dsk" data-act="page" data-p="banque"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg><span>Banque Qonto</span></button>
   <button data-nav="argent" class="dsk" data-tab="frais"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Argent et comptes</span></button>
   <div class="ngrp"></div>
   <button data-nav="reglages" class="dsk" data-act="page" data-p="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Réglages</span></button>
@@ -795,7 +805,7 @@ const TRAVAUX={"Pose":2,"Remise en forme":1,"Préparation de base":1.5,"Colorati
 function prepBase(p){if(!p||isPrestation(p))return 0;if(p.construction==="Bundle (Tissage)")return 0;if(["Demi-tête (Half Wig)","Ponytail (Queue de cheval)"].includes(p.construction))return 0.5;return 1.5}
 
 /* ---------- état ---------- */
-const S={devis:[],demandes:[],codes:[],referentiel:null,societe:null,page:null,pageId:null,produits:[],ventes:[],achats:[],depenses:[],financement:[],abonnements:[],mouvements:[],matieres:[],reglages:{...DEF_REGLAGES},loaded:new Set(),tab:"accueil",carnetTab:"clientes",month:ym(today()),fraisFilter:"mois",ventesFilter:"tout",stockFilter:"dispo",q:""};
+const S={banque:[],banqueCfg:null,devis:[],demandes:[],codes:[],referentiel:null,societe:null,page:null,pageId:null,produits:[],ventes:[],achats:[],depenses:[],financement:[],abonnements:[],mouvements:[],matieres:[],reglages:{...DEF_REGLAGES},loaded:new Set(),tab:"accueil",carnetTab:"clientes",month:ym(today()),fraisFilter:"mois",ventesFilter:"tout",stockFilter:"dispo",q:""};
 NAV_KEYS=["tab","page","pageId","month","fraisFilter","ventesFilter","stockFilter","carnetTab"];navRestore();
 let db=null,assets=null,user=null,myId=null,canWrite=true,dbState="wait";
 
@@ -1048,19 +1058,19 @@ function doRender(){
   const titles={accueil:"Aujourd'hui",ventes:"Ventes",carnet:"Carnet",stock:"Stock",frais:"Argent"};setTimeout(navSave,0);document.body.dataset.tab=S.page?"page":S.tab;
   if(S._scrollY&&S.loaded.size>=3){const y=S._scrollY;S._scrollY=0;setTimeout(()=>window.scrollTo(0,y),60)}
   $("#screenTitle").textContent=titles[S.tab];
-  {const na=navActive();const nb=S.ventes.filter(v=>v.statut==="En attente de paiement").length+(S.devis||[]).filter(d=>d.statut==="Envoyé").length;{const xb=document.querySelector('nav.tabs [data-nav="expeditions"]');if(xb){const nx=S.ventes.filter(expAFaire).length;let c=xb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";xb.append(c)}c.textContent=nx||"";c.hidden=!nx}}const vb=document.querySelector('nav.tabs [data-nav="ventes"]');if(vb){let c=vb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";vb.append(c)}c.textContent=nb||"";c.hidden=!nb}document.querySelectorAll("nav.tabs [data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===na||(b.dataset.nav==="more"&&["clientes","stock","argent","visuels","reglages","devis"].includes(na))?"page":"false"))}
+  {const na=navActive();const nb=S.ventes.filter(v=>v.statut==="En attente de paiement").length+(S.devis||[]).filter(d=>d.statut==="Envoyé").length;{const xb=document.querySelector('nav.tabs [data-nav="expeditions"]');if(xb){const nx=S.ventes.filter(expAFaire).length;let c=xb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";xb.append(c)}c.textContent=nx||"";c.hidden=!nx}}{const bb=document.querySelector('nav.tabs [data-nav="banque"]');if(bb){const nx=(S.banque||[]).filter(t=>!bqLien(t)&&!t.ignore).length;let c=bb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";bb.append(c)}c.textContent=nx||"";c.hidden=!nx}}const vb=document.querySelector('nav.tabs [data-nav="ventes"]');if(vb){let c=vb.querySelector(".cnt");if(!c){c=document.createElement("span");c.className="cnt";vb.append(c)}c.textContent=nb||"";c.hidden=!nb}document.querySelectorAll("nav.tabs [data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===na||(b.dataset.nav==="more"&&["clientes","stock","argent","visuels","reglages","devis","banque"].includes(na))?"page":"false"))}
   $("#plusBtn").disabled=!(db&&canWrite);$("#plusTop").disabled=!(db&&canWrite);
   const st=$("#status");
   st.textContent=dbState==="ok"?"":dbState==="wait"?"Connexion…":dbState==="none"?"Hors ligne":"";if(!navigator.onLine)st.textContent="Hors ligne";
   const v=$("#view");
-  if(S.page){const P={resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
+  if(S.page){const P={resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
     if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
   v.innerHTML=tabHead()+fn();
 }
 function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"ventes",carnet:"clientes",stock:"stock",frais:"argent"}[S.tab]||"accueil";
-  if(p==="rdv")return"agenda";if(p==="devis"||p==="devisv")return"devis";if(p==="encaisser")return"ventes";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
+  if(p==="rdv")return"agenda";if(p==="banque")return"banque";if(p==="devis"||p==="devisv")return"devis";if(p==="encaisser")return"ventes";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
   if(["factures","facture","demandes","ambassadrices"].includes(p))return"ventes";
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
   if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
@@ -1269,6 +1279,61 @@ function pEncaisser(){const L=S.ventes.filter(v=>v.statut==="En attente de paiem
   return`${pageHead("Encaisser","Les ventes avec un reste à payer. Touchez une vente pour enregistrer le règlement.")}
   <div class="alist">${L.map(v=>`<button class="arow" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"")}</b><small>${esc(v.numFacture||"")} · ${esc(v.designation||"")}</small></span><span class="av"><b class="num" style="color:var(--bad)">${eurC(venteReste(v))}</b><small class="note">sur ${eurC(venteTotal(v))}</small></span></button>`).join("")||`<div class="aempty">Rien à encaisser : tout est payé.</div>`}</div>`}
 
+
+/* bureau : liste à gauche, fiche à droite */
+function sp(list,p,def){if(!BUREAU())return list;const DET={devisv:pDevis,expedition:pExpedition,client:pClient};const id=S.selP===p&&S.sel?S.sel:def;
+  return`<div class="bsplit"><div class="bl">${list}</div><aside class="br">${id&&DET[p]?DET[p](id):`<div class="empty">Sélectionnez une ligne.</div>`}</aside></div>`}
+/* ---------- Banque Qonto (lecture seule) ---------- */
+function bqLien(t){return t.lien&&t.lien.col?t.lien:null}
+function bqCandidats(t){const m=n(t.montant),d=t.date||"";const dd=x=>x?Math.abs((new Date(x+"T12:00:00")-new Date(d+"T12:00:00"))/864e5):999;const out=[];
+  const pris=new Set(S.banque.filter(x=>x.id!==t.id&&bqLien(x)).map(x=>x.lien.col+"/"+x.lien.id+"/"+(x.lien.part||"")));
+  if(m>0){for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;const E=encaissements(v).filter(x=>x.m>0);E.forEach((x,i)=>{const k="ventes/"+v.id+"/"+i;if(pris.has(k))return;const ec=Math.abs(x.m-m);const stripe=/stripe/i.test(t.libelle)&&x.m>m&&x.m-m<=x.m*0.035+0.3;if((ec<0.01||stripe)&&dd(x.d)<=12)out.push({col:"ventes",id:v.id,part:String(i),label:(v.numFacture||"Vente")+" · "+(v.client||"")+(x.av?" · acompte":" · règlement"),m:x.m,ecart:dd(x.d)+(stripe?5:0)})})}
+    for(const f of S.financement){if(pris.has("financement/"+f.id+"/"))continue;if(Math.abs(n(f.montant)-m)<0.01&&dd(f.date)<=12)out.push({col:"financement",id:f.id,label:"Apport · "+(f.qui||f.nom||f.description||""),m:n(f.montant),ecart:dd(f.date)})}}
+  else{const a=-m;for(const x of S.depenses){if(pris.has("depenses/"+x.id+"/"))continue;if(Math.abs(n(x.montant)-a)<0.01&&dd(x.datePaiement||x.date)<=12)out.push({col:"depenses",id:x.id,label:(x.ref||"Dépense")+" · "+(x.fournisseur||"")+" · "+(x.categorie||""),m:n(x.montant),ecart:dd(x.datePaiement||x.date)})}
+    for(const x of S.achats){if(pris.has("achats/"+x.id+"/"))continue;const tot=n(x.totalEur||x.total||0)||n(x.quantite)*n(x.prixUnit);if(tot&&Math.abs(tot-a)<0.01&&dd(x.datePaiement||x.date)<=12)out.push({col:"achats",id:x.id,label:(x.ref||"Achat")+" · "+(x.fournisseur||""),m:tot,ecart:dd(x.datePaiement||x.date)})}}
+  return out.sort((a,b)=>a.ecart-b.ecart)}
+function pBanque(){
+  const B=S.banque||[],cfg=S.banqueCfg||null;const f=S.bqFilter||"tout";const q=(S.bqq||"").toLowerCase();const k=S.month;
+  if(!cfg&&!B.length)return`${pageHead("Banque Qonto","Les opérations de votre compte Qonto, rapprochées avec vos ventes et vos dépenses.")}
+   <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px"><b style="font-family:var(--display);font-size:24px">Brancher Qonto (une seule fois)</b>
+   <ol class="note" style="margin:0;padding-left:20px;line-height:1.8"><li>Dans Qonto (sur ordinateur) : <b>Paramètres → Intégrations et partenariats → Clé API</b>. Copiez le <b>login</b>, puis cliquez sur <b>Générer</b> pour obtenir la <b>clé secrète</b>.</li><li>Dans Supabase : <b>Edge Functions → Secrets</b> (ou Project Settings → Edge Functions), ajoutez deux secrets : <code>QONTO_LOGIN</code> = votre login, <code>QONTO_SECRET_KEY</code> = la clé secrète.</li><li>Revenez ici et touchez <b>Synchroniser</b>.</li></ol>
+   <p class="note" style="margin:0">L'app ne fait que lire les opérations : elle ne peut faire aucun virement. Ne m'envoyez jamais la clé secrète : collez-la seulement dans Supabase.</p>
+   ${db&&canWrite?`<button class="btn" style="width:auto;align-self:flex-start" data-act="bq-sync">Synchroniser</button>`:""}</div>`;
+  let L=[...B].sort((a,b)=>(b.le||b.date||"").localeCompare(a.le||a.date||""));
+  if(f==="associer")L=L.filter(t=>!bqLien(t)&&!t.ignore);if(f==="justif")L=L.filter(t=>n(t.montant)<0&&!t.justif&&!bqJustifApp(t));if(f==="entrees")L=L.filter(t=>n(t.montant)>0);if(f==="sorties")L=L.filter(t=>n(t.montant)<0);
+  if(q)L=L.filter(t=>(t.libelle+" "+t.reference+" "+t.note+" "+(t.lien?t.lien.label:"")).toLowerCase().includes(q));
+  const M=B.filter(t=>ym(t.date)===k);const ent=r2(M.filter(t=>n(t.montant)>0).reduce((s0,t)=>s0+n(t.montant),0)),sor=r2(-M.filter(t=>n(t.montant)<0).reduce((s0,t)=>s0+n(t.montant),0));
+  const nA=B.filter(t=>!bqLien(t)&&!t.ignore).length,nJ=B.filter(t=>n(t.montant)<0&&!t.justif&&!bqJustifApp(t)).length;
+  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"}):"";
+  const maj=cfg&&cfg.majLe?new Date(cfg.majLe).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  const sel=L.find(t=>t.id===S.bqSel)||L[0];
+  const KP=(l,v,s2,c)=>`<div class="bk"><span>${l}</span><b class="num"${c?` style="color:${c}"`:""}>${v}</b><small>${s2}</small></div>`;
+  const rows=L.map(t=>{const li=bqLien(t);const m=n(t.montant);return`<tr class="${sel&&t.id===sel.id?"sel":""}" data-act="bq-sel" data-id="${esc(t.id)}" tabindex="0"><td>${dc(t.date)}</td><td class="ell">${esc(t.libelle)}${t.reference?`<small>${esc(t.reference)}</small>`:""}</td><td class="r num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eurC(Math.abs(m))}</td><td class="ell">${li?`<span class="match">✓ ${esc(li.label)}</span>`:t.ignore?`<span class="note">${esc(t.ignore)}</span>`:`<span class="chip warn">à associer</span>`}</td><td>${m>0?"—":t.justif||bqJustifApp(t)?`<span class="chip ok">joint</span>`:`<span class="chip bad">manquant</span>`}</td></tr>`}).join("");
+  const detail=sel?bqDetail(sel):`<div class="empty">Aucune opération.</div>`;
+  return`${pageHead("Banque Qonto","")}
+  <div class="btool"><span class="chip ok">${maj?"synchronisé le "+esc(maj):"pas encore synchronisé"}</span>${db&&canWrite?`<button class="btn small" data-act="bq-sync">Synchroniser</button><button class="btn ghost small" data-act="bq-auto">Rapprocher automatiquement</button>`:""}<input class="search" id="bqq" type="search" placeholder="Chercher un libellé…" value="${esc(S.bqq||"")}" aria-label="Chercher"></div>
+  ${filterBar("bqFilter",f,[["tout","Tout"],["associer","À associer"+(nA?" · "+nA:"")],["justif","Sans justificatif"+(nJ?" · "+nJ:"")],["entrees","Entrées"],["sorties","Sorties"]])}
+  <div class="bks">${KP("Solde réel Qonto",cfg?eurC(n(cfg.solde)):"—",cfg&&cfg.comptes?cfg.comptes.length+" compte"+(cfg.comptes.length>1?"s":""):"")}${KP("Entrées · "+monthName(k),eurC(ent),M.filter(t=>n(t.montant)>0).length+" opérations")}${KP("Sorties · "+monthName(k),eurC(sor),M.filter(t=>n(t.montant)<0).length+" opérations")}${KP("À associer",String(nA),"opérations",nA?"var(--warn)":"")}${KP("Sans justificatif",String(nJ),"dépenses",nJ?"var(--bad)":"")}</div>
+  ${BUREAU()?`<div class="bwk"><div class="btbl">${rows?`<table class="bt2"><thead><tr><th>Date</th><th>Libellé Qonto</th><th class="r">Montant</th><th>Associé à</th><th>Justificatif</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Rien ici.</div>`}</div><aside class="bdt" style="padding:16px">${detail}</aside></div>`
+  :`<div class="alist">${L.map(t=>{const m=n(t.montant);const li=bqLien(t);return`<button class="arow" data-act="bq-sel" data-id="${esc(t.id)}"><span class="at"><b>${esc(t.libelle)}</b><small>${dc(t.date)} · ${li?"✓ "+esc(li.label):t.ignore?esc(t.ignore):"à associer"}</small></span><span class="av"><b class="num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eurC(Math.abs(m))}</b></span></button>`}).join("")||`<div class="aempty">Rien ici.</div>`}</div>`}`}
+function bqJustifApp(t){const li=bqLien(t);if(!li||!["depenses","achats"].includes(li.col))return false;const x=(S[li.col]||[]).find(y=>y.id===li.id);return!!(x&&(x.justificatif||x.piece||x.justificatifId||(x.pieces&&x.pieces.length)))}
+function bqDetail(t){const m=n(t.montant),li=bqLien(t);const C=li?[]:bqCandidats(t);const w=db&&canWrite;
+  const dl=new Date((t.le||t.date+"T12:00:00")).toLocaleString("fr-FR",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  return`<div class="bdh" style="padding:0"><b>${esc(t.libelle)}</b></div><div class="note">${esc(dl)} · <b class="num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eur(Math.abs(m))}</b></div>
+  <dl class="kv" style="margin-top:10px">${t.reference?`<dt>Référence</dt><dd>${esc(t.reference)}</dd>`:""}${t.note?`<dt>Note Qonto</dt><dd>${esc(t.note)}</dd>`:""}<dt>Type</dt><dd>${esc({card:"Carte",transfer:"Virement",income:"Virement reçu",direct_debit:"Prélèvement"}[t.type]||t.type||"—")}</dd><dt>Compte</dt><dd>${esc(t.compte||"")}</dd>${m<0?`<dt>Justificatif</dt><dd>${t.justif?"joint dans Qonto":bqJustifApp(t)?"joint dans l'app":`<span class="chip bad">manquant</span>`}</dd>`:""}</dl>
+  ${li?`<h3 class="sec">Associé à</h3><div class="ln2"><span class="match">✓ ${esc(li.label)}</span></div>${w?`<div class="factions"><button class="btn ghost small" data-act="bq-open" data-id="${esc(t.id)}">Ouvrir</button><button class="btn ghost small" data-act="bq-un" data-id="${esc(t.id)}">Dissocier</button></div>`:""}`
+  :t.ignore?`<p class="note">Marqué : ${esc(t.ignore)}</p>${w?`<button class="btn ghost small" style="width:auto" data-act="bq-un" data-id="${esc(t.id)}">Annuler</button>`:""}`
+  :`<h3 class="sec">${C.length?"Suggestions":"Aucune correspondance trouvée"}</h3>${C.slice(0,5).map((c,i)=>`<div class="ln2"><span>${esc(c.label)}<small class="note"> · ${eurC(c.m)}</small></span>${w?`<button class="btn small" style="width:auto" data-act="bq-link" data-id="${esc(t.id)}" data-i="${i}">Associer</button>`:""}</div>`).join("")}
+   ${w?`<div class="factions" style="margin-top:12px">${m<0?`<button class="btn ghost small" data-act="bq-dep" data-id="${esc(t.id)}">Créer la dépense</button>`:""}<button class="btn ghost small" data-act="bq-ign" data-id="${esc(t.id)}" data-r="${m>0?"Virement interne / autre":"Pas une dépense de l'activité"}">Pas à associer</button></div>`:""}`}`}
+async function bqMaj(t,data,msg){try{await db.collection("banque").doc(t.id).set({...t,...data,id:undefined});Object.assign(t,data);render();if(msg)toast(msg)}catch(e){console.error(e);toast("Enregistrement refusé. Réessayez.")}}
+async function bqSync(b){if(b){b.disabled=true;b.textContent="Synchronisation…"}
+  try{const{data,error}=await sb.functions.invoke("qonto-sync",{body:{}});if(error)throw error;
+    if(data&&data.error==="non_configure")toast("Qonto n'est pas encore branché : ajoutez QONTO_LOGIN et QONTO_SECRET_KEY dans Supabase.",7000);
+    else if(data&&data.error==="cle_refusee")toast("Qonto refuse la clé : vérifiez le login et la clé secrète.",7000);
+    else if(data&&data.ok)toast(`Qonto synchronisé · ${data.nouvelles} nouvelle${data.nouvelles>1?"s":""} opération${data.nouvelles>1?"s":""} · solde ${eur(data.solde)}`,6000);
+    else toast("Qonto ne répond pas. Réessayez plus tard.",6000)}catch(e){console.error(e);toast("Qonto ne répond pas. Réessayez plus tard.",6000)}
+  finally{if(b){b.disabled=false;b.textContent="Synchroniser"}}}
+
 function ficheHtml(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const p=prod(v.produitId);const s2=venteStatut(v);const E=encaissements(v);const q=Math.max(1,n(v.quantite)||1);
   const dl=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
   return`<div class="wrap fiche">
@@ -1471,7 +1536,7 @@ function vCarnet(){
 function carnetClientes(){
   const q=nomSimple(S.cq||"");let L2=clientesListe();if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
   return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">
-  ${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eurC(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eurC(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`}
+  ${sp(`${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eurC(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eurC(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`,"client",L2[0]&&L2[0].key)}`}
 /* même fournisseur même s'il est écrit un peu différemment (majuscules, accents, « Co., Ltd. »…) */
 function fournKey(s){return nomSimple(s).replace(/[.,()&'’\-]/g," ").replace(/\b(co|ltd|limited|company|sarl|sasu|sas|inc|llc|gmbh|eurl|sa)\b/g," ").replace(/\s+/g," ").trim()}
 function commandes(achats){
@@ -2701,6 +2766,7 @@ async function uploadFile(file){
   hq.addEventListener("keydown",e=>{if(e.key==="Escape"){hq.value="";hr.hidden=true}});
   document.addEventListener("click",e=>{if(!e.target.closest(".hs"))hr.hidden=true});
   document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("tr[data-act]"))e.target.click()})}
+document.addEventListener("input",e=>{if(e.target.id==="bqq"){S.bqq=e.target.value;const p0=e.target.selectionStart;render();const x=$("#bqq");if(x){x.focus();x.setSelectionRange(p0,p0)}}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.sel){S[t.dataset.sel]=t.value;S.vSel=null;render()}});
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act],button[data-tab]");if(!b)return;
@@ -2711,6 +2777,15 @@ document.addEventListener("click",e=>{
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="plus-open"){openChooser();return}
+  if(a==="page"&&BUREAU()&&b.closest(".bl")&&["devisv","expedition","client"].includes(b.dataset.p)){S.sel=b.dataset.id;S.selP=b.dataset.p;render();return}
+  if(a==="bq-sync"){bqSync(b);return}
+  if(a==="bq-sel"){S.bqSel=b.dataset.id;if(!BUREAU()){const t=S.banque.find(x=>x.id===b.dataset.id);if(t){const sh=$("#sheet");current=null;sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Opération</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div><div class="wrap fiche">${bqDetail(t)}</div>`;sh.hidden=false;document.body.style.overflow="hidden"}return}render();return}
+  if(a==="bq-link"){const t=S.banque.find(x=>x.id===b.dataset.id);if(t){const c=bqCandidats(t)[+b.dataset.i];if(c){bqMaj(t,{lien:{col:c.col,id:c.id,part:c.part||"",label:c.label,le:new Date().toISOString()}},"Associé");if(!BUREAU())closeSheet(true)}}return}
+  if(a==="bq-un"){const t=S.banque.find(x=>x.id===b.dataset.id);if(t)bqMaj(t,{lien:null,ignore:""},"Dissocié");return}
+  if(a==="bq-ign"){const t=S.banque.find(x=>x.id===b.dataset.id);if(t)bqMaj(t,{ignore:b.dataset.r},"Noté");return}
+  if(a==="bq-open"){const t=S.banque.find(x=>x.id===b.dataset.id);const li=t&&bqLien(t);if(li){closeSheet(true);if(li.col==="ventes")vFiche(li.id);else if(li.col!=="financement")openForm(li.col,li.id)}return}
+  if(a==="bq-dep"){const t=S.banque.find(x=>x.id===b.dataset.id);if(t){closeSheet(true);S.bqPending=t.id;openForm("depenses",null,{date:t.date,datePaiement:t.date,montant:Math.abs(n(t.montant)),fournisseur:t.libelle,moyen:t.type==="card"?"Carte bancaire":"Virement"})}return}
+  if(a==="bq-auto"){let k0=0;const L=(S.banque||[]).filter(t=>!bqLien(t)&&!t.ignore);(async()=>{for(const t of L){const C=bqCandidats(t);if(C.length===1||(C.length>1&&C[0].ecart===0&&C[1].ecart>0&&Math.abs(C[0].m-Math.abs(n(t.montant)))<0.01)){const c=C[0];try{await db.collection("banque").doc(t.id).set({...t,id:undefined,lien:{col:c.col,id:c.id,part:c.part||"",label:c.label,le:new Date().toISOString(),auto:true}});t.lien={col:c.col,id:c.id,part:c.part||"",label:c.label};k0++}catch(_){}}}render();toast(k0?k0+" opération"+(k0>1?"s":"")+" rapprochée"+(k0>1?"s":"")+" automatiquement":"Aucune correspondance sûre trouvée : associez à la main.",5000)})();return}
   if(a==="vfiche"){vFiche(b.dataset.id);return}
   if(a==="vsel"){if(!BUREAU()){vFiche(b.dataset.id);return}S.vSel=b.dataset.id;render();return}
   if(a==="vsort"){if(S.vSort===b.dataset.k)S.vDir=-(S.vDir||-1);else{S.vSort=b.dataset.k;S.vDir=b.dataset.k==="client"||b.dataset.k==="ville"?1:-1}render();return}
@@ -2723,7 +2798,7 @@ document.addEventListener("click",e=>{
   if(a==="vexp"){closeSheet(true);S.page="expedition";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="vfact"){closeSheet(true);S.page="facture";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="rdv-wk"){S.rdvWk=b.dataset.d==="0"?0:(S.rdvWk||0)+Number(b.dataset.d);render();return}
-  if(a==="nav-more"){const sh=$("#sheet");const it=[['data-act="page" data-p="devis"',"Devis","Acomptes à distance"],['data-act="goto" data-tab="carnet" data-filter="clientes"',"Clientes","Fiches, achats, ambassadrices"],['data-tab="stock"',"Stock","Articles, tarifs, lots"],['data-tab="frais"',"Argent","Banque, dépenses, résultat"],['data-act="page" data-p="visuels"',"Visuels","Affiches et vidéos"],['data-act="page" data-p="reglages"',"Réglages","Prix, site, société"]];
+  if(a==="nav-more"){const sh=$("#sheet");const it=[['data-act="page" data-p="devis"',"Devis","Acomptes à distance"],['data-act="goto" data-tab="carnet" data-filter="clientes"',"Clientes","Fiches, achats, ambassadrices"],['data-tab="stock"',"Stock","Articles, tarifs, lots"],['data-act="page" data-p="banque"',"Banque Qonto","Opérations, rapprochement"],['data-tab="frais"',"Argent","Banque, dépenses, résultat"],['data-act="page" data-p="visuels"',"Visuels","Affiches et vidéos"],['data-act="page" data-p="reglages"',"Réglages","Prix, site, société"]];
     sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Menu</h2><button class="linkbtn" data-act="close">Fermer</button></div></div><div class="wrap"><div class="choices">${it.map(([at,t,sub])=>`<button class="choice" data-nm="1" ${at}><b>${t}</b><span>${sub}</span></button>`).join("")}</div></div>`;sh.hidden=false;return}
   if(a==="rdv-new"){openRdvNouveau();return}
   if(a==="rdv-edit"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d)openRdvNouveau(d);return}
@@ -3342,7 +3417,7 @@ function pDevisListe(){
   return`${pageHead("Devis","Prépare un devis, envoie le lien : la cliente le lit et clique sur « J'accepte ».")}
   ${db&&canWrite?`<button class="btn" data-act="dv-new">+ Nouveau devis</button>`:""}
   ${filterBar("dvFilter",f,[["cours","En cours"],["acceptes","Acceptés"],["tous","Tous"]])}
-  <div class="list">${L2.map(d=>`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · ${devisChip(d)}${d.statut==="Accepté"&&!d.venteId?' <span class="chip warn">vente à créer</span>':""}${d.objet?" · "+esc(d.objet):""}</span></button>`).join("")||`<div class="empty">Aucun devis ${f==="tous"?"":"ici"}.</div>`}</div>`;
+  ${sp(`<div class="list">${L2.map(d=>`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · ${devisChip(d)}${d.statut==="Accepté"&&!d.venteId?' <span class="chip warn">vente à créer</span>':""}${d.objet?" · "+esc(d.objet):""}</span></button>`).join("")||`<div class="empty">Aucun devis ${f==="tous"?"":"ici"}.</div>`}</div>`,"devisv",L2[0]&&L2[0].id)}`;
 }
 function pDevis(id){
   const d=(S.devis||[]).find(x=>x.id===id);if(!d)return pageHead("Devis")+`<div class="empty">Devis introuvable.</div>`;
@@ -3529,7 +3604,7 @@ async function lienSolde(b){
 }
 
 /* ---------- pages de gestion ---------- */
-function pageHead(t,sub){const top=["rdv","visuels","reglages","devis","expeditions"].includes(S.page);const r=["societe","referentiel","controles","site","demandes","rdvreglages"].includes(S.page);
+function pageHead(t,sub){const top=["rdv","visuels","reglages","devis","expeditions","banque","encaisser"].includes(S.page);const r=["societe","referentiel","controles","site","demandes","rdvreglages"].includes(S.page);
   if(S.page==="rdv"){t="Agenda";const off=S.rdvWk||0;const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7)+off*7);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const o={day:"numeric",month:"long"};sub=(S.rdvFilter||"semaine")==="semaine"?"Semaine du "+mon.toLocaleDateString("fr-FR",o)+" – "+sun.toLocaleDateString("fr-FR",o):"Rendez-vous pris sur le site ou ajoutés par vous."}
   if(S.page==="devis")t="Ventes et devis";if(S.page==="visuels")t="Visuels";
   const seg=S.page==="devis"?`<div class="vbar"><div class="seg vseg"><button data-act="goto" data-tab="ventes" data-filter="tout" aria-pressed="false">Ventes · ${S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||"")).length}</button><button aria-pressed="true">Devis · ${(S.devis||[]).length}</button></div></div>`:S.page==="visuels"&&db&&canWrite?`<div class="morel"><button type="button" class="sitebtn" data-act="page" data-p="visuel">+ Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">+ Fiche de prix</button></div>`:"";
@@ -3818,7 +3893,7 @@ function pExpeditions(){
   const dc=d=>d?new Date(String(d).slice(0,10)+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):"";
   return`${pageHead("Expéditions","Chaque colis en 4 étapes : prêt à emballer, emballé, déposé, confirmé. Les photos restent attachées à la facture.")}
   ${filterBar("expFilter",f,[["afaire","À expédier · "+L0.filter(expAFaire).length],["parties","Expédiées"],["litiges","Litiges"+(L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length?" · "+L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length:"")],["toutes","Toutes"]])}
-  ${loadingOr("ventes",L.length?`<table class="vt xt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);return`<tr data-act="page" data-p="${f==="litiges"?"litige":"expedition"}" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||"")}</small></td><td>${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}${litDe(v)?` <span class="chip ${litDe(v).statut==="Résolu"?"ok":"bad"}">litige</span>`:""}</td><td class="r num" data-m="reste">${r?eurC(r):""}</td><td><span class="chip ${et==="Expédiée"||et==="Livrée"?"ok":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et.toLowerCase())}</span>${v.numeroSuivi?`<small>${esc(v.numeroSuivi)}</small>`:""}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">${f==="afaire"?"Aucun colis à préparer. Tout est parti.":"Rien ici."}</div>`)}`}
+  ${sp(`${loadingOr("ventes",L.length?`<table class="vt xt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);return`<tr data-act="page" data-p="${f==="litiges"?"litige":"expedition"}" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||"")}</small></td><td>${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}${litDe(v)?` <span class="chip ${litDe(v).statut==="Résolu"?"ok":"bad"}">litige</span>`:""}</td><td class="r num" data-m="reste">${r?eurC(r):""}</td><td><span class="chip ${et==="Expédiée"||et==="Livrée"?"ok":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et.toLowerCase())}</span>${v.numeroSuivi?`<small>${esc(v.numeroSuivi)}</small>`:""}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">${f==="afaire"?"Aucun colis à préparer. Tout est parti.":"Rien ici."}</div>`)}`,"expedition",L[0]&&L[0].id)}`}
 function pExpedition(id){
   const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Expédition")+`<div class="empty">Vente introuvable.</div>`;
   const e=expDe(v),r=venteReste(v),et=etapeVente(v),fait=et==="Expédiée"||et==="Livrée",ro=!(db&&canWrite)||fait;
@@ -4090,6 +4165,8 @@ async function startData(session){
     db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded.add(col);render();if(col==="produits")syncPlanchers()},()=>{toast("Données momentanément indisponibles");render()});
   }
   db.collection("site_contenu").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S.siteContenu=o;render()},()=>{});
+  db.collection("banque").onSnapshot(snap=>{S.banque=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  db.doc("reglages/banque").onSnapshot(x=>{S.banqueCfg=x.exists?x.data():null;render()},()=>{});
   db.collection("devis").onSnapshot(snap=>{S.devis=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("visuels").onSnapshot(snap=>{S.visuels=snap.docs.map(d=>({id:d.id,...d.data()}));render();if(S.page==="visuel"||S.page==="fichePrix")visActs()},()=>{});
   db.collection("demandes").onSnapshot(snap=>{S.demandes=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
