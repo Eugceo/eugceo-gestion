@@ -606,6 +606,12 @@ header.top .reload{display:none}
 .xup{width:auto;display:inline-flex;cursor:pointer}.xup.busy{opacity:.5;pointer-events:none}
 .xchk{display:flex;gap:10px;align-items:center;font-size:14px;margin:4px 0 12px}.xchk input{width:20px;height:20px;accent-color:var(--marron)}
 .xb .btn{width:auto}
+.lbox{border:1px solid var(--bad);background:var(--bad-bg,#fbecea);border-radius:12px;padding:12px 14px}.lbox.ok{border-color:var(--ok);background:var(--ok-bg)}.lbox p{margin:6px 0 0}
+.vt.lt tbody tr{cursor:default}.vt.lt tbody tr:hover{background:none}.vt.lt td{font-size:14px}
+@media (max-width:640px){.vt.lt tr{display:grid;grid-template-columns:1fr;gap:2px}.vt.lt td{display:block;padding:0}.vt.lt td:nth-child(n){grid-area:auto;display:block}}
+.lph{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.lph figure{margin:0}.lph .xph{max-width:none}.lph figcaption{font-size:13px;color:var(--muted)}.lph .vide .xph{display:block}
+.lnote textarea,.lopen textarea{width:100%;border:1px solid var(--hair);border-radius:12px;padding:10px 12px;font:inherit;margin:10px 0}
+@media print{nav.tabs,header.top,.noprint{display:none!important}.lph img{break-inside:avoid}}
 /* clientes en cartes */
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .ccard{display:flex;flex-direction:column;gap:14px;text-align:left;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--bg);font:inherit;color:inherit;cursor:pointer}
@@ -1008,14 +1014,14 @@ function doRender(){
   const st=$("#status");
   st.textContent=dbState==="ok"?"":dbState==="wait"?"Connexion…":dbState==="none"?"Hors ligne":"";if(!navigator.onLine)st.textContent="Hors ligne";
   const v=$("#view");
-  if(S.page){const P={resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,expedition:()=>pExpedition(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
+  if(S.page){const P={resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
     if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
   v.innerHTML=tabHead()+fn();
 }
 function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"ventes",carnet:"clientes",stock:"stock",frais:"argent"}[S.tab]||"accueil";
-  if(p==="rdv")return"agenda";if(p==="expeditions"||p==="expedition")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
+  if(p==="rdv")return"agenda";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
   if(["devis","devisv","factures","facture","demandes","ambassadrices"].includes(p))return"ventes";
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
   if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
@@ -2616,6 +2622,9 @@ document.addEventListener("click",e=>{
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="plus-open"){openChooser();return}
   if(a==="vfiche"){vFiche(b.dataset.id);return}
+  if(a==="lit-open"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const now=new Date().toISOString();litMaj(v,{litige:{motif:$("#l_motif").value,desc:$("#l_desc").value.trim(),statut:"Ouvert",ouvertLe:now,notes:[]}},"Litige ouvert")}return}
+  if(a==="lit-note"){const v=S.ventes.find(x=>x.id===b.dataset.id);const t=($("#l_note")||{}).value.trim();if(v&&t){const L=litDe(v);litMaj(v,{litige:{...L,notes:[...(L.notes||[]),{t,le:new Date().toISOString()}]}},"Note ajoutée")}return}
+  if(a==="lit-statut"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const L=litDe(v);litMaj(v,{litige:{...L,statut:b.dataset.s,...(b.dataset.s==="Résolu"?{resoluLe:new Date().toISOString()}:{})}},b.dataset.s==="Résolu"?"Litige marqué résolu":"Litige rouvert")}return}
   if(a==="exp-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v)expConfirmer(v,b);return}
   if(a==="exp-annuler"){if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Touchez encore : la vente repasse en « Préparée »";return}const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const up={etape:"Préparée",expedieLe:null};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);render();toast("Confirmation annulée (l'e-mail déjà envoyé ne peut pas être repris)",6000)}).catch(()=>toast("Refusé. Réessayez."))}return}
   if(a==="vexp"){closeSheet(true);S.page="expedition";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
@@ -3711,12 +3720,12 @@ function expAFaire(v){const p=prod(v.produitId);return v.statut!=="Annulée"&&!(
 function expPoints(v){const n0=expEtapes(v);return`<span class="xdots">${[0,1,2,3].map(i=>`<i class="${i<n0?"on":""}"></i>`).join("")}</span>`}
 function pExpeditions(){
   let f=S.expFilter||"afaire";const L0=S.ventes.filter(v=>v.statut!=="Annulée"&&!/^\s*\[test\]/i.test(v.client||"")&&!(prod(v.produitId)&&isPrestation(prod(v.produitId))));
-  let L=f==="afaire"?L0.filter(expAFaire):f==="parties"?L0.filter(v=>["Expédiée","Livrée"].includes(etapeVente(v))):L0.filter(v=>etapeVente(v)!=="Retirée en main propre");
+  let L=f==="litiges"?L0.filter(litDe):f==="afaire"?L0.filter(expAFaire):f==="parties"?L0.filter(v=>["Expédiée","Livrée"].includes(etapeVente(v))):L0.filter(v=>etapeVente(v)!=="Retirée en main propre");
   L.sort((a,b)=>f==="afaire"?(a.date||"").localeCompare(b.date||""):((b.expedieLe||b.date||"")).localeCompare(a.expedieLe||a.date||""));
   const dc=d=>d?new Date(String(d).slice(0,10)+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):"";
   return`${pageHead("Expéditions","Chaque colis en 4 étapes : prêt à emballer, emballé, déposé, confirmé. Les photos restent attachées à la facture.")}
-  ${filterBar("expFilter",f,[["afaire","À expédier · "+L0.filter(expAFaire).length],["parties","Expédiées"],["toutes","Toutes"]])}
-  ${loadingOr("ventes",L.length?`<table class="vt xt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);return`<tr data-act="page" data-p="expedition" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||"")}</small></td><td>${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}</td><td class="r num" data-m="reste">${r?eurC(r):""}</td><td><span class="chip ${et==="Expédiée"||et==="Livrée"?"ok":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et.toLowerCase())}</span>${v.numeroSuivi?`<small>${esc(v.numeroSuivi)}</small>`:""}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">${f==="afaire"?"Aucun colis à préparer. Tout est parti.":"Rien ici."}</div>`)}`}
+  ${filterBar("expFilter",f,[["afaire","À expédier · "+L0.filter(expAFaire).length],["parties","Expédiées"],["litiges","Litiges"+(L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length?" · "+L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length:"")],["toutes","Toutes"]])}
+  ${loadingOr("ventes",L.length?`<table class="vt xt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);return`<tr data-act="page" data-p="${f==="litiges"?"litige":"expedition"}" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small>${esc(v.designation||"")}</small></td><td>${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}${litDe(v)?` <span class="chip ${litDe(v).statut==="Résolu"?"ok":"bad"}">litige</span>`:""}</td><td class="r num" data-m="reste">${r?eurC(r):""}</td><td><span class="chip ${et==="Expédiée"||et==="Livrée"?"ok":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et.toLowerCase())}</span>${v.numeroSuivi?`<small>${esc(v.numeroSuivi)}</small>`:""}</td></tr>`}).join("")}</tbody></table>`:`<div class="empty">${f==="afaire"?"Aucun colis à préparer. Tout est parti.":"Rien ici."}</div>`)}`}
 function pExpedition(id){
   const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Expédition")+`<div class="empty">Vente introuvable.</div>`;
   const e=expDe(v),r=venteReste(v),et=etapeVente(v),fait=et==="Expédiée"||et==="Livrée",ro=!(db&&canWrite)||fait;
@@ -3729,14 +3738,14 @@ function pExpedition(id){
     ${k==="depot"?`<div class="two" style="margin-top:12px">${F("x_trans","Transporteur",ro?sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo").replace("<select","<select disabled"):sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo"))}${F("x_num","Numéro de suivi",`<input id="x_num" value="${esc(v.numeroSuivi||"")}" autocomplete="off" ${ro?"disabled":""} style="font-family:var(--mono,monospace);letter-spacing:.04em">`,`<span id="x_lu">${v.numeroSuivi?"":"Lu automatiquement sur la photo, sinon tapez-le."}</span>`)}</div>`:""}
   </div></section>`};
   return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
-  <div class="ph"><div><h1 class="pt">Expédition</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}</p></div><button class="btn ghost phb" data-act="page" data-p="facture" data-id="${esc(v.id)}">Voir la facture</button></div>
+  <div class="ph"><div><h1 class="pt">Expédition</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost phb" data-act="page" data-p="facture" data-id="${esc(v.id)}">Voir la facture</button><button class="btn ghost phb" data-act="page" data-p="litige" data-id="${esc(v.id)}">${litDe(v)?"Dossier litige":"Dossier de preuves / litige"}</button></span></div>${litDe(v)&&litDe(v).statut!=="Résolu"?`<div class="banner">Litige ouvert : ${esc(litDe(v).motif||"")}. <button class="alnk" data-act="page" data-p="litige" data-id="${esc(v.id)}">Ouvrir le dossier ›</button></div>`:""}
   ${r&&!fait?`<div class="banner warn">Le solde n'est pas réglé : <b>${eur(r)}</b> restent à payer. Les commandes ne partent qu'une fois le solde payé.</div>`:""}
   <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Livrer à</dt><dd>${esc(v.client||"")}${v.adresse?"<br>"+esc(v.adresse):""}${v.ville?"<br>"+esc(v.ville):""}${!v.adresse&&!v.ville?` <span class="chip warn">adresse manquante</span>`:""}</dd><dt>E-mail</dt><dd>${v.email?esc(v.email):`<span class="chip warn">manquant : pas d'e-mail de suivi</span>`}</dd></dl>
   ${EXPE.map(([k,t,s],i)=>step(k,t,s,i+1)).join("")}
   <section class="xstep${fait?" ok":""}"><div class="xn">${fait?"✓":4}</div><div class="xb"><b>Expédition confirmée</b>
    ${fait?`<small>Expédiée le ${dh(v.expedieLe)||dfr(v.date)}${v.mailExpeditionLe?" · e-mail envoyé à la cliente le "+dh(v.mailExpeditionLe):""}</small>${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<p><a href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Voir le suivi du colis ›</a></p>`:""}${db&&canWrite?`<button class="linkbtn" data-act="exp-annuler" data-id="${esc(v.id)}">Annuler la confirmation</button>`:""}`
-   :`<small>La vente passe en « Expédiée » et la cliente reçoit un e-mail récapitulatif avec le lien de suivi.</small>
-   ${ro?"":`<label class="xchk"><input type="checkbox" id="x_photo" ${e.emballe&&e.emballe.p?"checked":"disabled"}> Joindre la photo du colis emballé à l'e-mail</label>
+   :`<small>La vente passe en « Expédiée » et la cliente reçoit un e-mail récapitulatif avec le lien de suivi. Les photos restent dans le dossier, elles ne sont pas envoyées.</small>
+   ${ro?"":`
    <button class="btn" data-act="exp-ok" data-id="${esc(v.id)}">${r?"Confirmer malgré le solde non réglé":"Confirmer l'expédition"}</button>`}`}
   </div></section>`}
 async function expVignettes(){const im=[...document.querySelectorAll("img[data-xp]")];const need=im.map(i=>i.dataset.xp).filter(p=>!EXP_URL[p]);
@@ -3767,17 +3776,44 @@ async function expConfirmer(v,b){
   if(venteReste(v)&&b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Le solde n'est pas réglé : touchez encore pour confirmer";return}
   b.disabled=true;b.textContent="Envoi…";const now=new Date().toISOString();const up={etape:"Expédiée",transporteur:tr,numeroSuivi:num,expedieLe:now};
   try{await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);
-    if(v.email){try{let att=[];const e=expDe(v);if(($("#x_photo")||{}).checked&&e.emballe&&e.emballe.p){const{data}=await sb.storage.from("expeditions").download(e.emballe.p);if(data){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(",")[1]);fr.readAsDataURL(data)});att=[{filename:"colis-eugceo.jpg",content:b64}]}}
-      await mailExpeditionRecap(v,att);await db.collection("ventes").doc(v.id).update({mailExpeditionLe:new Date().toISOString()});v.mailExpeditionLe=new Date().toISOString();toast("Expédition confirmée · e-mail envoyé à "+v.email,5000)}
+    if(v.email){try{await mailExpeditionRecap(v);await db.collection("ventes").doc(v.id).update({mailExpeditionLe:new Date().toISOString()});v.mailExpeditionLe=new Date().toISOString();toast("Expédition confirmée · e-mail envoyé à "+v.email,5000)}
       catch(err){console.error(err);toast("Expédition confirmée, mais l'e-mail n'est pas parti. Réessayez plus tard.",6000)}}
     else toast("Expédition confirmée (pas d'e-mail : adresse manquante)",5000);
   }catch(err){console.error(err);toast("Enregistrement refusé. Réessayez.",5000)}render()}
-async function mailExpeditionRecap(v,attachments){
+async function mailExpeditionRecap(v){
   const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];const url=suiviUrl(v.transporteur,v.numeroSuivi);
   const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return"  - "+(x.qte>1?x.qte+" × ":"")+(pp?designation(pp):"")}).join("\n"):"";
   const adr=[v.adresse,v.ville].filter(Boolean).join(", ");const d=new Date(v.expedieLe||Date.now()).toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
-  const text=`Bonjour ${prenom},\n\nVotre commande EUGCEO${v.numFacture?" (facture "+v.numFacture+")":""} a été expédiée le ${d}.\n\nContenu du colis :\n  - ${v.designation||""}${comp?"\n"+comp:""}\n${adr?"\nLivraison à : "+adr+"\n":""}\nTransporteur : ${v.transporteur||""}\nNuméro de suivi : ${v.numeroSuivi||""}${url?"\nSuivre votre colis : "+url:""}\n${attachments&&attachments.length?"\nVous trouverez en pièce jointe la photo de votre colis, préparé avec soin avant son départ.\n":""}\nÀ réception, prenez quelques minutes pour lire nos conseils d'entretien : https://eugceo.fr/#/entretien\n\nMerci pour votre confiance et à très vite,\nEUGCEO`;
-  await sendMail({to:v.email,subject:"EUGCEO · Votre commande est expédiée",text,attachments:attachments&&attachments.length?attachments:undefined})}
+  const text=`Bonjour ${prenom},\n\nVotre commande EUGCEO${v.numFacture?" (facture "+v.numFacture+")":""} a été expédiée le ${d}.\n\nContenu du colis :\n  - ${v.designation||""}${comp?"\n"+comp:""}\n${adr?"\nLivraison à : "+adr+"\n":""}\nTransporteur : ${v.transporteur||""}\nNuméro de suivi : ${v.numeroSuivi||""}${url?"\nSuivre votre colis : "+url:""}\n\nÀ réception, prenez quelques minutes pour lire nos conseils d'entretien : https://eugceo.fr/#/entretien\n\nMerci pour votre confiance et à très vite,\nEUGCEO`;
+  await sendMail({to:v.email,subject:"EUGCEO · Votre commande est expédiée",text})}
+
+/* ---------- Dossier litige : tout le protocole d'expédition, avec les preuves ---------- */
+const LMOTIFS=["Colis non reçu","Colis abîmé","Article manquant","Article non conforme","Contestation du paiement","Autre"];
+function litDe(v){return v.litige&&typeof v.litige==="object"?v.litige:null}
+function pLitige(id){
+  const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Dossier")+`<div class="empty">Vente introuvable.</div>`;
+  const L=litDe(v),e=expDe(v),p=prod(v.produitId),E=encaissements(v).filter(x=>x.m>0);
+  const dh=s=>s?new Date(s).toLocaleString("fr-FR",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+  const dl=d=>d?new Date(String(d).slice(0,10)+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"—";
+  const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+(pp?designation(pp)+" ("+pp.code+")":"")}).join(" ; "):"";
+  const ro=!(db&&canWrite);setTimeout(expVignettes,0);
+  const ev=[["Commande",dl(v.date),"Facture "+(v.numFacture||"—")+" · "+eur(venteTotal(v))],...E.map(x=>["Paiement reçu",dl(x.d),eur(x.m)+(x.moyen?" · "+x.moyen:"")+(x.av?" · acompte":"")]),
+    ...EXPE.map(([k,t])=>[t,e[k]?dh(e[k].le):"—",e[k]?"Photo horodatée ci-dessous":"Pas de photo"]),
+    ["Expédiée",dh(v.expedieLe),[v.transporteur,v.numeroSuivi].filter(Boolean).join(" · ")||"—"],["E-mail de suivi envoyé",dh(v.mailExpeditionLe),v.email||"—"]];
+  return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expedition" data-id="${esc(v.id)}">‹ Expédition</button></div>
+  <div class="ph"><div><h1 class="pt">Dossier ${L?"litige":"de preuves"}</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}${L?` · ouvert le ${dl(L.ouvertLe)}`:""}</p></div><button class="btn ghost phb noprint" data-act="print">Imprimer / PDF</button></div>
+  ${L?`<div class="lbox ${L.statut==="Résolu"?"ok":""}"><b>${esc(L.motif||"Litige")}</b> · <span class="chip ${L.statut==="Résolu"?"ok":"bad"}">${esc(L.statut||"Ouvert")}</span>${L.desc?`<p>${esc(L.desc)}</p>`:""}</div>`:`<p class="note">Ce dossier rassemble toutes les preuves de la commande. Ouvrez un litige si la cliente conteste (colis non reçu, abîmé, incomplet…).</p>`}
+  <h2 class="ah2">Commande</h2>
+  <dl class="kv xkv"><dt>Cliente</dt><dd>${esc(v.client||"")}${v.email?"<br>"+esc(v.email):""}${v.telephone?"<br>"+esc(v.telephone):""}</dd><dt>Adresse de livraison</dt><dd>${esc([v.adresse,v.ville].filter(Boolean).join(", ")||"—")}</dd><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Montant</dt><dd>${eur(venteTotal(v))} · reste ${eur(venteReste(v))}</dd><dt>Transporteur</dt><dd>${esc(v.transporteur||"—")}${v.numeroSuivi?" · "+esc(v.numeroSuivi):""}${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<br><a class="noprint" href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Suivi du transporteur ›</a>`:""}</dd></dl>
+  <h2 class="ah2">Chronologie</h2>
+  <table class="vt lt"><tbody>${ev.map(x=>`<tr><td><b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join("")}</tbody></table>
+  <h2 class="ah2">Photos du protocole</h2>
+  <div class="lph">${EXPE.map(([k,t])=>e[k]&&e[k].p?`<figure><img class="xph" data-xp="${esc(e[k].p)}" alt="${esc(t)}"><figcaption><b>${esc(t)}</b><br>${dh(e[k].le)}</figcaption></figure>`:`<figure class="vide"><div class="xph"></div><figcaption><b>${esc(t)}</b><br>pas de photo</figcaption></figure>`).join("")}</div>
+  ${L?`<h2 class="ah2">Suivi du litige</h2><div class="list">${(L.notes||[]).map(x=>`<div class="row" style="cursor:default"><span class="t">${esc(x.t)}</span><span class="s">${dh(x.le)}</span></div>`).join("")||`<div class="empty">Aucune note pour l'instant.</div>`}</div>
+   ${ro?"":`<div class="noprint lnote"><textarea id="l_note" rows="2" placeholder="Ex. : réclamation déposée chez Colissimo n° …, réponse de la cliente…"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="width:auto" data-act="lit-note" data-id="${esc(v.id)}">Ajouter la note</button>${L.statut!=="Résolu"?`<button class="btn ghost small" style="width:auto" data-act="lit-statut" data-id="${esc(v.id)}" data-s="Résolu">Marquer résolu</button>`:`<button class="btn ghost small" style="width:auto" data-act="lit-statut" data-id="${esc(v.id)}" data-s="Ouvert">Rouvrir</button>`}</div></div>`}`
+  :ro?"":`<div class="noprint lopen"><h2 class="ah2">Ouvrir un litige</h2><div class="two">${F("l_motif","Motif",sel("l_motif",LMOTIFS,"Colis non reçu"))}</div>${F("l_desc","Ce que dit la cliente",`<textarea id="l_desc" rows="3"></textarea>`)}<button class="btn" style="width:auto" data-act="lit-open" data-id="${esc(v.id)}">Ouvrir le litige</button></div>`}`}
+async function litMaj(v,up,msg){try{await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);render();toast(msg)}catch(e){console.error(e);toast("Enregistrement refusé. Réessayez.")}}
+function pLitiges(){return""}
 
 function etapeVente(v){return v.etape||"À préparer"}
 function aExpedier(v){const p=prod(v.produitId);return dansCA(v)&&!(p&&isPrestation(p))&&["À préparer","Préparée"].includes(etapeVente(v))}
