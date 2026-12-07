@@ -697,12 +697,36 @@ nav.tabs button>span.sh{display:none}
   header.top .plustop,.btn.hadd{display:none}
   header.top .brand{font-size:18px;letter-spacing:.06em;font-family:var(--display);font-weight:600}
 }
+
+/* espace protégé */
+.lkpage{display:flex;justify-content:center;padding:6vh 0 40px}
+.lkbox{max-width:380px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lkbox .pt{margin:0}.lki{font-size:30px;width:64px;height:64px;border-radius:50%;background:var(--soft);display:grid;place-items:center}
+.lkf{display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px}
+.lkin{font-size:24px;letter-spacing:.45em;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box}
+.lkin::placeholder{letter-spacing:normal;font-size:15px}
+.lkfid{width:100%;max-width:280px}.lkou{font-size:12px;color:var(--muted);margin:2px 0}
+.lkerr{color:var(--bad);font-size:14px;margin:0}.lkpied{font-size:12px}
+.lkmodal{position:fixed;inset:0;background:rgba(20,16,12,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.lkmc{background:var(--bg);border-radius:18px;padding:26px 20px 18px;max-width:420px;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:var(--shadow)}
+.lkchip{border:1px solid var(--hair);background:var(--ok-bg);color:var(--ok);border-radius:999px;font:inherit;font-size:12px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.lkban{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:var(--soft);font-size:14px}.lkban[hidden]{display:none}
+.lkliste{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.svg{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:14px}
+.svc{border:1px solid var(--hair);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.svc h2{margin:0;font-family:var(--display);font-size:21px;font-weight:600}.svc>.note{margin:0}
+.svk{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--hair);padding-top:6px}.svk span{color:var(--muted);font-size:13px}
+.svt{display:grid;gap:4px;font-size:13px}.svt>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--hair);padding-top:4px}.svt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svls{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
+.svl{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--fg);text-decoration:none;background:transparent;cursor:pointer}
+.jg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.jg i{display:block;height:100%}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ec" viewBox="29 39 42 25"><path fill="#C4A046" d="M45.1 62H30.62Q30.52 62 30.52 61.8Q30.52 61.59 30.62 61.59Q31.78 61.59 32.37 61.42Q32.97 61.25 33.17 60.74Q33.37 60.23 33.37 59.25V43.5Q33.37 42.52 33.17 42.02Q32.97 41.53 32.37 41.34Q31.78 41.16 30.62 41.16Q30.52 41.16 30.52 40.95Q30.52 40.75 30.62 40.75H44.49Q44.83 40.75 44.83 41.06L44.9 45.34Q44.9 45.44 44.71 45.46Q44.53 45.48 44.49 45.37Q44.25 43.5 43.17 42.53Q42.08 41.57 40.31 41.57H38.58Q37.56 41.57 37.01 41.74Q36.47 41.91 36.26 42.36Q36.06 42.82 36.06 43.64V59.11Q36.06 59.93 36.25 60.39Q36.43 60.84 36.94 61.03Q37.45 61.22 38.37 61.22H40.62Q42.55 61.22 43.81 60.08Q45.07 58.94 45.55 56.83Q45.55 56.73 45.75 56.76Q45.95 56.8 45.95 56.9Q45.82 57.82 45.72 59.11Q45.61 60.4 45.61 61.49Q45.61 62 45.1 62ZM43.2 54.18Q43.2 52.72 42.37 52.02Q41.53 51.32 39.7 51.32H34.77V50.54H39.8Q41.53 50.54 42.35 49.95Q43.17 49.35 43.17 48.09Q43.17 48.03 43.35 48.03Q43.54 48.03 43.54 48.09Q43.54 49.15 43.52 49.73Q43.51 50.3 43.51 50.95Q43.51 51.73 43.56 52.51Q43.61 53.3 43.61 54.18Q43.61 54.25 43.4 54.25Q43.2 54.25 43.2 54.18ZM61.73 40.38Q63.02 40.38 64.13 40.49Q65.23 40.61 66.2 40.89Q67.17 41.16 68.05 41.6Q68.33 41.7 68.38 41.82Q68.43 41.94 68.46 42.35L68.9 46.63Q68.9 46.7 68.72 46.75Q68.53 46.8 68.5 46.67Q67.65 43.84 65.91 42.4Q64.18 40.95 61.49 40.95Q58.77 40.95 56.73 42.21Q54.69 43.47 53.54 45.77Q52.38 48.06 52.38 51.19Q52.38 53.5 53.09 55.44Q53.81 57.38 55.08 58.82Q56.36 60.27 58.04 61.05Q59.72 61.83 61.66 61.83Q64.38 61.83 66.06 60.47Q67.75 59.11 68.77 56.32Q68.84 56.22 69.01 56.25Q69.18 56.29 69.18 56.39L68.8 60.27Q68.77 60.67 68.68 60.78Q68.6 60.88 68.36 61.01Q66.63 61.8 65.05 62.12Q63.46 62.44 61.66 62.44Q58.06 62.44 55.25 61.03Q52.45 59.62 50.85 57.12Q49.25 54.62 49.25 51.32Q49.25 48.88 50.19 46.87Q51.12 44.86 52.82 43.4Q54.52 41.94 56.78 41.16Q59.04 40.38 61.73 40.38Z"/></symbol></svg>
 <div class="intro" id="intro" aria-hidden="true"><svg><use href="#ec"/></svg><span>EUGCEO</span><small>Gestion</small></div>
-<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><div class="hs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Chercher une cliente, une vente, un devis…" autocomplete="off" aria-label="Rechercher"><div class="hres" id="hres" hidden></div></div><span class="status" id="status">Connexion…</span><button type="button" class="btn hadd" data-act="plus-open">+ Ajouter</button><button type="button" class="hmenu" data-act="nav-more" aria-label="Menu">☰</button><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header>
+<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><div class="hs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Chercher une cliente, une vente, un devis…" autocomplete="off" aria-label="Rechercher"><div class="hres" id="hres" hidden></div></div><span class="status" id="status">Connexion…</span><button type="button" class="lkchip" id="lkChip" data-act="lk-fermer" title="Verrouiller maintenant" hidden></button><button type="button" class="btn hadd" data-act="plus-open">+ Ajouter</button><button type="button" class="hmenu" data-act="nav-more" aria-label="Menu">☰</button><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header><div class="lkban" id="lkBan" hidden></div>
 <div class="majbar" id="majBar" hidden>Une nouvelle version de l'app est prête. <button type="button" id="majBtn">Mettre à jour</button></div>
 <main><div class="wrap" id="view"></div></main>
 <nav class="tabs" aria-label="Sections"><div class="wrap">
@@ -1063,8 +1087,10 @@ function doRender(){
   const st=$("#status");
   st.textContent=dbState==="ok"?"":dbState==="wait"?"Connexion…":dbState==="none"?"Hors ligne":"";if(!navigator.onLine)st.textContent="Hors ligne";
   const v=$("#view");
-  if(S.page){const P={resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
-    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
+  lkMaj();
+  if(db&&sensible()&&!ouvert()){v.dataset.page="";$("#screenTitle").textContent="Espace protégé";v.innerHTML=pVerrou();setTimeout(()=>{const i=$("#lkCode");if(i&&!COFFRE.busy&&BUREAU())i.focus()},30);lkPrep();return}
+  if(S.page){const P={services:pServices,securite:pSecurite,resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
+    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={services:"Services",securite:"Sécurité",client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
   v.innerHTML=tabHead()+fn();
@@ -1136,7 +1162,7 @@ ${(()=>{const en=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((s0,x)=>s0+x
 /* ---------- recherche globale ---------- */
 function gsearchHtml(q0){
   const q=nomSimple(q0);const has=x=>nomSimple(x).includes(q);const out=[];
-  const pages=[["tarifs","Tarifs (prix)",'data-act="goto" data-tab="stock" data-filter="tarifs"'],["prix controle","Contrôle des prix",'data-act="page" data-p="prix"'],["clientes carnet","Clientes",'data-act="goto" data-tab="carnet" data-filter="clientes"'],["fournisseurs carnet","Fournisseurs",'data-act="goto" data-tab="carnet" data-filter="fournisseurs"'],["factures","Factures",'data-act="page" data-p="factures"'],["devis","Devis",'data-act="page" data-p="devis"'],["reglages réglages marge transport","Réglages des prix",'data-act="reglages"'],["referentiel référentiel listes fourchettes","Référentiel",'data-act="page" data-p="referentiel"'],["ambassadrices code promo cagnotte","Ambassadrices",'data-act="page" data-p="ambassadrices"'],["site internet","Le site",'data-act="page" data-p="site"'],["demandes messages","Demandes reçues",'data-act="page" data-p="demandes"'],["tresorerie trésorerie banque","Trésorerie",'data-act="page" data-p="tresorerie"'],["resultat résultat benefice","Résultat",'data-act="page" data-p="resultat"'],["inventaire","Inventaire",'data-act="page" data-p="inventaire"'],["justificatifs","Justificatifs",'data-act="page" data-p="justificatifs"'],["societe société siren","Société",'data-act="page" data-p="societe"']];
+  const pages=[["tarifs","Tarifs (prix)",'data-act="goto" data-tab="stock" data-filter="tarifs"'],["prix controle","Contrôle des prix",'data-act="page" data-p="prix"'],["clientes carnet","Clientes",'data-act="goto" data-tab="carnet" data-filter="clientes"'],["fournisseurs carnet","Fournisseurs",'data-act="goto" data-tab="carnet" data-filter="fournisseurs"'],["factures","Factures",'data-act="page" data-p="factures"'],["devis","Devis",'data-act="page" data-p="devis"'],["reglages réglages marge transport","Réglages des prix",'data-act="reglages"'],["referentiel référentiel listes fourchettes","Référentiel",'data-act="page" data-p="referentiel"'],["ambassadrices code promo cagnotte","Ambassadrices",'data-act="page" data-p="ambassadrices"'],["site internet","Le site",'data-act="page" data-p="site"'],["demandes messages","Demandes reçues",'data-act="page" data-p="demandes"'],["tresorerie trésorerie banque","Trésorerie",'data-act="page" data-p="tresorerie"'],["resultat résultat benefice","Résultat",'data-act="page" data-p="resultat"'],["inventaire","Inventaire",'data-act="page" data-p="inventaire"'],["justificatifs","Justificatifs",'data-act="page" data-p="justificatifs"'],["societe société siren","Société",'data-act="page" data-p="societe"'],["services raccourcis stripe supabase github qonto resend ionos","Services et raccourcis",'data-act="page" data-p="services"'],["securite sécurité code face id empreinte","Sécurité",'data-act="page" data-p="securite"']];
   const pg=pages.filter(([k,l])=>has(k+" "+l)).slice(0,4);if(pg.length)out.push(["Pages",pg.map(([,l,a])=>`<button class="row" ${a}><span class="t">${esc(l)}</span><span class="v">›</span></button>`)]);
   const cl=clientesListe().filter(c=>has(c.nom+" "+c.email+" "+c.tel+" "+c.ville)).slice(0,6);
   if(cl.length)out.push(["Clientes",cl.map(c=>`<button class="row" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="t">${esc(c.nom)}</span><span class="v num">${eur(c.total)}</span><span class="s">${c.nb} achat${c.nb>1?"s":""}${c.tel?" · "+esc(c.tel):""}${c.email?" · "+esc(c.email):""}</span></button>`)]);
@@ -1340,7 +1366,7 @@ async function bqPousser(t,silent){const P=bqAEnvoyer(t);if(!P.length||!S.banque
     if(data&&data.ok){t.justif=true;t.justifEnvoyes=[...(t.justifEnvoyes||[]),...P];if(!silent)toast("Justificatif envoyé à Qonto");return data.envoyes||P.length}
     if(!silent)toast(data&&data.error==="cle_refusee"?"Qonto refuse l'envoi : la clé n'a peut-être pas le droit d'ajouter des pièces jointes.":"Le justificatif n'a pas pu être envoyé à Qonto.",6000)}
   catch(e){console.error(e);if(!silent)toast("Le justificatif n'a pas pu être envoyé à Qonto.",6000)}return 0}
-function bqPousserPour(col,id){(S.banque||[]).forEach(t=>{const li=bqLien(t);if(li&&(li.col==="multi"?(li.items||[]).some(i=>i.col===col&&i.id===id):li.col===col&&li.id===id))bqPousser(t,false)})}
+function bqPousserPour(col,id){if(!S.banqueCfg&&!ouvert()){sb.functions.invoke("qonto-justif",{body:{col,id}}).then(({data})=>{if(data&&data.envoyes)toast("Justificatif envoyé à Qonto")}).catch(()=>{});return}(S.banque||[]).forEach(t=>{const li=bqLien(t);if(li&&(li.col==="multi"?(li.items||[]).some(i=>i.col===col&&i.id===id):li.col===col&&li.id===id))bqPousser(t,false)})}
 function bqJustifApp(t){const li=bqLien(t);if(!li)return false;return(li.col==="multi"?li.items||[]:[li]).some(i=>{if(!["depenses","achats"].includes(i.col))return false;const x=(S[i.col]||[]).find(y=>y.id===i.id);return!!(x&&(x.justificatif||x.piece||x.justificatifId||(x.pieces&&x.pieces.length)))})}
 function bqDetail(t){const m=n(t.montant),li=bqLien(t);const C=li?[]:bqCandidats(t);const w=db&&canWrite;
   const dl=new Date((t.le||t.date+"T12:00:00")).toLocaleString("fr-FR",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -2255,11 +2281,163 @@ function pReglages(){
     ${R('data-act="page" data-p="societe"',"Société","SIREN, adresse, mentions des factures")}
     ${R('data-act="page" data-p="controles"',"Contrôles","Ce qui manque ou paraît anormal")}
   </div></section>
+  <section class="rgs"><h2 class="ah2">Accès et sécurité</h2><div class="list">
+    ${R('data-act="page" data-p="services"',"Services et raccourcis","Qonto, Stripe, Supabase, GitHub, e-mails, domaine…")}
+    ${R('data-act="page" data-p="securite"',"Sécurité","Code, Face ID / empreinte, ce qui est protégé")}
+  </div></section>
   <section class="rgs"><h2 class="ah2">Données et compte</h2><div class="list">
     ${R('data-act="export-xlsx"',"Exporter pour Excel","Un fichier pour le comptable")}
     ${R('data-act="export"',"Sauvegarde","Toutes les données dans un fichier")}
     ${R('data-act="logout"',"Se déconnecter",esc(myId||""))}
   </div></section></div>`}
+
+/* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, 10 minutes) ---------- */
+const COFFRE={jusqua:0,charge:false,code:null,cles:0,bloque:null,appareils:[],err:"",busy:false,opts:null,optsLe:0,proposer:false,modal:null,infos:null,infosLe:0};
+const SENS_PAGES=new Set(["banque","tresorerie","resultat","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
+const SENS_ACTS=new Set(["export","export-xlsx","del","reglages"]);
+const WA=!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.get);
+function ouvert(){return COFFRE.jusqua>Date.now()}
+function sensible(){return S.page?SENS_PAGES.has(S.page):S.tab==="frais"}
+async function coffre(action,body){
+  try{const{data,error}=await sb.functions.invoke("coffre",{body:{action,...(body||{})}});
+    if(error){let j=null;try{j=await error.context.json()}catch(_){}return j||{error:"reseau"}}return data||{}}
+  catch(e){return{error:"reseau"}}}
+async function coffreEtat(){const r=await coffre("etat");if(!r.error){COFFRE.code=!!r.code;COFFRE.cles=r.cles||0;COFFRE.bloque=r.bloque?Date.parse(r.bloque):null;COFFRE.jusqua=r.jusqua?Date.parse(r.jusqua):0;COFFRE.appareils=r.appareils||[]}COFFRE.charge=true;render();lkPrep()}
+const b2u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const u2b=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
+/* les options sont préparées à l'avance : Safari exige que Face ID parte directement du toucher */
+async function lkPrep(){if(!WA||ouvert()||!COFFRE.cles||COFFRE.busy)return;if(COFFRE.opts&&Date.now()-COFFRE.optsLe<240000)return;
+  const r=await coffre("cle-options");if(r.options){COFFRE.opts=r.options;COFFRE.optsLe=Date.now()}}
+async function lkOuvert(r,par){COFFRE.jusqua=Date.parse(r.jusqua);COFFRE.err="";COFFRE.opts=null;
+  if(par==="code"&&WA&&!localStorage.getItem("eug_cle")&&!localStorage.getItem("eug_cle_non"))COFFRE.proposer=true;
+  loaders.forEach(f=>f());coffreEtat();
+  const m=COFFRE.modal;COFFRE.modal=null;lkModal();render();if(m&&m.isConnected)setTimeout(()=>m.click(),50)}
+function lkErr(r){return{mauvais_code:`Code incorrect${r.restants?` · encore ${r.restants} essai${r.restants>1?"s":""}`:""}.`,bloque:"Trop d'essais. Réessayez dans 15 minutes.",code_faible:"Choisissez un code moins simple (pas 000000 ni 123456).",reseau:"Pas de connexion. Réessayez.",refuse:"Face ID / empreinte non reconnu.",defi:"Réessayez.",verrouille:"Déverrouillez d'abord."}[r.error]||"Ça n'a pas marché. Réessayez."}
+async function lkCode(code,creer){if(COFFRE.busy)return;COFFRE.busy=true;COFFRE.err="";render();lkModal();
+  const r=await coffre(creer?"creer-code":"code",{code});COFFRE.busy=false;
+  if(r.ok){lkOuvert(r,"code");if(creer)toast("Code créé. Gardez-le pour vous.",4000);return}
+  if(r.error==="bloque"&&r.bloque)COFFRE.bloque=Date.parse(r.bloque);
+  COFFRE.err=lkErr(r);render();lkModal();const i=document.querySelector("#lkCode");if(i){i.value="";i.focus()}}
+async function lkCle(){if(COFFRE.busy)return;let o=COFFRE.opts;
+  if(!o){const r=await coffre("cle-options");if(!r.options){COFFRE.err="Face ID / empreinte pas encore activé ici. Utilisez le code.";render();lkModal();return}o=r.options}
+  COFFRE.opts=null;COFFRE.busy=true;COFFRE.err="";
+  try{const pk={...o,challenge:u2b(o.challenge),allowCredentials:(o.allowCredentials||[]).map(c=>({...c,id:u2b(c.id)}))};
+    const c=await navigator.credentials.get({publicKey:pk});const p=c.response;
+    const rep={id:c.id,rawId:b2u(c.rawId),type:c.type,response:{clientDataJSON:b2u(p.clientDataJSON),authenticatorData:b2u(p.authenticatorData),signature:b2u(p.signature),userHandle:p.userHandle?b2u(p.userHandle):undefined},clientExtensionResults:c.getClientExtensionResults?c.getClientExtensionResults():{},authenticatorAttachment:c.authenticatorAttachment||undefined};
+    const r=await coffre("cle",{reponse:rep});COFFRE.busy=false;if(r.ok){localStorage.setItem("eug_cle","1");lkOuvert(r,"cle");return}COFFRE.err=lkErr(r)}
+  catch(e){COFFRE.busy=false;COFFRE.err=e&&e.name==="NotAllowedError"?"Annulé. Réessayez ou utilisez le code.":"Face ID / empreinte indisponible sur cet appareil. Utilisez le code.";console.error(e)}
+  render();lkModal();lkPrep()}
+async function lkAjouterCle(){if(!WA){toast("Cet appareil ne propose pas Face ID / empreinte pour les sites.",5000);return}
+  const r0=await coffre("cle-options-ajout");if(!r0.options){toast(lkErr(r0),5000);return}const o=r0.options;
+  try{const pk={...o,challenge:u2b(o.challenge),user:{...o.user,id:u2b(o.user.id)},excludeCredentials:(o.excludeCredentials||[]).map(c=>({...c,id:u2b(c.id)}))};
+    const c=await navigator.credentials.create({publicKey:pk});const p=c.response;
+    const rep={id:c.id,rawId:b2u(c.rawId),type:c.type,response:{clientDataJSON:b2u(p.clientDataJSON),attestationObject:b2u(p.attestationObject),transports:p.getTransports?p.getTransports():[]},clientExtensionResults:c.getClientExtensionResults?c.getClientExtensionResults():{},authenticatorAttachment:c.authenticatorAttachment||undefined};
+    const nom=/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)?"iPad":/Android/.test(navigator.userAgent)?"Téléphone Android":/Mac/.test(navigator.userAgent)?"Mac":/Windows/.test(navigator.userAgent)?"PC Windows":"Appareil";
+    const r=await coffre("cle-ajout",{reponse:rep,nom});
+    if(r.ok){localStorage.setItem("eug_cle","1");COFFRE.proposer=false;toast("Face ID / empreinte activé sur cet appareil",4000);coffreEtat();return}
+    toast(lkErr(r),5000)}
+  catch(e){console.error(e);if(e&&e.name==="InvalidStateError"){localStorage.setItem("eug_cle","1");COFFRE.proposer=false;toast("Déjà activé sur cet appareil",4000);render();return}toast(e&&e.name==="NotAllowedError"?"Annulé.":"Face ID / empreinte n'a pas pu être activé ici.",5000)}}
+function lockBox(titre){const bl=COFFRE.bloque&&COFFRE.bloque>Date.now();
+  if(!COFFRE.charge)return`<div class="lkbox"><div class="lki">🔒</div><p class="note">Vérification…</p></div>`;
+  const neuf=COFFRE.code===false;
+  return`<div class="lkbox"><div class="lki">🔒</div><h1 class="pt">${neuf?"Créez votre code":"Espace protégé"}</h1>
+  <p class="note">${neuf?"Ce code à 6 chiffres protège l'argent, la banque, les réglages, les exports et les suppressions. Il est différent de votre mot de passe.":titre==="Cette action"?"Cette action est protégée. Confirmez que c'est bien vous.":esc(titre||"Cette partie")+" contient des informations sensibles. Confirmez que c'est bien vous."}</p>
+  ${!neuf&&COFFRE.cles&&WA?`<button type="button" class="btn lkfid" data-act="lk-cle"${COFFRE.busy?" disabled":""}>Face ID / empreinte</button><p class="lkou">ou avec le code</p>`:""}
+  <form id="lkForm" class="lkf" autocomplete="off" data-neuf="${neuf?1:""}">
+    <input id="lkCode" class="lkin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Code à 6 chiffres" aria-label="Code à 6 chiffres" autocomplete="${neuf?"new-password":"current-password"}"${bl?" disabled":""}>
+    ${neuf?`<input id="lkCode2" class="lkin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Encore une fois" aria-label="Confirmer le code" autocomplete="new-password">`:""}
+    <button class="btn" type="submit"${COFFRE.busy||bl?" disabled":""}>${COFFRE.busy?"Vérification…":neuf?"Créer le code":"Déverrouiller"}</button>
+  </form>
+  ${COFFRE.err?`<p class="lkerr">${esc(COFFRE.err)}</p>`:bl?`<p class="lkerr">Trop d'essais. Réessayez après ${new Date(COFFRE.bloque).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}.</p>`:""}
+  <p class="note lkpied">Reste ouvert 10 minutes sur cet appareil.${neuf?"":" Code oublié : il peut être remis à zéro depuis Supabase."}</p></div>`}
+function pVerrou(){const t={banque:"La banque",reglages:"Les réglages",services:"Les services",securite:"La sécurité",site:"Le site",prix:"Les prix",societe:"La fiche société"}[S.page]||(S.tab==="frais"?"L'argent":"Cette page");
+  return`<div class="lkpage">${lockBox(t)}</div>`}
+function lkModal(){let m=$("#lkModal");if(!COFFRE.modal){if(m)m.remove();return}
+  if(!m){m=document.createElement("div");m.id="lkModal";m.className="lkmodal";document.body.append(m)}
+  m.innerHTML=`<div class="lkmc">${lockBox("Cette action")}<button type="button" class="btn ghost small" data-act="lk-annuler">Annuler</button></div>`;
+  const i=m.querySelector("#lkCode");if(i&&!COFFRE.busy)setTimeout(()=>i.focus(),30)}
+function lkMaj(){const ch=$("#lkChip");if(ch){const o=ouvert();ch.hidden=!o;if(o){const mn=Math.max(1,Math.ceil((COFFRE.jusqua-Date.now())/60000));ch.textContent="🔓 "+mn+" min"}}
+  const bn=$("#lkBan");if(bn){const show=COFFRE.proposer&&ouvert()&&sensible();bn.hidden=!show;if(show&&!bn.innerHTML)bn.innerHTML=`<span>Déverrouiller plus vite la prochaine fois ?</span><button type="button" class="btn small" data-act="lk-ajout">Activer Face ID / empreinte</button><button type="button" class="btn ghost small" data-act="lk-plustard">Plus tard</button>`}}
+function lkFermer(){COFFRE.jusqua=0;COFFRE.proposer=false;S.banque=[];S.banqueCfg=null;COFFRE.infos=null;coffre("verrouiller");render();lkPrep()}
+setInterval(()=>{if(COFFRE.jusqua&&!ouvert())lkFermer();else lkMaj()},15000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&COFFRE.jusqua&&!ouvert())lkFermer()});
+/* les actions sensibles demandent le déverrouillage avant de partir */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act;
+  if(a==="lk-cle"){lkCle();return}
+  if(a==="lk-annuler"){COFFRE.modal=null;COFFRE.err="";lkModal();return}
+  if(a==="lk-fermer"){lkFermer();toast("Espace protégé verrouillé");return}
+  if(a==="lk-ajout"){lkAjouterCle();return}
+  if(a==="lk-plustard"){localStorage.setItem("eug_cle_non","1");COFFRE.proposer=false;lkMaj();return}
+  if(a==="cle-retirer"){coffre("cle-supprimer",{id:b.dataset.id}).then(r=>{if(r.ok){toast("Appareil retiré");coffreEtat()}else toast(lkErr(r),4000)});return}
+  if(a==="code-changer"){S.codeChg=true;render();return}
+  if(!db||ouvert()||!SENS_ACTS.has(a))return;
+  if(a==="del"&&!b.classList.contains("armed"))return;
+  e.preventDefault();e.stopImmediatePropagation();COFFRE.modal=b;COFFRE.err="";lkModal();lkPrep()},true);
+document.addEventListener("submit",e=>{const f=e.target;
+  if(f.id==="lkForm"){e.preventDefault();e.stopImmediatePropagation();const c=(f.querySelector("#lkCode")||{}).value||"";
+    if(!/^\d{6}$/.test(c)){COFFRE.err="Le code fait 6 chiffres.";render();lkModal();return}
+    if(f.dataset.neuf){const c2=(f.querySelector("#lkCode2")||{}).value||"";if(c!==c2){COFFRE.err="Les deux codes ne sont pas identiques.";render();lkModal();return}}
+    lkCode(c,!!f.dataset.neuf);return}
+  if(f.id==="codeChgForm"){e.preventDefault();e.stopImmediatePropagation();const c=f.querySelector("#cc1").value,c2=f.querySelector("#cc2").value;
+    if(!/^\d{6}$/.test(c)){toast("Le code fait 6 chiffres.",4000);return}if(c!==c2){toast("Les deux codes ne sont pas identiques.",4000);return}
+    coffre("changer-code",{code:c}).then(r=>{if(r.ok){S.codeChg=false;COFFRE.jusqua=Date.parse(r.jusqua);toast("Nouveau code enregistré",4000);render()}else toast(lkErr(r),5000)})}},true);
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="lkCode"&&COFFRE.code&&/^\d{6}$/.test(t.value)){const f=t.form;if(f&&f.requestSubmit)f.requestSubmit()}});
+
+/* ---------- page Sécurité ---------- */
+function pSecurite(){const A=COFFRE.appareils||[];
+  return`${pageHead("Sécurité","Ce qui protège l'argent, la banque, les réglages, les exports et les suppressions.")}<div class="rgcols">
+  <section class="rgs"><h2 class="ah2">Déverrouillage</h2><div class="list">
+    <div class="row"><span class="t">Code à 6 chiffres</span><span class="v"><span class="chip ok">actif</span></span><span class="s">Demandé pour ouvrir les parties protégées. Bloqué 15 minutes après 5 erreurs.</span></div>
+    ${S.codeChg?`<form id="codeChgForm" class="lkf" style="padding:12px 0"><input id="cc1" class="lkin" type="password" inputmode="numeric" maxlength="6" placeholder="Nouveau code" autocomplete="new-password"><input id="cc2" class="lkin" type="password" inputmode="numeric" maxlength="6" placeholder="Encore une fois" autocomplete="new-password"><button class="btn small" type="submit">Enregistrer</button></form>`:`<button class="row" data-act="code-changer"><span class="t">Changer le code</span><span class="v">›</span><span class="s">Il faut être déverrouillé.</span></button>`}
+    <button class="row" data-act="lk-fermer"><span class="t">Verrouiller maintenant</span><span class="v">›</span><span class="s">Sinon, tout se reverrouille seul au bout de 10 minutes.</span></button>
+  </div></section>
+  <section class="rgs"><h2 class="ah2">Face ID / empreinte</h2><div class="list">
+    ${A.length?A.map(c=>`<div class="row"><span class="t">${esc(c.nom||"Appareil")}</span><span class="v"><button class="btn ghost small" data-act="cle-retirer" data-id="${esc(c.id)}">Retirer</button></span><span class="s">activé le ${esc(new Date(c.le).toLocaleDateString("fr-FR"))}</span></div>`).join(""):`<p class="note" style="padding:10px 0">Aucun appareil pour l'instant.</p>`}
+    ${WA?`<button class="row" data-act="lk-ajout"><span class="t">Activer sur cet appareil</span><span class="v">›</span><span class="s">Votre visage ou votre doigt remplace le code. Le code reste valable en secours.</span></button>`:`<p class="note">Cet appareil ne propose pas Face ID / empreinte pour les sites.</p>`}
+  </div></section>
+  <section class="rgs"><h2 class="ah2">Ce qui est protégé</h2><ul class="lkliste">
+    <li><b>Banque Qonto</b> : verrouillée aussi côté serveur. Sans déverrouillage, les opérations ne sont même pas envoyées à l'appareil.</li>
+    <li><b>Argent et comptes</b>, trésorerie, résultat, TVA, ce que la société doit, caisse.</li>
+    <li><b>Réglages</b> : prix, référentiel, site, rendez-vous en ligne, société, contrôles, justificatifs.</li>
+    <li><b>Services et raccourcis</b> (Stripe, Supabase, GitHub…).</li>
+    <li><b>Exports</b> (Excel, sauvegarde) et <b>suppressions</b>.</li>
+  </ul><p class="note">Le quotidien reste ouvert : ventes, devis, colis, agenda, clientes, stock, visuels.</p></section></div>`}
+
+/* ---------- page Services et raccourcis ---------- */
+const PROJ="https://supabase.com/dashboard/project/tlqllrtgyluglkoxhiqx";
+async function svcCharger(force){if(!ouvert())return;if(COFFRE.infos&&!force&&Date.now()-COFFRE.infosLe<120000)return;COFFRE.infosLe=Date.now();COFFRE.infos=COFFRE.infos||{charge:true};render();
+  try{const{data,error}=await sb.functions.invoke("services-infos",{body:{}});if(error)throw error;COFFRE.infos=data}catch(e){COFFRE.infos={erreur:true}}render()}
+function mo(o){return o>=1e9?(o/1e9).toLocaleString("fr-FR",{maximumFractionDigits:2})+" Go":(o/1e6).toLocaleString("fr-FR",{maximumFractionDigits:o<1e7?1:0})+" Mo"}
+function jauge(v,max){const p=Math.min(100,Math.round(v/max*100));return`<span class="jg"><i style="width:${p}%;background:${p>80?"var(--bad)":p>60?"var(--warn)":"var(--ok)"}"></i></span>`}
+function pServices(){setTimeout(()=>svcCharger(),0);const I=COFFRE.infos||{};const ch=I.charge;const dt=x=>x?new Date(x).toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):"";
+  const L=(h,t)=>`<a class="svl" href="${h}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`;
+  const err=x=>x&&x.erreur?`<p class="note">${x.erreur==="non_configure"?"Pas encore relié.":x.erreur==="cle_limitee"?"La clé ne permet que l'envoi d'e-mails : rien d'autre à lire ici.":"Infos indisponibles pour l'instant."}</p>`:"";
+  const st=I.stripe||{},su=I.supabase||{},gh=I.github||{},rs=I.resend||{};const cfg=S.banqueCfg||{};
+  const nbA=(S.banque||[]).filter(t=>!bqLien(t)&&!t.ignore).length;
+  const cards=[
+    ["Qonto","La banque de la société.",`${cfg.solde!=null?`<div class="svk"><span>Solde</span><b class="num">${eur(cfg.solde)}</b></div>`:""}${nbA?`<div class="svk"><span>À associer</span><b>${nbA}</b></div>`:""}${cfg.majLe?`<p class="note">Synchronisé le ${dt(cfg.majLe)}</p>`:""}`,
+      `<button class="svl" data-act="page" data-p="banque">Banque dans l'app ›</button>${L("https://app.qonto.com","Ouvrir Qonto")}`],
+    ["Stripe","Les paiements par carte (factures, acomptes, site).",ch?`<p class="note">Chargement…</p>`:err(st)||(st.mode?`${st.mode==="test"?`<p class="note"><span class="chip warn">mode test</span></p>`:""}<div class="svk"><span>Disponible</span><b class="num">${eur(st.disponible||0)}</b></div><div class="svk"><span>En attente</span><b class="num">${eur(st.enAttente||0)}</b></div>
+      ${(st.paiements||[]).length?`<div class="svt">${st.paiements.slice(0,4).map(p=>`<div><span>${dt(p.le)} · ${esc(p.client||p.description||"Paiement")}</span><b class="num">${eur(p.montant)}</b>${p.ok?"":`<span class="chip bad">${esc(p.statut)}</span>`}</div>`).join("")}</div>`:`<p class="note">Aucun paiement pour l'instant.</p>`}
+      ${(st.virements||[]).length?`<p class="note">Dernier virement vers Qonto : ${eur(st.virements[0].montant)}, ${esc(st.virements[0].statut)} (${dt(st.virements[0].le)})</p>`:""}`:""),
+      `${L("https://dashboard.stripe.com/payments","Paiements")}${L("https://dashboard.stripe.com/payouts","Virements")}${L("https://dashboard.stripe.com","Ouvrir Stripe")}`],
+    ["Supabase","Là où sont rangées les données et les photos de l'app.",ch?`<p class="note">Chargement…</p>`:err(su)||(su.base!=null?`<div class="svk"><span>Données</span><b>${mo(su.base)}</b></div>${jauge(su.base,5e8)}<p class="note">sur 500 Mo inclus dans l'offre gratuite</p>
+      <div class="svk"><span>Fichiers et photos</span><b>${mo(Object.values(su.fichiers||{}).reduce((a,b)=>a+Number(b||0),0))}</b></div>${jauge(Object.values(su.fichiers||{}).reduce((a,b)=>a+Number(b||0),0),1e9)}<p class="note">${su.nbFichiers||0} fichiers, sur 1 Go inclus</p>`:""),
+      `${L(PROJ+"/functions","Fonctions")}${L(PROJ+"/functions/secrets","Clés secrètes")}${L(PROJ+"/editor","Tables")}${L(PROJ,"Ouvrir Supabase")}`],
+    ["GitHub","Le code de l'app et du site.",ch?`<p class="note">Chargement…</p>`:err(gh)||(gh.depots?`<div class="svt">${gh.depots.map(d=>`<div><span><b>${d.depot==="eugceo-site"?"Site":"App"}</b> · ${d.erreur?"indisponible":esc(d.message)}</span><b>${dt(d.le)}</b></div>`).join("")}</div>`:""),
+      `${L("https://github.com/Eugceo/eugceo-gestion","App")}${L("https://github.com/Eugceo/eugceo-site","Site")}${L("https://github.com/Eugceo","Ouvrir GitHub")}`],
+    ["Resend","L'envoi des e-mails (factures, confirmations).",ch?`<p class="note">Chargement…</p>`:err(rs)||(rs.domaines?rs.domaines.map(d=>`<div class="svk"><span>${esc(d.nom)}</span><b><span class="chip ${d.statut==="verified"?"ok":"warn"}">${d.statut==="verified"?"vérifié":esc(d.statut)}</span></b></div>`).join(""):""),
+      `${L("https://resend.com/emails","E-mails envoyés")}${L("https://resend.com","Ouvrir Resend")}`],
+    ["IONOS","Le nom de domaine eugceo.fr et la boîte contact@eugceo.fr.","",`${L("https://mail.ionos.fr","Boîte mail")}${L("https://my.ionos.fr","Espace client")}`],
+    ["Site eugceo.fr","Ce que voient les clientes.","",`<button class="svl" data-act="page" data-p="site">Modifier dans l'app ›</button>${L("https://eugceo.fr","Ouvrir le site")}`],
+    ["Colissimo","Préparer et payer les étiquettes.","",`${L("https://www.laposte.fr/colissimo-en-ligne","Colissimo en ligne")}${L("https://www.laposte.fr/outils/suivre-vos-envois","Suivre un colis")}`],
+    ["Alibaba","Les échanges avec les fournisseurs.","",`${L("https://message.alibaba.com","Messages")}${L("https://biz.alibaba.com/ta/list.htm","Commandes")}`]
+  ];
+  return`${pageHead("Services et raccourcis","Vous vous connectez sur chaque site comme d'habitude. L'app ne garde aucun mot de passe.")}
+  <div class="btool"><button class="btn ghost small" data-act="svc-maj">Actualiser</button>${I.le?`<span class="note">à jour à ${new Date(I.le).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>`:""}</div>
+  <div class="svg">${cards.map(([n,d,body,links])=>`<section class="svc"><h2>${n}</h2><p class="note">${d}</p>${body}<div class="svls">${links}</div></section>`).join("")}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="svc-maj"]');if(b)svcCharger(true)});
 
 /* ---------- formulaires ---------- */
 const FORMS={
@@ -4190,6 +4368,7 @@ async function startData(session){
   if(!mem){dbState="refus";db=null;render();return}
   db=dbAdapter;assets=storageAdapter;canWrite=true;dbState="ok";render();
   if(started)return;started=true;
+  coffreEtat();
   for(const col of COLS){
     db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded.add(col);render();if(col==="produits")syncPlanchers()},()=>{toast("Données momentanément indisponibles");render()});
   }
