@@ -720,6 +720,8 @@ nav.tabs button>span.sh{display:none}
 .svls{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
 .svl{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--fg);text-decoration:none;background:transparent;cursor:pointer}
 .racf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px;margin-top:14px;padding:16px;border:1px solid var(--hair);border-radius:14px}.racf .note{grid-column:1/-1;margin:0}.racb{display:flex;gap:8px;align-items:end}
+.bks.bil3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}.bks.bil3 small{display:block}@media(max-width:700px){.bks.bil3{grid-template-columns:1fr}.bks.bil3 .bk{border-right:0;border-bottom:1px solid var(--hair);padding-left:0}}
+.bilg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}.bilg .tbl td small,.tbl td small{display:block;font-size:12px;color:var(--muted)}
 .jg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.jg i{display:block;height:100%}
 .chip.bad{background:var(--bad-bg);color:var(--bad)}
 </style>
@@ -1090,8 +1092,8 @@ function doRender(){
   const v=$("#view");
   lkMaj();
   if(db&&sensible()&&!ouvert()){v.dataset.page="";$("#screenTitle").textContent="Espace protégé";v.innerHTML=pVerrou();setTimeout(()=>{const i=$("#lkCode");if(i&&!COFFRE.busy&&BUREAU())i.focus()},30);lkPrep();return}
-  if(S.page){const P={services:pServices,securite:pSecurite,resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
-    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={services:"Services",securite:"Sécurité",client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
+  if(S.page){const P={bilan:pBilan,services:pServices,securite:pSecurite,resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
+    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={bilan:"Bilan",services:"Services",securite:"Sécurité",client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
   v.innerHTML=tabHead()+fn();
@@ -1100,7 +1102,7 @@ function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"vente
   if(p==="rdv")return"agenda";if(p==="banque")return"banque";if(p==="devis"||p==="devisv")return"devis";if(p==="encaisser")return"ventes";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
   if(["factures","facture","demandes","ambassadrices"].includes(p))return"ventes";
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
-  if(["tresorerie","resultat","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
+  if(["tresorerie","resultat","bilan","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
   if(["inventaire","liste"].includes(p))return"stock";return"reglages"}
 function tabHead(){const T={ventes:[BUREAU()?"Ventes":"Ventes et devis",BUREAU()?"Cliquez sur une vente pour voir sa fiche à droite ; cliquez sur un titre de colonne pour trier.":"Un devis sert à faire payer un acompte ; il devient une vente une fois accepté.",'data-act="new" data-col="ventes"',"Nouvelle vente"],carnet:[S.carnetTab==="fournisseurs"?"Fournisseurs":"Clientes",S.carnetTab==="fournisseurs"?"":"Chaque cliente est retrouvée à partir de ses ventes.","",""],stock:["Stock",(()=>{const L=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p));const nb=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0),0);const val=L.reduce((t,p)=>t+Math.max(0,stockQty(p)||0)*(prixBaseDe(p)||0),0);return nb+" pièce"+(nb>1?"s":"")+" en stock · valeur de vente "+eur(val)})(),'data-act="new" data-col="produits"',"Nouvel article"],frais:["Argent",(S.fraisFilter||"mois")==="comptes"?"":monthName(S.month).replace(/^./,c=>c.toUpperCase()),'data-act="new" data-col="depenses"',"Ajouter une dépense"]}[S.tab];if(!T)return"";
   return`<div class="ph"><div><h1 class="pt">${T[0]}</h1>${T[1]?`<p class="note">${T[1]}</p>`:""}</div>${T[2]&&db&&canWrite?`<button class="btn phb" ${T[2]}>+ ${T[3]}</button>`:""}</div>${S.tab==="ventes"?`<div class="vbar"><div class="seg vseg"><button aria-pressed="true">Ventes · ${S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||"")).length}</button><button data-act="page" data-p="devis" aria-pressed="false">Devis · ${(S.devis||[]).length}</button></div>${BUREAU()?"":`<input class="search vq" id="q" type="search" placeholder="Filtrer…" value="${esc(S.q)}" aria-label="Filtrer">`}</div>`:""}`}
@@ -1163,7 +1165,7 @@ ${(()=>{const en=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((s0,x)=>s0+x
 /* ---------- recherche globale ---------- */
 function gsearchHtml(q0){
   const q=nomSimple(q0);const has=x=>nomSimple(x).includes(q);const out=[];
-  const pages=[["tarifs","Tarifs (prix)",'data-act="goto" data-tab="stock" data-filter="tarifs"'],["prix controle","Contrôle des prix",'data-act="page" data-p="prix"'],["clientes carnet","Clientes",'data-act="goto" data-tab="carnet" data-filter="clientes"'],["fournisseurs carnet","Fournisseurs",'data-act="goto" data-tab="carnet" data-filter="fournisseurs"'],["factures","Factures",'data-act="page" data-p="factures"'],["devis","Devis",'data-act="page" data-p="devis"'],["reglages réglages marge transport","Réglages des prix",'data-act="reglages"'],["referentiel référentiel listes fourchettes","Référentiel",'data-act="page" data-p="referentiel"'],["ambassadrices code promo cagnotte","Ambassadrices",'data-act="page" data-p="ambassadrices"'],["site internet","Le site",'data-act="page" data-p="site"'],["demandes messages","Demandes reçues",'data-act="page" data-p="demandes"'],["tresorerie trésorerie banque","Trésorerie",'data-act="page" data-p="tresorerie"'],["resultat résultat benefice","Résultat",'data-act="page" data-p="resultat"'],["inventaire","Inventaire",'data-act="page" data-p="inventaire"'],["justificatifs","Justificatifs",'data-act="page" data-p="justificatifs"'],["societe société siren","Société",'data-act="page" data-p="societe"'],["services raccourcis stripe supabase github qonto resend ionos","Services et raccourcis",'data-act="page" data-p="services"'],["securite sécurité code face id empreinte","Sécurité",'data-act="page" data-p="securite"']];
+  const pages=[["tarifs","Tarifs (prix)",'data-act="goto" data-tab="stock" data-filter="tarifs"'],["prix controle","Contrôle des prix",'data-act="page" data-p="prix"'],["clientes carnet","Clientes",'data-act="goto" data-tab="carnet" data-filter="clientes"'],["fournisseurs carnet","Fournisseurs",'data-act="goto" data-tab="carnet" data-filter="fournisseurs"'],["factures","Factures",'data-act="page" data-p="factures"'],["devis","Devis",'data-act="page" data-p="devis"'],["reglages réglages marge transport","Réglages des prix",'data-act="reglages"'],["referentiel référentiel listes fourchettes","Référentiel",'data-act="page" data-p="referentiel"'],["ambassadrices code promo cagnotte","Ambassadrices",'data-act="page" data-p="ambassadrices"'],["site internet","Le site",'data-act="page" data-p="site"'],["demandes messages","Demandes reçues",'data-act="page" data-p="demandes"'],["tresorerie trésorerie banque","Trésorerie",'data-act="page" data-p="tresorerie"'],["resultat résultat benefice","Résultat",'data-act="page" data-p="resultat"'],["inventaire","Inventaire",'data-act="page" data-p="inventaire"'],["justificatifs","Justificatifs",'data-act="page" data-p="justificatifs"'],["societe société siren","Société",'data-act="page" data-p="societe"'],["services raccourcis stripe supabase github qonto resend ionos","Services et raccourcis",'data-act="page" data-p="services"'],["securite sécurité code face id empreinte","Sécurité",'data-act="page" data-p="securite"'],["bilan impots impôt payer echeances cfe","Bilan et ce qu'il faudra payer",'data-act="page" data-p="bilan"']];
   const pg=pages.filter(([k,l])=>has(k+" "+l)).slice(0,4);if(pg.length)out.push(["Pages",pg.map(([,l,a])=>`<button class="row" ${a}><span class="t">${esc(l)}</span><span class="v">›</span></button>`)]);
   const cl=clientesListe().filter(c=>has(c.nom+" "+c.email+" "+c.tel+" "+c.ville)).slice(0,6);
   if(cl.length)out.push(["Clientes",cl.map(c=>`<button class="row" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="t">${esc(c.nom)}</span><span class="v num">${eur(c.total)}</span><span class="s">${c.nb} achat${c.nb>1?"s":""}${c.tel?" · "+esc(c.tel):""}${c.email?" · "+esc(c.email):""}</span></button>`)]);
@@ -1530,6 +1532,7 @@ function vFrais(){
       ${R('data-act="page" data-p="caisse"',"Caisse (espèces) : "+eur(caisse()),"Ventes et dépenses en liquide, dépôts à la banque")}
       ${R('data-act="page" data-p="tresorerie"',"Banque mois par mois","Entrées, sorties et solde de chaque mois")}
       ${R('data-act="page" data-p="resultat"',"Résultat de l'année","Chiffre d'affaires, charges, bénéfice")}
+      ${R('data-act="page" data-p="bilan"',"Bilan et ce qu'il faudra payer","Ce que la société possède, ce qu'elle doit, impôts et échéances à venir")}
       ${R('data-act="page" data-p="dettes"',"Ce que la société doit","Avances des associés, à rembourser")}
       ${R('data-act="filter" data-name="fraisFilter" data-val="abonnements"',"Abonnements","Pointer les prélèvements de chaque mois")}
       ${R('data-act="page" data-p="justificatifs"',"Justificatifs","Toutes les factures et pièces",ju||"")}
@@ -2294,7 +2297,7 @@ function pReglages(){
 
 /* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, ouvert jusqu'à la fermeture de l'app) ---------- */
 const COFFRE={jusqua:0,charge:false,code:null,cles:0,bloque:null,appareils:[],err:"",busy:false,opts:null,optsLe:0,proposer:false,modal:null,infos:null,infosLe:0};
-const SENS_PAGES=new Set(["banque","tresorerie","resultat","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
+const SENS_PAGES=new Set(["banque","tresorerie","resultat","bilan","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
 const SENS_ACTS=new Set(["export","export-xlsx","del","reglages"]);
 const WA=!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.get);
 function ouvert(){return COFFRE.jusqua>Date.now()}
@@ -2453,6 +2456,84 @@ document.addEventListener("submit",e=>{if(e.target.id!=="racForm")return;e.preve
   if(!nom||!ok){toast("Mettez un nom et une adresse de site valable.",4000);return}
   const L=[...((S.raccourcis||{}).liste||[]),{id:crypto.randomUUID(),nom,url,note}];
   db.doc("reglages/raccourcis").set({liste:L}).then(()=>{S.racNew=false;const f=$("#racForm");if(f)f.removeAttribute("data-dirty");toast("Raccourci ajouté");render()}).catch(()=>toast("Pas enregistré. Réessayez."))},true);
+
+/* ---------- bilan (estimation de gestion) et ce qu'il faudra payer ---------- */
+function calcResultat(){
+  const s=soc();let ca=0,caM=0,caP=0,cmv=0,arrhes=0;const charges={};
+  for(const v of S.ventes){if(!inExercice(v.date))continue;
+    if(dansCA(v)){const t=venteTotal(v);ca+=t;const p=prod(v.produitId);if(p&&isPrestation(p))caP+=t;else{caM+=t;if(p)cmv+=Math.max(1,n(v.quantite)||1)*coutMoyen(p)}}
+    else if(v.statut==="Annulée"&&v.avanceType==="Arrhes")arrhes+=n(v.avanceMontant)}
+  for(const d of S.depenses)if(inExercice(d.date)){const c=d.categorie||"Autres charges";charges[c]=(charges[c]||0)+n(d.montant)}
+  for(const a of S.abonnements)for(const k of (a.mois||[]))if(inExercice(k+"-15")){const c=a.categorie||"Autres charges";charges[c]=(charges[c]||0)+aboMontant(a,k)}
+  const totCh=Object.values(charges).reduce((x,y)=>x+y,0);
+  const res=r2(ca+arrhes-cmv-totCh);
+  const is=res>0?r2(Math.min(res,n(s.isPlafond))*n(s.isTauxReduit)+Math.max(0,res-n(s.isPlafond))*n(s.isTauxNormal)):0;
+  return{ca,caM,caP,cmv,arrhes,charges,totCh,res,is}}
+function aboAVenir(a,mois){const step=L.frequences[a.frequence]||1;if(!a.debut)return[];const fin=a.fin?ym(a.fin):null;const de=ym(today()),jusqua=addMonths(de,mois-1);
+  const out=[];let k=ym(a.debut);while(k<=jusqua&&out.length<400){if(k>=de&&(!fin||k<=fin)&&!(a.mois||[]).includes(k))out.push(k);k=addMonths(k,step)}return out}
+function pBilan(){
+  const s=soc(),R=calcResultat();
+  const cfg=S.banqueCfg||{};const banque=cfg.solde!=null?n(cfg.solde):tresorerie();const banqueSrc=cfg.solde!=null?"solde Qonto"+(cfg.majLe?" du "+new Date(cfg.majLe).toLocaleDateString("fr-FR"):""):"calculé dans l'app";
+  const cais=caisse();
+  let stock=0;for(const p of S.produits){if(isPrestation(p)||p.statut==="Archivé")continue;const q=stockQty(p);if(q>0)stock+=q*coutMoyen(p)}stock=r2(stock);
+  const clientes=r2(S.ventes.reduce((t,v)=>t+venteReste(v),0));
+  const capVerse=r2(S.financement.filter(f=>f.nature==="Capital social versé").reduce((t,f)=>t+n(f.montant),0));
+  const capNonVerse=r2(Math.max(0,n(s.capital)-capVerse-n(s.apportNature)));
+  const D=dettes();const lignes=D.flatMap(([k,v])=>v.lignes.map(l=>({...l,qui:k})));
+  const assoc=r2(lignes.filter(l=>l.col==="financement").reduce((t,l)=>t+l.m,0));
+  const fourn=lignes.filter(l=>l.col!=="financement");const fournT=r2(fourn.reduce((t,l)=>t+l.m,0));
+  const actif=r2(banque+cais+stock+clientes+capNonVerse);
+  const passifHorsRes=r2(n(s.capital)+assoc+fournT);
+  const resBilan=r2(actif-passifHorsRes);
+  /* ce qu'il faudra payer */
+  const A=S.abonnements.map(a=>{const k=aboAVenir(a,12);return{a,nb:k.length,t:r2(k.reduce((t,m)=>t+aboMontant(a,m),0)),prochain:k[0]}}).filter(x=>x.nb);
+  const aboT=r2(A.reduce((t,x)=>t+x.t,0));
+  const E=((S.echeances||{}).liste||[]).slice().sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
+  const echT=r2(E.reduce((t,e)=>t+n(e.montant),0));
+  const finEx=s.finExercice||"2027-12-31";const anIS=String(Number(finEx.slice(0,4))+1);
+  const aPayer=r2(fournT+assoc+aboT+R.is+echT);
+  const dispo=r2(banque+cais+clientes);
+  const L2=(t,v,sub,cls)=>`<tr class="${cls||""}"><td>${t}${sub?`<small>${sub}</small>`:""}</td><td class="r num">${v===null?"—":eur(v)}</td></tr>`;
+  const ro=!(db&&canWrite);
+  return`${pageHead("Bilan et ce qu'il faudra payer","Photo de la société aujourd'hui, et estimation de tout ce qu'elle aura à payer. Estimation de gestion, pas les comptes officiels.")}
+  <div class="bks bil3"><div class="bk"><span>Argent disponible</span><b class="num">${eur(banque+cais)}</b><small>banque + caisse</small></div><div class="bk"><span>Tout ce qu'il faudra payer</span><b class="num">${eur(aPayer)}</b><small>montants connus</small></div><div class="bk"><span>Reste après tout payé</span><b class="num ${dispo-aPayer<0?"neg":"pos"}">${eur(dispo-aPayer)}</b><small>disponible + ce que les clientes doivent</small></div></div>
+  <div class="bilg">
+  <section><h2 class="ah2">Ce que la société possède</h2><div class="tbl-wrap"><table class="tbl"><tbody>
+    ${L2("Banque Qonto",banque,banqueSrc)}${L2("Caisse (espèces)",cais)}${L2("Stock",stock,"au prix d'achat moyen")}${L2("Ce que les clientes doivent encore",clientes,"ventes pas encore réglées")}${capNonVerse?L2("Capital pas encore versé",capNonVerse,"à verser par l'associé"):""}
+  </tbody><tfoot>${L2("Total",actif,"","tot")}</tfoot></table></div></section>
+  <section><h2 class="ah2">Ce qui finance la société</h2><div class="tbl-wrap"><table class="tbl"><tbody>
+    ${L2("Capital social",n(s.capital))}${L2("Avances des associés",assoc,"à leur rembourser un jour")}${L2("Fournisseurs pas encore payés",fournT)}${L2("Résultat accumulé",resBilan,"ce qui reste une fois le reste déduit")}
+  </tbody><tfoot>${L2("Total",r2(passifHorsRes+resBilan),"","tot")}</tfoot></table></div>
+  <p class="note">Résultat de l'année calculé à part : ${eur(R.res)} avant impôt. ${Math.abs(resBilan-R.res)>1?"L'écart avec la ligne ci-dessus vient surtout du stock apporté au capital, des arrondis et des opérations sans date de paiement.":""}</p></section>
+  </div>
+  <h2 class="ah2">Ce qu'il faudra payer</h2>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quoi</th><th>Quand</th><th class="r">Montant</th></tr></thead><tbody>
+    ${fourn.map(l=>`<tr><td>${esc(l.t)}<small>${esc(l.qui)}${l.s?" · "+esc(l.s):""}</small></td><td>${l.ech?dfr(l.ech):"dès que possible"}</td><td class="r num">${eur(l.m)}</td></tr>`).join("")}
+    ${assoc>0?`<tr><td>Rembourser les avances des associés<small>${D.filter(([k,v])=>v.lignes.some(l=>l.col==="financement")).map(([k,v])=>esc(k)+" : "+eur(r2(v.lignes.filter(l=>l.col==="financement").reduce((t,l)=>t+l.m,0)))).join(" · ")}</small></td><td>quand la trésorerie le permet</td><td class="r num">${eur(assoc)}</td></tr>`:""}
+    ${A.map(x=>`<tr><td>${esc(x.a.fournisseur||"Abonnement")}${x.a.description?" · "+esc(x.a.description):""}<small>${x.nb} prélèvement${x.nb>1?"s":""} sur 12 mois</small></td><td>prochain : ${esc(monthName(x.prochain))}</td><td class="r num">${eur(x.t)}</td></tr>`).join("")}
+    <tr><td>Impôt sur les sociétés (estimé)<small>sur le bénéfice de l'exercice qui se termine le ${dfr(finEx)}, d'après les chiffres actuels</small></td><td>au plus tard le 15/05/${anIS}</td><td class="r num">${eur(R.is)}</td></tr>
+    ${E.map(e=>`<tr><td>${esc(e.quoi)}${e.note?`<small>${esc(e.note)}</small>`:""}${ro?"":` <button class="linkbtn" data-act="ech-del" data-id="${esc(e.id)}">Retirer</button>`}</td><td>${e.date?dfr(e.date):"—"}</td><td class="r num">${e.montant!==""&&e.montant!=null?eur(n(e.montant)):"à vérifier"}</td></tr>`).join("")}
+  </tbody><tfoot><tr class="tot"><td colspan="2">Total des montants connus</td><td class="r num">${eur(aPayer)}</td></tr></tfoot></table></div>
+  ${ro?"":S.echNew?`<form id="echForm" class="racf"><div class="field"><label for="ech_quoi">Quoi</label><input id="ech_quoi" required maxlength="80" placeholder="ex. CFE 2027"></div><div class="field"><label for="ech_m">Montant (laisser vide si inconnu)</label><input id="ech_m" inputmode="decimal" placeholder="ex. 250"></div><div class="field"><label for="ech_d">Date limite</label><input id="ech_d" type="date"></div><div class="field"><label for="ech_n">Note</label><input id="ech_n" maxlength="120"></div><div class="racb"><button class="btn small" type="submit">Ajouter</button><button class="btn ghost small" type="button" data-act="ech-annuler">Annuler</button></div></form>`:`<button class="linkbtn addline" data-act="ech-new">+ Ajouter une échéance (impôt, taxe, greffe…)</button>`}
+  <h2 class="ah2">À savoir</h2>
+  <ul class="lkliste">
+    <li><b>Impôt sur les sociétés</b> : rien à payer avant la fin du premier exercice (${dfr(finEx)}). Le montant est calculé à ${String(n(s.isTauxReduit)*100).replace(".",",")} % jusqu'à ${eur(n(s.isPlafond))} de bénéfice. Il bouge avec chaque vente et chaque dépense.</li>
+    <li><b>CFE</b> (taxe locale des entreprises) : rien pour 2026, l'année de création. Pour 2027, la base est réduite de moitié ; l'avis arrive en novembre dans l'espace professionnel impots.gouv, à payer avant le 15 décembre. Le montant dépend de la commune du siège : ajoutez-le ici quand vous le connaissez.</li>
+    <li><b>Dépôt des comptes au greffe</b> : en 2028, après la clôture du premier exercice. Frais du greffe à vérifier au moment du dépôt.</li>
+    <li><b>Cotisations sociales</b> : aucune tant que le président ne se verse pas de salaire.</li>
+    <li><b>TVA</b> : rien à payer tant que la société reste sous les seuils de la franchise.</li>
+  </ul>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="ech-new"],[data-act="ech-annuler"],[data-act="ech-del"]');if(!b)return;const a=b.dataset.act;
+  if(a==="ech-new"){S.echNew=true;render();setTimeout(()=>{const i=$("#ech_quoi");if(i)i.focus()},50)}
+  if(a==="ech-annuler"){S.echNew=false;const f=$("#echForm");if(f)f.removeAttribute("data-dirty");render()}
+  if(a==="ech-del"){if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer";return}
+    const L3=((S.echeances||{}).liste||[]).filter(x=>x.id!==b.dataset.id);db.doc("reglages/echeances").set({liste:L3}).then(()=>toast("Échéance retirée")).catch(()=>toast("Pas enregistré. Réessayez."))}});
+document.addEventListener("submit",e=>{if(e.target.id!=="echForm")return;e.preventDefault();e.stopImmediatePropagation();
+  const quoi=$("#ech_quoi").value.trim();const mRaw=$("#ech_m").value.trim().replace(",",".").replace(/[€\s]/g,"");const date=$("#ech_d").value;const note=$("#ech_n").value.trim();
+  if(!quoi){toast("Indiquez ce qu'il faut payer.",4000);return}if(mRaw&&isNaN(Number(mRaw))){toast("Le montant n'est pas un nombre.",4000);return}
+  const L3=[...((S.echeances||{}).liste||[]),{id:crypto.randomUUID(),quoi,montant:mRaw===""?"":r2(Number(mRaw)),date,note}];
+  db.doc("reglages/echeances").set({liste:L3}).then(()=>{S.echNew=false;const f=$("#echForm");if(f)f.removeAttribute("data-dirty");toast("Échéance ajoutée");render()}).catch(()=>toast("Pas enregistré. Réessayez."))},true);
 
 /* ---------- formulaires ---------- */
 const FORMS={
@@ -3221,7 +3302,7 @@ function bonusCouleur(nom){if(!nom||nom==="Naturelle")return 0;const c=refCouleu
 
 /* ---------- société ---------- */
 const DEF_SOCIETE={denomination:"EUGCEO",forme:"SASU",capital:1000,adresse:"",cpVille:"",siren:"",villeRcs:"",tvaIntra:"",president:"",email:"",site:"",iban:"",bic:"",titulaire:"",
-  debutExercice:"2026-10-12",finExercice:"2027-12-31",banqueDebut:0,tva:"Non",tauxTva:0.2,isTauxReduit:0.15,isPlafond:42500,isTauxNormal:0.25,
+  debutExercice:"2026-10-12",finExercice:"2027-12-31",banqueDebut:0,apportNature:500,tva:"Non",tauxTva:0.2,isTauxReduit:0.15,isPlafond:42500,isTauxNormal:0.25,
   conditions:"Paiement à réception de la facture.",mention:""};
 function soc(){return{...DEF_SOCIETE,...(S.societe||{})}}
 
@@ -3835,15 +3916,7 @@ function pageHead(t,sub){const top=["rdv","visuels","reglages","devis","expediti
 function table(head,rows,foot){return`<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${head.length}" class="muted">Rien pour l'instant.</td></tr>`}</tbody>${foot?`<tfoot>${foot}</tfoot>`:""}</table></div>`}
 
 function pResultat(){
-  const s=soc();let ca=0,caM=0,caP=0,cmv=0,arrhes=0;const charges={};
-  for(const v of S.ventes){if(!inExercice(v.date))continue;
-    if(dansCA(v)){const t=venteTotal(v);ca+=t;const p=prod(v.produitId);if(p&&isPrestation(p))caP+=t;else{caM+=t;if(p)cmv+=Math.max(1,n(v.quantite)||1)*coutMoyen(p)}}
-    else if(v.statut==="Annulée"&&v.avanceType==="Arrhes")arrhes+=n(v.avanceMontant)}
-  for(const d of S.depenses)if(inExercice(d.date)){const c=d.categorie||"Autres charges";charges[c]=(charges[c]||0)+n(d.montant)}
-  for(const a of S.abonnements)for(const k of (a.mois||[]))if(inExercice(k+"-15")){const c=a.categorie||"Autres charges";charges[c]=(charges[c]||0)+aboMontant(a,k)}
-  const totCh=Object.values(charges).reduce((x,y)=>x+y,0);
-  const res=r2(ca+arrhes-cmv-totCh);
-  const is=res>0?r2(Math.min(res,n(s.isPlafond))*n(s.isTauxReduit)+Math.max(0,res-n(s.isPlafond))*n(s.isTauxNormal)):0;
+  const s=soc();const {ca,caM,caP,cmv,arrhes,charges,totCh,res,is}=calcResultat();
   const line=(l,v,cls)=>`<tr class="${cls||""}"><td>${l}</td><td class="r num">${eur(v)}</td></tr>`;
   return`${pageHead("Résultat de l'exercice","Du "+dfr(s.debutExercice)+" au "+dfr(s.finExercice)+". Montants sans TVA (franchise).")}
   <div class="tbl-wrap"><table class="tbl">
@@ -4395,6 +4468,7 @@ async function startData(session){
   db.collection("demandes").onSnapshot(snap=>{S.demandes=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("codes_promo").onSnapshot(snap=>{S.codes=S.codes_promo=snap.docs.map(d=>({id:d.id,...d.data()}));S.codesOk=true;render()},()=>{});
   db.doc("reglages/rdv").onSnapshot(x=>{S.rdvPrive=x.exists?x.data():null;render()},()=>{});
+  db.doc("reglages/echeances").onSnapshot(x=>{S.echeances=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/raccourcis").onSnapshot(x=>{S.raccourcis=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/societe").onSnapshot(x=>{S.societe=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/referentiel").onSnapshot(x=>{S.referentiel=x.exists?x.data():null;applyListes();render()},()=>{});
