@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
   if (b.action === "etat") return json(req, { configure: !!(cid && csec), connecte: !!d.refresh_token, depuis: d.connecteLe || null, scope: d.scope || "", cleApi: !!(Deno.env.get("QONTO_LOGIN") && Deno.env.get("QONTO_SECRET_KEY")) });
   if (b.action === "deconnecter") { await admin.from("integrations").delete().eq("id", "qonto"); return json(req, { ok: true }); }
   if (b.action === "debut") {
-    if (!cid || !csec) return json(req, { error: "non_configure" });
+    if (!cid || !csec) return json(req, { error: "non_configure", manque: [!cid ? "QONTO_CLIENT_ID" : "", !csec ? "QONTO_CLIENT_SECRET" : ""].filter(Boolean), noms: Object.keys(Deno.env.toObject()).filter((k) => /qonto/i.test(k)) });
     const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
     await admin.from("integrations").upsert({ id: "qonto", updated_at: new Date().toISOString(), data: { ...d, state, stateLe: new Date().toISOString() } });
     const q = new URLSearchParams({ client_id: cid, redirect_uri: REDIRECT, response_type: "code", scope: SCOPES, state });
