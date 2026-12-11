@@ -62,46 +62,93 @@ Deno.serve(async (req: Request) => {
       if (sid && !parSession.has(sid)) parSession.set(sid, { devisId: d.id, devis: x.numero || "" });
     }
 
+    // toutes les opérations Stripe depuis le début (pour les virements manuels)
+    let tout: any[] | null = null;
+    const toutes = async () => {
+      if (tout) return tout;
+      tout = [];
+      let ap = "";
+      for (let k = 0; k < 20; k++) {
+        const bt = await g(`balance_transactions?limit=100&created[gte]=${DEPUIS}&expand[]=data.source${ap ? "&starting_after=" + ap : ""}`);
+        tout.push(...(bt.data || []));
+        if (!bt.has_more || !bt.data?.length) break;
+        ap = bt.data[bt.data.length - 1].id;
+      }
+      tout = tout.filter((t) => t.type !== "payout" && t.type !== "payout_cancel" && t.type !== "payout_failure").sort((a, b) => a.created - b.created);
+      return tout;
+    };
+    const ligne = async (t: any) => {
+      const src: any = typeof t.source === "object" && t.source ? t.source : {};
+      let session = "";
+      const pi = typeof src.payment_intent === "string" ? src.payment_intent : src.payment_intent?.id;
+      if (pi && (t.type === "charge" || t.type === "payment")) {
+        try { const cs = await g(`checkout/sessions?payment_intent=${pi}&limit=1`); session = cs.data?.[0]?.id || ""; } catch { /* rien */ }
+      }
+      const lie = session ? parSession.get(session) || {} : {};
+      return {
+        id: t.id, type: t.type, le: jour(t.created), brut: r2(t.amount / 100), frais: r2(t.fee / 100), net: r2(t.net / 100),
+        client: src.billing_details?.name || src.receipt_email || "", description: t.description || src.description || "",
+        session, ...lie,
+      };
+    };
+
+    // virements, du plus ancien au plus récent
     let after = "", lus = 0, nouveaux = 0;
-    const rows: any[] = [];
+    const pos: any[] = [];
     for (let page = 0; page < 10; page++) {
       const po = await g(`payouts?limit=100&created[gte]=${DEPUIS}${after ? "&starting_after=" + after : ""}`);
-      for (const p of po.data || []) {
-        lus++;
-        const o: any = old.get(p.id);
-        const fini = o && o.lignes && ["paid", "failed", "canceled"].includes(o.statutStripe) && o.statutStripe === p.status;
-        if (fini) continue;
-        if (!o) nouveaux++;
-        const lignes: any[] = [];
+      pos.push(...(po.data || []));
+      if (!po.has_more || !po.data?.length) break;
+      after = po.data[po.data.length - 1].id;
+    }
+    pos.sort((a, b) => a.created - b.created);
+    // opérations déjà attribuées à un virement manuel enregistré
+    const pris = new Set<string>();
+    for (const [, d] of old) for (const l of (d as any)?.lignes || []) if (l.id) pris.add(l.id);
+    const rows: any[] = [];
+    const stat: Record<string, string> = { paid: "arrivé", pending: "en cours", in_transit: "en route", failed: "échoué", canceled: "annulé" };
+    for (const p of pos) {
+      lus++;
+      const o: any = old.get(p.id);
+      if (o && o.lignes && ["paid", "failed", "canceled"].includes(o.statutStripe) && o.statutStripe === p.status) continue;
+      if (!o) nouveaux++;
+      if (o) for (const l of o.lignes || []) if (l.id) pris.delete(l.id);
+      let bts: any[] = [];
+      let approx = false;
+      if (p.automatic) {
         let apres = "";
         for (let k = 0; k < 10; k++) {
           const bt = await g(`balance_transactions?payout=${p.id}&limit=100&expand[]=data.source${apres ? "&starting_after=" + apres : ""}`);
-          for (const t of bt.data || []) {
-            if (t.type === "payout") continue;
-            const src: any = typeof t.source === "object" ? t.source : {};
-            let session = "";
-            const pi = typeof src.payment_intent === "string" ? src.payment_intent : src.payment_intent?.id;
-            if (pi && (t.type === "charge" || t.type === "payment")) {
-              try { const cs = await g(`checkout/sessions?payment_intent=${pi}&limit=1`); session = cs.data?.[0]?.id || ""; } catch { /* rien */ }
-            }
-            const lie = session ? parSession.get(session) || {} : {};
-            lignes.push({
-              type: t.type, le: jour(t.created), brut: r2(t.amount / 100), frais: r2(t.fee / 100), net: r2(t.net / 100),
-              client: src.billing_details?.name || src.receipt_email || "", description: t.description || src.description || "",
-              session, ...lie,
-            });
-          }
+          bts.push(...(bt.data || []).filter((t: any) => t.type !== "payout"));
           if (!bt.has_more || !bt.data?.length) break;
           apres = bt.data[bt.data.length - 1].id;
         }
-        const stat: Record<string, string> = { paid: "arrivé", pending: "en cours", in_transit: "en route", failed: "échoué", canceled: "annulé" };
-        rows.push({ id: p.id, updated_at: new Date().toISOString(), data: {
-          ...(o || {}), montant: r2(p.amount / 100), arrivee: jour(p.arrival_date), creeLe: jour(p.created), statutStripe: p.status, statut: stat[p.status] || p.status,
-          lignes, brut: r2(lignes.reduce((a, l) => a + l.brut, 0)), frais: r2(lignes.reduce((a, l) => a + l.frais, 0)),
-        } });
+      } else {
+        // virement manuel : Stripe ne donne pas le détail ; on retrouve les opérations dont le total net fait exactement le montant
+        const cible = p.amount;
+        const C = (await toutes()).filter((t) => !pris.has(t.id) && t.created <= p.created);
+        let best: any[] | null = null;
+        // d'abord les plus anciennes dans l'ordre (cas le plus courant : tout le solde est versé)
+        let acc = 0; const seq: any[] = [];
+        for (const t of C) { seq.push(t); acc += t.net; if (acc === cible) { best = seq.slice(); break; } if (acc > cible && t.net > 0) break; }
+        if (!best) {
+          const L = C.slice(-18);
+          const rec = (i: number, s: number, pick: any[]) => {
+            if (best) return;
+            if (s === cible && pick.length) { best = pick.slice(); return; }
+            for (let j = i; j < L.length; j++) { pick.push(L[j]); rec(j + 1, s + L[j].net, pick); pick.pop(); if (best) return; }
+          };
+          rec(0, 0, []);
+        }
+        if (best) bts = best; else approx = true;
       }
-      if (!po.has_more || !po.data?.length) break;
-      after = po.data[po.data.length - 1].id;
+      for (const t of bts) pris.add(t.id);
+      const lignes: any[] = [];
+      for (const t of bts) lignes.push(await ligne(t));
+      rows.push({ id: p.id, updated_at: new Date().toISOString(), data: {
+        ...(o || {}), montant: r2(p.amount / 100), arrivee: jour(p.arrival_date), creeLe: jour(p.created), statutStripe: p.status, statut: stat[p.status] || p.status,
+        manuel: !p.automatic, approx, lignes, brut: r2(lignes.reduce((a, l) => a + l.brut, 0)), frais: r2(lignes.reduce((a, l) => a + l.frais, 0)),
+      } });
     }
     if (rows.length) { const { error } = await admin.from("stripe").upsert(rows); if (error) { console.error(error.message); return json(req, { error: "enregistrement" }, 500); } }
 
