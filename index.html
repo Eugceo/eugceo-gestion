@@ -723,6 +723,7 @@ nav.tabs button>span.sh{display:none}
 @media(max-width:700px){.bks:not(.bil3){grid-template-columns:repeat(2,minmax(0,1fr))}.bks:not(.bil3) .bk{border-right:0;border-bottom:1px solid var(--hair);padding-left:0}}
 .bks.bil3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}.bks.bil3 small{display:block}@media(max-width:700px){.bks.bil3{grid-template-columns:1fr}.bks.bil3 .bk{border-right:0;border-bottom:1px solid var(--hair);padding-left:0}}
 .bilg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}.bilg .tbl td small,.tbl td small{display:block;font-size:12px;color:var(--muted)}
+fieldset.immo{border:1px solid var(--hair);border-radius:12px;padding:10px 14px}fieldset.immo legend{font-size:13px;color:var(--muted);padding:0 6px}.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:4px 0 8px}
 .jg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.jg i{display:block;height:100%}
 .chip.bad{background:var(--bad-bg);color:var(--bad)}
 </style>
@@ -773,7 +774,7 @@ const L={
   paiements:["Carte bancaire","Virement","PayPal","Espèces","Chèque","Autre"],
   statutsVente:["Payée","En attente de paiement","Annulée","Remboursée"],
   devises:["EUR","USD","CNY"],
-  categories:["Frais de douane et d'import","Transport des achats","Expédition des commandes","Packaging et emballages","Produits de travail (colle, teinture…)","Petit matériel et outillage","Fournitures de bureau","Publicité, photos, impressions","Site internet, logiciels, abonnements","Honoraires (comptable, juridique)","Frais d'immatriculation et formalités","Assurances","Frais bancaires et commissions","Téléphone et internet","Déplacements, hébergement, repas","Loyer et charges du local","Formation","Cadeaux et échantillons clientes","Autres charges"],
+  categories:["Matériel et équipements (amortis)","Frais de douane et d'import","Transport des achats","Expédition des commandes","Packaging et emballages","Produits de travail (colle, teinture…)","Petit matériel et outillage","Fournitures de bureau","Publicité, photos, impressions","Site internet, logiciels, abonnements","Honoraires (comptable, juridique)","Frais d'immatriculation et formalités","Assurances","Frais bancaires et commissions","Téléphone et internet","Déplacements, hébergement, repas","Loyer et charges du local","Formation","Cadeaux et échantillons clientes","Autres charges"],
   natures:{"Capital social versé":1,"Apport en compte courant d'associé":1,"Emprunt reçu":1,"Subvention reçue":1,"Remboursement de TVA reçu":1,"Autre entrée d'argent":1,"Remboursement de compte courant":-1,"Remboursement d'emprunt":-1,"Paiement de la TVA":-1,"Paiement de l'impôt sur les sociétés":-1,"Autre sortie d'argent":-1,"Dépôt d'espèces à la banque":1,"Retrait d'espèces pour la caisse":-1},
   motifs:{"Retour cliente":1,"Perte ou défaut":-1,"Usage interne / démonstration":-1,"Échantillon offert":-1,"Inventaire : surplus trouvé":1,"Inventaire : manquant":-1,"Transformation (sortie)":-1,"Transformation (entrée)":1},
   destinations:["France métropolitaine","Union européenne","Guyane","Guadeloupe","Martinique","La Réunion","Mayotte","Suriname","Autre pays hors UE"],
@@ -2472,14 +2473,23 @@ document.addEventListener("submit",e=>{if(e.target.id!=="racForm")return;e.preve
   const L=[...((S.raccourcis||{}).liste||[]),{id:crypto.randomUUID(),nom,url,note}];
   db.doc("reglages/raccourcis").set({liste:L}).then(()=>{S.racNew=false;const f=$("#racForm");if(f)f.removeAttribute("data-dirty");toast("Raccourci ajouté");render()}).catch(()=>toast("Pas enregistré. Réessayez."))},true);
 
+/* ---------- biens amortis (matériel de plus de 500 €) ---------- */
+const IMMO_CAT="Matériel et équipements (amortis)";
+function jours(a,b){return Math.max(0,Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5))}
+/* amortissement cumulé d'un bien à une date (linéaire, à partir de la date d'achat) */
+function amortCumul(d,au){const m=n(d.montant),y=n(d.duree)||3;if(!d.date||au<d.date)return 0;return r2(Math.min(m,m*(jours(d.date,au)+1)/(y*365)))}
+/* charge de l'exercice = amorti à la fin de l'exercice − amorti à la veille de son début */
+function dotation(d,deb,fin){const veille=new Date(new Date(deb+"T12:00:00")-864e5).toISOString().slice(0,10);return r2(amortCumul(d,fin)-amortCumul(d,veille))}
+const immos=()=>S.depenses.filter(d=>d.immo);
 /* ---------- bilan (estimation de gestion) et ce qu'il faudra payer ---------- */
 function calcResultat(){
   const s=soc();let ca=0,caM=0,caP=0,cmv=0,arrhes=0;const charges={};
   for(const v of S.ventes){if(!inExercice(v.date))continue;
     if(dansCA(v)){const t=venteTotal(v);ca+=t;const p=prod(v.produitId);if(p&&isPrestation(p))caP+=t;else{caM+=t;if(p)cmv+=Math.max(1,n(v.quantite)||1)*coutMoyen(p)}}
     else if(v.statut==="Annulée"&&v.avanceType==="Arrhes")arrhes+=n(v.avanceMontant)}
-  for(const d of S.depenses)if(inExercice(d.date)){const c=d.categorie||"Autres charges";charges[c]=(charges[c]||0)+n(d.montant)}
+  for(const d of S.depenses)if(!d.immo&&inExercice(d.date)){const c=d.categorie||"Autres charges";charges[c]=(charges[c]||0)+n(d.montant)}
   for(const a of S.abonnements)for(const k of (a.mois||[]))if(inExercice(k+"-15")){const c=a.categorie||"Autres charges";charges[c]=(charges[c]||0)+aboMontant(a,k)}
+  {const dot=r2(immos().reduce((t,d)=>t+dotation(d,s.debutExercice,s.finExercice),0));if(dot)charges["Amortissement du matériel"]=dot}
   const totCh=Object.values(charges).reduce((x,y)=>x+y,0);
   const res=r2(ca+arrhes-cmv-totCh);
   const is=res>0?r2(Math.min(res,n(s.isPlafond))*n(s.isTauxReduit)+Math.max(0,res-n(s.isPlafond))*n(s.isTauxNormal)):0;
@@ -2492,12 +2502,13 @@ function pBilan(){
   const cais=caisse();
   let stock=0;for(const p of S.produits){if(isPrestation(p)||p.statut==="Archivé")continue;const q=stockQty(p);if(q>0)stock+=q*coutMoyen(p)}stock=r2(stock);
   const clientes=r2(S.ventes.reduce((t,v)=>t+venteReste(v),0));
+  const IM=immos();const materiel=r2(IM.reduce((t,d)=>t+Math.max(0,n(d.montant)-amortCumul(d,today())),0));
   const capVerse=r2(S.financement.filter(f=>f.nature==="Capital social versé").reduce((t,f)=>t+n(f.montant),0));
   const capNonVerse=r2(Math.max(0,n(s.capital)-capVerse-n(s.apportNature)));
   const D=dettes();const lignes=D.flatMap(([k,v])=>v.lignes.map(l=>({...l,qui:k})));
   const assoc=r2(lignes.filter(l=>l.col==="financement").reduce((t,l)=>t+l.m,0));
   const fourn=lignes.filter(l=>l.col!=="financement");const fournT=r2(fourn.reduce((t,l)=>t+l.m,0));
-  const actif=r2(banque+cais+stock+clientes+capNonVerse);
+  const actif=r2(banque+cais+stock+clientes+capNonVerse+materiel);
   const passifHorsRes=r2(n(s.capital)+assoc+fournT);
   const resBilan=r2(actif-passifHorsRes);
   /* ce qu'il faudra payer */
@@ -2514,7 +2525,7 @@ function pBilan(){
   <div class="bks bil3"><div class="bk"><span>Argent disponible</span><b class="num">${eur(banque+cais)}</b><small>banque + caisse</small></div><div class="bk"><span>Tout ce qu'il faudra payer</span><b class="num">${eur(aPayer)}</b><small>montants connus</small></div><div class="bk"><span>Reste après tout payé</span><b class="num ${dispo-aPayer<0?"neg":"pos"}">${eur(dispo-aPayer)}</b><small>disponible + ce que les clientes doivent</small></div></div>
   <div class="bilg">
   <section><h2 class="ah2">Ce que la société possède</h2><div class="tbl-wrap"><table class="tbl"><tbody>
-    ${L2("Banque Qonto",banque,banqueSrc)}${L2("Caisse (espèces)",cais)}${L2("Stock",stock,"au prix d'achat moyen")}${L2("Ce que les clientes doivent encore",clientes,"ventes pas encore réglées")}${capNonVerse?L2("Capital pas encore versé",capNonVerse,"à verser par l'associé"):""}
+    ${L2("Banque Qonto",banque,banqueSrc)}${L2("Caisse (espèces)",cais)}${L2("Stock",stock,"au prix d'achat moyen")}${IM.length?L2("Matériel",materiel,IM.map(d=>esc(d.description||d.fournisseur||"bien")+" : "+eur(n(d.montant))+" sur "+(n(d.duree)||3)+" ans").join(" · ")):""}${L2("Ce que les clientes doivent encore",clientes,"ventes pas encore réglées")}${capNonVerse?L2("Capital pas encore versé",capNonVerse,"à verser par l'associé"):""}
   </tbody><tfoot>${L2("Total",actif,"","tot")}</tfoot></table></div></section>
   <section><h2 class="ah2">Ce qui finance la société</h2><div class="tbl-wrap"><table class="tbl"><tbody>
     ${L2("Capital social",n(s.capital))}${L2("Avances des associés",assoc,"à leur rembourser un jour")}${L2("Fournisseurs pas encore payés",fournT)}${L2("Résultat accumulé",resBilan,"ce qui reste une fois le reste déduit")}
@@ -2822,6 +2833,11 @@ function fDepense(d){
   <div class="two">${F("montant","Montant payé (€)",money("montant",d.montant))}${F("numFacture","N° de facture",inp("numFacture",d.numFacture))}</div>
   <div class="two">${F("datePaiement","Payé le",dateI("datePaiement",d.datePaiement??(d.id?"":today())))}${F("moyen","Moyen",sel("moyen",L.paiements,d.moyen||"Carte bancaire"))}</div>
   ${F("echeance","À payer avant le",dateI("echeance",d.echeance),"Seulement si ce n'est pas encore payé. Laisse « Payé le » vide.")}
+  <fieldset class="immo"><legend>Bien durable (téléphone, ordinateur, machine…)</legend>
+   <label class="chk"><input type="checkbox" id="immo" name="immo"${d.immo?" checked":""}> Amortir ce bien : son coût est réparti sur plusieurs années</label>
+   ${F("duree","Durée d'utilisation",`<select id="duree" name="duree">${[1,2,3,4,5,7,10].map(y=>`<option value="${y}"${n(d.duree||3)===y?" selected":""}>${y} an${y>1?"s":""}</option>`).join("")}</select>`,"Téléphone, ordinateur : 3 ans en général.")}
+   <p class="note" id="immoNote"></p>
+  </fieldset>
   ${attach(d)}
   ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}
   <p class="note">Un abonnement (domiciliation, téléphone…) se met dans « Abonnement », pas ici.</p>`;
@@ -2878,7 +2894,7 @@ function fAbo(d){
   <div class="field"><span class="lbl">Mois avec un montant différent</span><span class="hint">Par exemple le premier mois facturé au prorata. Les autres mois gardent le montant habituel.</span><div class="lines" id="abLines">${Object.entries(d.montantsMois||{}).sort().map(([k,v])=>abLine(k,v)).join("")}</div><button type="button" class="linkbtn addline" data-act="ab-add">+ Ajouter un mois</button></div>`;
 }
 function abLine(k,v){return`<div class="line av"><input type="month" class="abK" value="${esc(k||ym(today()))}" aria-label="Mois"><input class="abV" inputmode="decimal" placeholder="€" value="${v===undefined||v===""?"":String(v).replace(".",",")}" aria-label="Montant"><button type="button" class="linkbtn rm" data-act="line-rm" aria-label="Retirer">✕</button></div>`}
-const NUMERIC=new Set(["remisePct","remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
+const NUMERIC=new Set(["duree","remisePct","remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
 let current=null;
 function openChooser(){
   const sh=$("#sheet");
@@ -2968,6 +2984,7 @@ function livePreview(){
   }
   if(c==="matieres"){const u=d.uniteAchat||"unité";const f=u==="L"||u==="kg"?1000:1;const ct=(n(d.contenance)||1)*f;const pu=n(d.prixCond)/ct;const base=u==="L"?"ml":u==="kg"?"g":u;
     $("#pvMat").innerHTML=n(d.prixCond)?`<span>Soit <b>${prixU(pu)}</b> par ${esc(base)}</span>${base!=="unité"?`<span>Exemple : 100 ${esc(base)} = ${eur(pu*100)}</span>`:`<span>Exemple : un demi = ${eur(pu*0.5)}</span>`}`:`<span>Indique le prix payé et la contenance.</span>`}
+  if(c==="depenses"){const nt=$("#immoNote");if(nt){const m=n(d.montant),y=n(d.duree)||3;nt.textContent=d.immo?(m?`Charge d'environ ${eur(r2(m/y))} par an pendant ${y} an${y>1?"s":""}, au prorata la première année.`:""):m>500?"Plus de 500 € : s'il s'agit d'un bien que la société garde plusieurs années, cochez « Amortir ».":"";const fd=$("#duree");if(fd)fd.closest(".field").hidden=!d.immo}}
   if(c==="achats"){
     const tot=achatTotal(d);const q=n(d.quantite);
     const pa=prod(d.produitId);const ft=pa?fourchetteTexte(catAchat(pa),pa.longueur,prixAchatEur(d)):"";
@@ -2979,7 +2996,7 @@ function validate(col,d){
   if(col==="ventes"){if(!d.client)e.push("le nom de la cliente");if(!d.produitId)e.push("le produit");if(!n(d.prixTTC))e.push("le prix");if(d.avanceType!=="Aucune"&&!n(d.avanceMontant))e.push("le montant de l'avance");
     const ck=checkCode(d);if(ck.err)return ck.err}
   if(col==="achats"){if(!d.produitId)e.push("le produit");if(!n(d.quantite))e.push("la quantité");if(!n(d.prixUnit))e.push("le prix unitaire");if(d.devise!=="EUR"&&!n(d.taux))e.push("le taux de change")}
-  if(col==="depenses"){if(!d.fournisseur)e.push("le fournisseur");if(!d.categorie)e.push("la catégorie");if(!n(d.montant))e.push("le montant")}
+  if(col==="depenses"){if(d.categorie===IMMO_CAT)d.immo=true;if(d.immo){d.categorie=IMMO_CAT;d.duree=n(d.duree)||3}if(!d.fournisseur)e.push("le fournisseur");if(!d.categorie)e.push("la catégorie");if(!n(d.montant))e.push("le montant")}
   if(col==="produits"){if(!d.modele)e.push("le modèle")}
   if(col==="financement"){if(!n(d.montant))e.push("le montant")}
   if(col==="mouvements"){if(!d.produitId)e.push("le produit");if(!n(d.quantite))e.push("la quantité")}
@@ -4000,7 +4017,7 @@ function pResultat(){
    </tbody>
    <tfoot>${line("Résultat avant impôt",res,"tot "+(res<0?"neg":"pos"))}${line("Impôt sur les sociétés estimé",is)}${line("Résultat après impôt (estimé)",res-is,"tot")}</tfoot>
   </table></div>
-  <p class="note">Estimation de gestion, pas des comptes officiels. Le coût des pièces vendues utilise le coût moyen d'achat. L'impôt est calculé à ${String(n(s.isTauxReduit)*100).replace(".",",")} % jusqu'à ${eur(n(s.isPlafond))}, puis ${String(n(s.isTauxNormal)*100).replace(".",",")} % (taux réduit PME, sous conditions).</p>`;
+  <p class="note">Estimation de gestion, pas des comptes officiels. Le coût des pièces vendues utilise le coût moyen d'achat. Le matériel de plus de 500 € (téléphone, ordinateur…) est compté par parts sur sa durée d'utilisation : c'est la ligne « Amortissement du matériel ». L'impôt est calculé à ${String(n(s.isTauxReduit)*100).replace(".",",")} % jusqu'à ${eur(n(s.isPlafond))}, puis ${String(n(s.isTauxNormal)*100).replace(".",",")} % (taux réduit PME, sous conditions).</p>`;
 }
 function pTresorerie(){
   const s=soc();const mv=mouvementsArgent().filter(x=>x.d&&x.c!=="caisse");
