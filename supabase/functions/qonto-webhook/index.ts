@@ -5,6 +5,14 @@ const num = (v: unknown) => {
   const x = Number(String(v ?? "").replace(",", "."));
   return isFinite(x) ? x : 0;
 };
+const salut = (x: string) => {
+  const w = String(x || "").replace(/^\s*\[test\]\s*/i, "").trim().split(/\s+/).filter(Boolean);
+  if (w.length < 2) return w.join(" ");
+  const maj = (t: string) => t.length > 1 && t === t.toUpperCase() && /[A-ZÀ-Ý]/.test(t);
+  let i = 0;
+  while (i < w.length - 1 && maj(w[i])) i++;
+  return i > 0 && !maj(w[i]) ? [...w.slice(i), ...w.slice(0, i)].join(" ") : w.join(" ");
+};
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const eur = (x: number) => x.toFixed(2).replace(".", ",") + " €";
 const today = () =>
@@ -37,7 +45,7 @@ async function mail(to: string, subject: string, text: string) {
   const html =
     `<!doctype html><html><body style="margin:0;padding:24px;background:#fff"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:600px">${
       esc(text).replace(/\n/g, "<br>")
-    }</div><div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="https://eugceo.fr/img/signature-mail.png" width="560" alt="EUGCEO · La Maison · 07 82 16 12 80 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div></body></html>`;
+    }</div><div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="https://eugceo.fr/img/signature-mail-v2.png" width="560" alt="EUGCEO · La Maison · 07 49 64 89 72 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div></body></html>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -49,7 +57,7 @@ async function mail(to: string, subject: string, text: string) {
       to: [to],
       subject,
       text: text +
-        "\n\n--\nEUGCEO · La Maison\n07 82 16 12 80 · contact@eugceo.fr · eugceo.fr",
+        "\n\n--\nEUGCEO · La Maison\n07 49 64 89 72 · contact@eugceo.fr · eugceo.fr",
       html,
       reply_to: "contact@eugceo.fr",
     }),
@@ -115,7 +123,7 @@ async function traiter(admin: any, linkId: string) {
   const email = P.client?.email || "";
   const tel = P.client?.telephone || "";
   const now = new Date().toISOString(), d0 = today();
-  const prenom = String(P.client?.nom || "").split(" ")[0];
+  const prenom = salut(P.client?.nom || "");
   if (P.type === "devis") {
     const { data: dv } = await admin.from("devis").select("id,data").eq(
       "id",

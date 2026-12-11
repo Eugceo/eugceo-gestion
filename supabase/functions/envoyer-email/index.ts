@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const ORIGINS = ["https://gestion.eugceo.fr", "https://eugceo.github.io"];
-const SIGNATURE_IMG = "https://eugceo.fr/img/signature-mail.png";
+const SIGNATURE_IMG = "https://eugceo.fr/img/signature-mail-v2.png";
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
   return {
@@ -23,10 +23,10 @@ function toHtml(text: string) {
   const body = linkify(esc(text)).replace(/\n/g, "<br>");
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#ffffff">
 <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111111;max-width:600px">${body}</div>
-<div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="${SIGNATURE_IMG}" width="560" alt="EUGCEO · La Maison · 07 82 16 12 80 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div>
+<div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="${SIGNATURE_IMG}" width="560" alt="EUGCEO · La Maison · 07 49 64 89 72 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div>
 </body></html>`;
 }
-const TEXT_SIG = "\n\n--\nEUGCEO · La Maison\n07 82 16 12 80 · contact@eugceo.fr · eugceo.fr\nRévèle le CEO qui est en toi";
+const TEXT_SIG = "\n\n--\nEUGCEO · La Maison\n07 49 64 89 72 · contact@eugceo.fr · eugceo.fr\nRévèle le CEO qui est en toi";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });

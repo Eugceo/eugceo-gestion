@@ -1192,7 +1192,7 @@ function clientesListe(){
     let c=null;for(const x of M.values()){if((em&&x.emails.has(em))||(te&&x.tels.has(te))||(no&&x.noms.has(no))){c=x;break}}
     if(!c){c={key:"c"+(M.size+1),nom:v.client.trim(),email:"",tel:"",adresse:"",ville:"",emails:new Set(),tels:new Set(),noms:new Set(),ventes:[],total:0,nb:0,der:""};M.set(c.key,c)}
     if(em)c.emails.add(em);if(te)c.tels.add(te);if(no)c.noms.add(no);
-    {const nn=v.client.trim();if(!c.nom||(/[A-ZÀ-Ý]/.test(nn)&&!/[A-ZÀ-Ý]/.test(c.nom))||nn.length>c.nom.length)c.nom=nn}if(v.email)c.email=v.email;if(v.telephone)c.tel=v.telephone;if(v.adresse)c.adresse=v.adresse;if(v.ville)c.ville=v.ville;
+    {const nn=v.client.trim();if(!c.nom||(/[A-ZÀ-Ý]/.test(nn)&&!/[A-ZÀ-Ý]/.test(c.nom))||nn.length>c.nom.length)c.nom=nn}if(v.email)c.email=v.email;if(v.telephone)c.tel=v.telephone;if(v.adresse){c.adresse=v.adresse;c.complement=v.complement||""}if(v.ville)c.ville=v.ville;
     c.ventes.push(v);if(dansCA(v)){c.total=r2(c.total+venteTotal(v));c.nb++}c.der=v.date||c.der}
   /* clé stable : e-mail, sinon téléphone, sinon nom */
   return[...M.values()].map(c=>({...c,key:[...c.emails][0]||(([...c.tels][0])?"t"+[...c.tels][0]:"n"+[...c.noms][0])})).sort((a,b)=>(b.der||"").localeCompare(a.der||""))}
@@ -1217,7 +1217,7 @@ function pClient(key){
   <section><h2>Coordonnées</h2><div class="list">
     <div class="row" style="cursor:default"><span class="t">Téléphone</span><span class="s">${esc(c.tel||"—")}</span></div>
     <div class="row" style="cursor:default"><span class="t">E-mail</span><span class="s">${esc(c.email||"—")}</span></div>
-    <div class="row" style="cursor:default"><span class="t">Adresse</span><span class="s">${esc([c.adresse,c.ville].filter(Boolean).join(", ")||"—")}</span></div>
+    <div class="row" style="cursor:default"><span class="t">Adresse</span><span class="s">${esc([c.adresse,c.complement,c.ville].filter(Boolean).join(", ")||"—")}</span></div>
   </div><p class="note">Pour corriger une coordonnée, modifie-la dans sa dernière vente.</p></section>
   ${amb?`<section><h2>Ambassadrice</h2><div class="list"><button class="row" data-act="page" data-p="ambassadrices"><span class="t">Code <span class="code">${esc(amb.id)}</span></span><span class="v num">${eur(st?st.solde:0)}</span><span class="s">cagnotte disponible${st&&st.enAttente?" · "+st.enAttente+" commande(s) en attente":""}</span></button></div></section>`:""}
   <section><h2>Ses achats</h2><div class="list">${vs.map(v=>{const p=prod(v.produitId);const s2=v.statut==="Payée"?"ok":v.statut==="En attente de paiement"?"warn":"bad";return`<button class="row" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="t">${esc(p?designation(p):(v.designation||"Vente"))}</span><span class="v num">${eur(venteTotal(v))}</span><span class="s">${dfr(v.date)} <span class="chip ${s2}">${esc(v.statut||"")}</span>${venteReste(v)?` <span class="chip">reste ${eur(venteReste(v))}</span>`:""}</span></button>`}).join("")}</div></section>`}
@@ -1680,7 +1680,7 @@ function rdvJour(s){return new Date(s+"T12:00:00").toLocaleDateString("fr-FR",{w
 function rdvDuree(m){m=Number(m)||0;const h=Math.floor(m/60),r=m%60;return h?(h+" h"+(r?" "+String(r).padStart(2,"0"):"")):r+" min"}
 function rdvAConfirmer(){return rdvListe().filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d))}
 function rdvMessage(d,kind){
-  const pr=(d.nom||"").split(" ")[0];const quand=rdvJour(d.date)+" à "+String(d.heure).replace(":"," h ");const adr=(S.rdvPrive||{}).adresse||"";
+  const pr=salut(d.nom);const quand=rdvJour(d.date)+" à "+String(d.heure).replace(":"," h ");const adr=(S.rdvPrive||{}).adresse||"";
   if(kind==="ok")return`Bonjour ${pr},\n\nVotre rendez-vous est confirmé : ${d.prestation}, ${quand} (environ ${rdvDuree(d.duree)}).\n${d.lieu==="domicile"?`Nous viendrons chez vous : ${d.adresseCliente||""}\nFrais de déplacement : ${eur(n(d.fraisDeplacement))}`:`Adresse : ${adr||"[adresse]"}`}\n\nÀ bientôt,\nEUGCEO`;
   if(kind==="non")return`Bonjour ${pr},\n\nMerci pour votre demande. Le créneau du ${quand} n'est malheureusement pas disponible. Vous pouvez choisir une autre date sur https://eugceo.fr/#/rendezvous ou nous répondre avec vos disponibilités.\n\nÀ bientôt,\nEUGCEO`;
   return`Bonjour ${pr},\n\nNous sommes désolés, nous devons annuler votre rendez-vous du ${quand}. Vous pouvez en choisir un autre sur https://eugceo.fr/#/rendezvous ou nous répondre avec vos disponibilités.\n\nÀ bientôt,\nEUGCEO`}
@@ -2804,7 +2804,7 @@ function fVente(d){
   </fieldset>
   <details class="more"${d.adresse||d.ville||d.email||d.telephone?" open":""}><summary>Coordonnées et adresse pour la facture</summary><div>
     <div class="two">${F("email","E-mail",inp("email",d.email,'type="email" autocomplete="off"'))}${F("telephone","Téléphone",inp("telephone",d.telephone,'type="tel"'))}</div>
-    ${F("adresse","Adresse",inp("adresse",d.adresse))}${F("ville","Code postal et ville",inp("ville",d.ville))}${F("destination","Destination",sel("destination",L.destinations,d.destination||"France métropolitaine"))}
+    ${F("adresse","Adresse",inp("adresse",d.adresse))}${F("complement","Complément d'adresse",inp("complement",d.complement,'placeholder="Bâtiment, appartement, résidence, lieu-dit…"'))}${F("ville","Code postal et ville",inp("ville",d.ville))}${F("destination","Destination",sel("destination",L.destinations,d.destination||"France métropolitaine"))}
   </div></details>
   ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}`;
 }
@@ -3240,7 +3240,7 @@ document.addEventListener("click",e=>{
   if(a==="dv-copy"){if(window.__dvShare&&navigator.clipboard)navigator.clipboard.writeText(window.__dvShare.url).then(()=>toast("Lien copié"),()=>{});return}
   if(a==="dv-mail"){devisMail(b.dataset.id);return}
   if(a==="dv-st"){devisStatut(b.dataset.id,b.dataset.st);return}
-  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const hp=r2(devisTotal(d)-n(d.port));const lotL=(d.lignes||[]).filter(l=>n(l.prix)>0);openForm("ventes",null,{...(lotL.length===1&&lotL[0].produitId?{produitId:lotL[0].produitId,quantite:n(lotL[0].qte)||1}:{}),...(lotL.length===1&&lotL[0].lot&&n(lotL[0].qte)<=1?{produitId:lotL[0].lot,packaging:"Bundle",quantite:1}:{}),client:d.client,adresse:d.adresse,ville:d.ville,date:today(),prixTTC:hp,port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id}return}
+  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const hp=r2(devisTotal(d)-n(d.port));const lotL=(d.lignes||[]).filter(l=>n(l.prix)>0);openForm("ventes",null,{...(lotL.length===1&&lotL[0].produitId?{produitId:lotL[0].produitId,quantite:n(lotL[0].qte)||1}:{}),...(lotL.length===1&&lotL[0].lot&&n(lotL[0].qte)<=1?{produitId:lotL[0].lot,packaging:"Bundle",quantite:1}:{}),client:d.client,adresse:d.adresse,complement:d.complement||"",ville:d.ville,date:today(),prixTTC:hp,port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id}return}
   if(a==="rp-send"){sendReply();return}
   if(a==="dem-reply"){openReply(b.dataset.id);return}
   if(a==="dem-devis"){const dm=(S.demandes||[]).find(x=>x.id===b.dataset.id);if(dm){const p=dm.produitId?prod(dm.produitId):null;const pr=p&&p.site&&p.site.prix;const lib=dm.produit||(p?(p.site&&p.site.titre)||designation(p):"")||dm.prestation||"";openDevis(null,{client:dm.nom,email:dm.email,telephone:dm.telephone,objet:lib,lignes:[{libelle:lib,qte:1,prix:pr||""}]});current.demId=dm.id}return}
@@ -3294,7 +3294,7 @@ document.addEventListener("click",e=>{
   else if(a==="line-rm"){const fm=b.closest("#refForm");if(fm)fm.dataset.dirty="1";b.closest(".line").remove();livePreview()}
   else if(a==="rp-cancel"){remisePrixSet(0);livePreview()}
   else if(a==="prix-apply"){prixApply(b)}
-  else if(a==="client-vente"){const c=clienteDe(b.dataset.id);if(c)openForm("ventes",null,{client:c.nom,email:c.email,telephone:c.tel,adresse:c.adresse,ville:c.ville,date:today()})}
+  else if(a==="client-vente"){const c=clienteDe(b.dataset.id);if(c)openForm("ventes",null,{client:c.nom,email:c.email,telephone:c.tel,adresse:c.adresse,complement:c.complement||"",ville:c.ville,date:today()})}
   else if(a==="use-price"){const f=$("#prixTTC");if(f){f.value=String(b.dataset.v);livePreview()}}
   else if(a==="pw-toggle"){const f=$("#lgPw");if(f){const show=f.type==="password";f.type=show?"text":"password";b.textContent=show?"Masquer":"Afficher";b.setAttribute("aria-pressed",String(show))}}
   else if(a==="att-clear"){$("#justificatif").value="";$("#attBox").innerHTML=attView("")}
@@ -3710,7 +3710,7 @@ async function sendAnnonce(b){
   b.disabled=true;eb.hidden=true;pg.hidden=false;let ok=0,ko=0;
   for(const d of L2.slice(0,MAX)){
     pg.textContent=`Envoi ${ok+ko+1} sur ${Math.min(L2.length,MAX)}…`;
-    const prenom=String(d.nom||"").trim().split(" ")[0]||"";
+    const prenom=salut(d.nom);
     try{await sendMail({to:d.email,subject:sujet,text:texte.replace(/\{pr[ée]nom\}/gi,prenom).replace(/Bonjour ,/,"Bonjour,"),demandeId:d.id});
       const le=new Date().toISOString();const same=(S.demandes||[]).filter(x=>x.type==="liste"&&String(x.email||"").toLowerCase()===String(d.email).toLowerCase());
       for(const x of same){x.annonceLe=le;try{await db.collection("demandes").doc(x.id).update({annonceLe:le,statut:"Traitée",traiteLe:le})}catch(_){}}
@@ -3769,7 +3769,7 @@ function openDevis(id,prefill){
    <fieldset><legend>Cliente</legend>
     ${t("client","Nom et prénom")}
     <div class="two">${t("email","E-mail","",'type="email" autocomplete="off"')}${t("telephone","Téléphone","",'type="tel"')}</div>
-    ${t("adresse","Adresse","Facultatif.")}${t("ville","Code postal et ville")}</fieldset>
+    ${t("adresse","Adresse","Facultatif.")}${t("complement","Complément d'adresse","Bâtiment, appartement, résidence, lieu-dit…")}${t("ville","Code postal et ville")}</fieldset>
    ${t("objet","Objet","ex. Création sur mesure, remise en forme…",'placeholder="Création sur mesure"')}
    <div class="two">${F("dv_date","Date",`<input id="dv_date" type="date" value="${esc(d.date||today())}">`)}${F("dv_validite","Valable jusqu'au",`<input id="dv_validite" type="date" value="${esc(d.validite||"")}">`)}</div>
    <fieldset><legend>Détail</legend><div class="lines" id="dvLines">${(d.lignes&&d.lignes.length?d.lignes:[{qte:1}]).map(dvLine).join("")}</div>
@@ -3791,7 +3791,7 @@ function openDevis(id,prefill){
 }
 async function saveDevis(){
   const o={...current.orig};const v=k=>$("#dv_"+k).value.trim();
-  for(const k of["client","email","telephone","adresse","ville","objet","date","validite","delai","conditions","notes"])o[k]=v(k);
+  for(const k of["client","email","telephone","adresse","complement","ville","objet","date","validite","delai","conditions","notes"])o[k]=v(k);
   for(const k of["remise","port","acompte"])o[k]=v(k)===""?"":n(v(k));
   o.lignes=dvRead();o.total=devisTotal(o);
   const eb=$("#formErr");const miss=[];if(!o.client)miss.push("le nom de la cliente");if(!o.lignes.length)miss.push("au moins une ligne");if(o.lignes.some(l=>!n(l.prix)))miss.push("le prix de chaque ligne");
@@ -3836,7 +3836,7 @@ function pDevis(id){
   <article class="invoice">
    <header class="inv-h"><div><div class="inv-brand">${esc(s.denomination)}</div><div class="inv-small">${esc(s.forme)} au capital de ${eur(n(s.capital))}<br>${esc(s.adresse)}<br>${esc(s.cpVille)}<br>SIREN ${esc(s.siren)} · RCS ${esc(s.villeRcs)}<br>${esc(s.email)}${s.site?" · "+esc(s.site):""}</div></div>
     <div class="inv-meta"><div class="inv-title">Devis</div><div>N° <b>${esc(d.numero)}</b></div><div>Date : ${dfr(d.date)}</div><div>Valable jusqu'au ${dfr(d.validite)}</div></div></header>
-   <section class="inv-client"><div class="inv-small">Pour</div><div><b>${esc(d.client)}</b>${d.adresse?"<br>"+esc(d.adresse):""}${d.ville?"<br>"+esc(d.ville):""}</div>${d.objet?`<div style="margin-top:8px">Objet : ${esc(d.objet)}</div>`:""}</section>
+   <section class="inv-client"><div class="inv-small">Pour</div><div><b>${esc(d.client)}</b>${d.adresse?"<br>"+esc(d.adresse):""}${d.complement?"<br>"+esc(d.complement):""}${d.ville?"<br>"+esc(d.ville):""}</div>${d.objet?`<div style="margin-top:8px">Objet : ${esc(d.objet)}</div>`:""}</section>
    <table class="inv-tbl"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr></thead>
     <tbody>${(d.lignes||[]).map(l=>`<tr><td>${esc(l.libelle)}</td><td class="r">${String(n(l.qte||1)).replace(".",",")}</td><td class="r num">${eur(n(l.prix))}</td><td class="r num">${eur(n(l.qte||1)*n(l.prix))}</td></tr>`).join("")}
     ${n(d.remise)?`<tr><td>Remise</td><td></td><td></td><td class="r num">− ${eur(n(d.remise))}</td></tr>`:""}${n(d.port)?`<tr><td>Livraison</td><td></td><td></td><td class="r num">${eur(n(d.port))}</td></tr>`:""}</tbody>
@@ -3847,7 +3847,7 @@ function pDevis(id){
 async function devisEnvoyer(id){
   const d=S.devis.find(x=>x.id===id);if(!d)return;
   if(d.statut!=="Envoyé"){try{await db.collection("devis").doc(id).update({statut:"Envoyé",envoyeLe:new Date().toISOString()});d.statut="Envoyé"}catch(e){toast(dbErr(e));return}}
-  const url=devisLien(d);const prenom=(d.client||"").split(" ")[0];
+  const url=devisLien(d);const prenom=salut(d.client);
   const txt=`Bonjour ${prenom},\n\nVoici votre devis EUGCEO ${d.numero} (${eur(devisTotal(d))}). Vous pouvez le consulter et l'accepter ici :\n${url}\n\nÀ très vite,\nEUGCEO`;
   const canMail=!!d.email;
   S.dvShare={id,html:`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Envoyer le lien à ${esc(d.client)}</b>
@@ -3859,6 +3859,9 @@ async function devisEnvoyer(id){
   window.__dvShare={title:"Devis EUGCEO "+d.numero,text:txt,url};
   render();
 }
+/* « Bonjour Prénom NOM » : nom complet ; si le nom de famille est écrit en premier en capitales (« PAPOE Elsie »), on le remet après le prénom */
+function salut(x){const w=String(x||"").replace(/^\s*\[test\]\s*/i,"").trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(" ");
+  const maj=t=>t.length>1&&t===t.toUpperCase()&&/[A-ZÀ-Ý]/.test(t);let i=0;while(i<w.length-1&&maj(w[i]))i++;return i>0&&i<w.length&&!maj(w[i])?[...w.slice(i),...w.slice(0,i)].join(" "):w.join(" ")}
 function waNum(t){let x=String(t).replace(/[^\d+]/g,"");if(x.startsWith("+"))return x.slice(1);if(x.startsWith("00"))return x.slice(2);if(x.startsWith("0"))return"33"+x.slice(1);return x}
 async function devisStatut(id,st){try{const d=(S.devis||[]).find(x=>x.id===id)||{};await db.collection("devis").doc(id).update({statut:st,modifieLe:new Date().toISOString(),...(d.statut==="Accepté"&&st==="Envoyé"?{accepteLe:null,acceptePar:null}:{})});toast("Devis : "+st.toLowerCase())}catch(e){toast(dbErr(e))}}
 
@@ -3871,7 +3874,7 @@ async function sendMail(o){
 function mailtoUrl(to,subject,body){return"mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body)}
 function openReply(id){
   const dm=(S.demandes||[]).find(x=>x.id===id);if(!dm)return;
-  current={col:"reply",id,orig:dm};const prenom=(dm.nom||"").split(" ")[0];
+  current={col:"reply",id,orig:dm};const prenom=salut(dm.nom);
   const sujet=dm.type==="commande"?"Votre demande pour "+(dm.produit||"une création EUGCEO"):dm.type==="rdv"?"Votre demande de rendez-vous":"Votre message à EUGCEO";
   const sh=$("#sheet");
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>Répondre</h2><button class="linkbtn" data-act="rp-send">Envoyer</button></div></div>
@@ -3988,7 +3991,7 @@ async function lienSolde(b){
     let d=data;if(error){try{d=await error.context.json()}catch(_){d={}}}
     b.disabled=false;
     if(!d||!d.url){box.innerHTML=`<p class="err">${d&&d.error==="non_configure"?"Le paiement en ligne n'est pas encore activé (clé Stripe manquante).":d&&d.error==="rien_a_payer"?"Il n'y a plus rien à payer sur cette vente.":"Le lien n'a pas pu être créé. Réessaie."}</p>`;return}
-    const prenom=(v.client||"").split(" ")[0];const txt=b.dataset.liv?`Bonjour ${prenom},\n\nComme convenu, voici le lien pour régler les frais de livraison de ${eur(d.montant)} :\n${d.url}\n\nLe lien est valable 23 heures. Nous expédions votre création dès le paiement reçu.\n\nÀ très vite,\nEUGCEO`:`Bonjour ${prenom},\n\nVotre création est prête ! Voici le lien pour régler le solde de ${eur(d.montant)} avant l'expédition :\n${d.url}\n\nLe lien est valable 23 heures.\n\nÀ très vite,\nEUGCEO`;
+    const prenom=salut(v.client);const txt=b.dataset.liv?`Bonjour ${prenom},\n\nComme convenu, voici le lien pour régler les frais de livraison de ${eur(d.montant)} :\n${d.url}\n\nLe lien est valable 23 heures. Nous expédions votre création dès le paiement reçu.\n\nÀ très vite,\nEUGCEO`:`Bonjour ${prenom},\n\nVotre création est prête ! Voici le lien pour régler le solde de ${eur(d.montant)} avant l'expédition :\n${d.url}\n\nLe lien est valable 23 heures.\n\nÀ très vite,\nEUGCEO`;
     window.__slShare={title:"Solde EUGCEO",text:txt,url:d.url};
     box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Lien prêt (${eur(d.montant)}, valable 23 h)</b>
       ${navigator.share?`<button type="button" class="btn" data-act="sl-share">Partager (WhatsApp, SMS…)</button>`:""}
@@ -4132,7 +4135,7 @@ function pFacture(id){
    <header class="iv-top"><svg class="iv-ec" viewBox="29 39 42 25" aria-hidden="true"><path fill="#C4A046" d="M45.1 62H30.62Q30.52 62 30.52 61.8Q30.52 61.59 30.62 61.59Q31.78 61.59 32.37 61.42Q32.97 61.25 33.17 60.74Q33.37 60.23 33.37 59.25V43.5Q33.37 42.52 33.17 42.02Q32.97 41.53 32.37 41.34Q31.78 41.16 30.62 41.16Q30.52 41.16 30.52 40.95Q30.52 40.75 30.62 40.75H44.49Q44.83 40.75 44.83 41.06L44.9 45.34Q44.9 45.44 44.71 45.46Q44.53 45.48 44.49 45.37Q44.25 43.5 43.17 42.53Q42.08 41.57 40.31 41.57H38.58Q37.56 41.57 37.01 41.74Q36.47 41.91 36.26 42.36Q36.06 42.82 36.06 43.64V59.11Q36.06 59.93 36.25 60.39Q36.43 60.84 36.94 61.03Q37.45 61.22 38.37 61.22H40.62Q42.55 61.22 43.81 60.08Q45.07 58.94 45.55 56.83Q45.55 56.73 45.75 56.76Q45.95 56.8 45.95 56.9Q45.82 57.82 45.72 59.11Q45.61 60.4 45.61 61.49Q45.61 62 45.1 62ZM43.2 54.18Q43.2 52.72 42.37 52.02Q41.53 51.32 39.7 51.32H34.77V50.54H39.8Q41.53 50.54 42.35 49.95Q43.17 49.35 43.17 48.09Q43.17 48.03 43.35 48.03Q43.54 48.03 43.54 48.09Q43.54 49.15 43.52 49.73Q43.51 50.3 43.51 50.95Q43.51 51.73 43.56 52.51Q43.61 53.3 43.61 54.18Q43.61 54.25 43.4 54.25Q43.2 54.25 43.2 54.18ZM61.73 40.38Q63.02 40.38 64.13 40.49Q65.23 40.61 66.2 40.89Q67.17 41.16 68.05 41.6Q68.33 41.7 68.38 41.82Q68.43 41.94 68.46 42.35L68.9 46.63Q68.9 46.7 68.72 46.75Q68.53 46.8 68.5 46.67Q67.65 43.84 65.91 42.4Q64.18 40.95 61.49 40.95Q58.77 40.95 56.73 42.21Q54.69 43.47 53.54 45.77Q52.38 48.06 52.38 51.19Q52.38 53.5 53.09 55.44Q53.81 57.38 55.08 58.82Q56.36 60.27 58.04 61.05Q59.72 61.83 61.66 61.83Q64.38 61.83 66.06 60.47Q67.75 59.11 68.77 56.32Q68.84 56.22 69.01 56.25Q69.18 56.29 69.18 56.39L68.8 60.27Q68.77 60.67 68.68 60.78Q68.6 60.88 68.36 61.01Q66.63 61.8 65.05 62.12Q63.46 62.44 61.66 62.44Q58.06 62.44 55.25 61.03Q52.45 59.62 50.85 57.12Q49.25 54.62 49.25 51.32Q49.25 48.88 50.19 46.87Q51.12 44.86 52.82 43.4Q54.52 41.94 56.78 41.16Q59.04 40.38 61.73 40.38Z"/></svg><div class="iv-brand">${esc(s.denomination||"EUGCEO")}</div><div class="iv-tag">La Maison</div></header>
    <div class="iv-rule"></div>
    <section class="iv-row">
-    <div><div class="iv-lbl">Facturé à</div><div class="iv-client">${esc(v.client)}</div><div class="iv-small">${esc(v.adresse||"")}${v.adresse?"<br>":""}${esc(v.ville||"")}${v.email?(v.adresse||v.ville?"<br>":"")+esc(v.email):""}</div></div>
+    <div><div class="iv-lbl">Facturé à</div><div class="iv-client">${esc(v.client)}</div><div class="iv-small">${esc(v.adresse||"")}${v.adresse?"<br>":""}${v.complement?esc(v.complement)+"<br>":""}${esc(v.ville||"")}${v.email?(v.adresse||v.ville?"<br>":"")+esc(v.email):""}</div></div>
     <div class="iv-right"><div class="iv-lbl">Facture</div><div class="iv-num">${esc(v.numero||"(non numérotée)")}</div><div class="iv-small">Le ${dfr(v.date)}<br>${nature}</div>${paid?`<div class="iv-paid">Payée le ${dfr(v.dateEncaissement||v.date)}</div>${v.paiement?`<div class="iv-mini">${esc(v.paiement.toLowerCase())}</div>`:""}`:""}</div>
    </section>
    <table class="iv-tbl"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr></thead>
@@ -4296,7 +4299,7 @@ function pExpedition(id){
   return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
   <div class="ph"><div><h1 class="pt">Expédition</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost phb" data-act="page" data-p="facture" data-id="${esc(v.id)}">Voir la facture</button><button class="btn ghost phb" data-act="page" data-p="litige" data-id="${esc(v.id)}">${litDe(v)?"Dossier litige":"Dossier de preuves / litige"}</button></span></div>${litDe(v)&&litDe(v).statut!=="Résolu"?`<div class="banner">Litige ouvert : ${esc(litDe(v).motif||"")}. <button class="alnk" data-act="page" data-p="litige" data-id="${esc(v.id)}">Ouvrir le dossier ›</button></div>`:""}
   ${r&&!fait?`<div class="banner warn">Le solde n'est pas réglé : <b>${eur(r)}</b> restent à payer. Les commandes ne partent qu'une fois le solde payé.</div>`:""}
-  <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Livrer à</dt><dd>${esc(v.client||"")}${v.adresse?"<br>"+esc(v.adresse):""}${v.ville?"<br>"+esc(v.ville):""}${!v.adresse&&!v.ville?` <span class="chip warn">adresse manquante</span>`:""}</dd><dt>E-mail</dt><dd>${v.email?esc(v.email):`<span class="chip warn">manquant : pas d'e-mail de suivi</span>`}</dd></dl>
+  <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Livrer à</dt><dd>${esc(v.client||"")}${v.adresse?"<br>"+esc(v.adresse):""}${v.complement?"<br>"+esc(v.complement):""}${v.ville?"<br>"+esc(v.ville):""}${!v.adresse&&!v.ville?` <span class="chip warn">adresse manquante</span>`:""}</dd><dt>E-mail</dt><dd>${v.email?esc(v.email):`<span class="chip warn">manquant : pas d'e-mail de suivi</span>`}</dd></dl>
   ${EXPE.map(([k,t,s],i)=>step(k,t,s,i+1)).join("")}
   <section class="xstep${fait?" ok":""}"><div class="xn">${fait?"✓":4}</div><div class="xb"><b>Expédition confirmée</b>
    ${fait?`<small>Expédiée le ${dh(v.expedieLe)||dfr(v.date)}${v.mailExpeditionLe?" · e-mail envoyé à la cliente le "+dh(v.mailExpeditionLe):""}</small>${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<p><a href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Voir le suivi du colis ›</a></p>`:""}${db&&canWrite?`<button class="linkbtn" data-act="exp-annuler" data-id="${esc(v.id)}">Annuler la confirmation</button>`:""}`
@@ -4337,9 +4340,9 @@ async function expConfirmer(v,b){
     else toast("Expédition confirmée (pas d'e-mail : adresse manquante)",5000);
   }catch(err){console.error(err);toast("Enregistrement refusé. Réessayez.",5000)}render()}
 async function mailExpeditionRecap(v){
-  const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];const url=suiviUrl(v.transporteur,v.numeroSuivi);
+  const prenom=salut(v.client);const url=suiviUrl(v.transporteur,v.numeroSuivi);
   const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return"  - "+(x.qte>1?x.qte+" × ":"")+(pp?designation(pp):"")}).join("\n"):"";
-  const adr=[v.adresse,v.ville].filter(Boolean).join(", ");const d=new Date(v.expedieLe||Date.now()).toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
+  const adr=[v.adresse,v.complement,v.ville].filter(Boolean).join(", ");const d=new Date(v.expedieLe||Date.now()).toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
   const text=`Bonjour ${prenom},\n\nVotre commande EUGCEO${v.numFacture?" (facture "+v.numFacture+")":""} a été expédiée le ${d}.\n\nContenu du colis :\n  - ${v.designation||""}${comp?"\n"+comp:""}\n${adr?"\nLivraison à : "+adr+"\n":""}\nTransporteur : ${v.transporteur||""}\nNuméro de suivi : ${v.numeroSuivi||""}${url?"\nSuivre votre colis : "+url:""}\n\nÀ réception, prenez quelques minutes pour lire nos conseils d'entretien : https://eugceo.fr/#/entretien\n\nMerci pour votre confiance et à très vite,\nEUGCEO`;
   await sendMail({to:v.email,subject:"EUGCEO · Votre commande est expédiée",text})}
 
@@ -4360,7 +4363,7 @@ function pLitige(id){
   <div class="ph"><div><h1 class="pt">Dossier ${L?"litige":"de preuves"}</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}${L?` · ouvert le ${dl(L.ouvertLe)}`:""}</p></div><button class="btn ghost phb noprint" data-act="print">Imprimer / PDF</button></div>
   ${L?`<div class="lbox ${L.statut==="Résolu"?"ok":""}"><b>${esc(L.motif||"Litige")}</b> · <span class="chip ${L.statut==="Résolu"?"ok":"bad"}">${esc(L.statut||"Ouvert")}</span>${L.desc?`<p>${esc(L.desc)}</p>`:""}</div>`:`<p class="note">Ce dossier rassemble toutes les preuves de la commande. Ouvrez un litige si la cliente conteste (colis non reçu, abîmé, incomplet…).</p>`}
   <h2 class="ah2">Commande</h2>
-  <dl class="kv xkv"><dt>Cliente</dt><dd>${esc(v.client||"")}${v.email?"<br>"+esc(v.email):""}${v.telephone?"<br>"+esc(v.telephone):""}</dd><dt>Adresse de livraison</dt><dd>${esc([v.adresse,v.ville].filter(Boolean).join(", ")||"—")}</dd><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Montant</dt><dd>${eur(venteTotal(v))} · reste ${eur(venteReste(v))}</dd><dt>Transporteur</dt><dd>${esc(v.transporteur||"—")}${v.numeroSuivi?" · "+esc(v.numeroSuivi):""}${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<br><a class="noprint" href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Suivi du transporteur ›</a>`:""}</dd></dl>
+  <dl class="kv xkv"><dt>Cliente</dt><dd>${esc(v.client||"")}${v.email?"<br>"+esc(v.email):""}${v.telephone?"<br>"+esc(v.telephone):""}</dd><dt>Adresse de livraison</dt><dd>${esc([v.adresse,v.complement,v.ville].filter(Boolean).join(", ")||"—")}</dd><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Montant</dt><dd>${eur(venteTotal(v))} · reste ${eur(venteReste(v))}</dd><dt>Transporteur</dt><dd>${esc(v.transporteur||"—")}${v.numeroSuivi?" · "+esc(v.numeroSuivi):""}${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<br><a class="noprint" href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Suivi du transporteur ›</a>`:""}</dd></dl>
   <h2 class="ah2">Chronologie</h2>
   <table class="vt lt"><tbody>${ev.map(x=>`<tr><td><b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join("")}</tbody></table>
   <h2 class="ah2">Photos du protocole</h2>
@@ -4374,7 +4377,7 @@ function pLitiges(){return""}
 function etapeVente(v){return v.etape||"À préparer"}
 function aExpedier(v){const p=prod(v.produitId);return dansCA(v)&&!(p&&isPrestation(p))&&["À préparer","Préparée"].includes(etapeVente(v))}
 async function mailExpedition(v){
-  const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];const url=suiviUrl(v.transporteur,v.numeroSuivi);
+  const prenom=salut(v.client);const url=suiviUrl(v.transporteur,v.numeroSuivi);
   const text=`Bonjour ${prenom},\n\nBonne nouvelle : votre commande EUGCEO${v.numero?" ("+v.numero+")":""} est en route !\n\n${v.designation?"Création : "+v.designation+"\n":""}Transporteur : ${v.transporteur||""}\nNuméro de suivi : ${v.numeroSuivi||""}${url?"\nSuivre votre colis : "+url:""}\n\nÀ réception, prenez quelques minutes pour lire nos conseils d'entretien : https://eugceo.fr/#/entretien\n\nMerci pour votre confiance,\nEUGCEO`;
   await sendMail({to:v.email,subject:"EUGCEO · Votre commande est en route",text});
 }
@@ -4429,7 +4432,7 @@ async function factMail(b){
   try{let file=FPDF.file&&FPDF.key===factCle(v)?FPDF.file:null;if(!file){const pr=factPreparer();file=pr?await pr:null}if(!file){const pdf=await facturePdf();file=new File([pdf.output("blob")],nomFacture(v),{type:"application/pdf"})}
     const content=await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]);fr.onerror=()=>ko(fr.error);fr.readAsDataURL(file)});
     const tot=venteTotal(v);const paid=v.statut==="Payée";const reste=paid?0:Math.max(0,r2(tot-(v.avanceType&&v.avanceType!=="Aucune"?n(v.avanceMontant):0)));
-    const prenom=String(v.client||"").replace(/^\s*\[test\]\s*/i,"").split(" ")[0];
+    const prenom=salut(v.client);
     const s0=soc();const lien=v.payToken&&factAPayer(v)?PAY_SITE+v.payToken:"";
     const text=`Bonjour ${prenom},\n\nVous trouverez ci-joint votre facture n° ${v.numero||""} d'un montant de ${eur(tot)}.${paid?"\nElle est entièrement réglée, merci.":reste?"\nReste à payer : "+eur(reste)+"."+(lien?"\n\nPour régler par carte : "+lien:"")+(s0.iban&&v.statut==="En attente de paiement"?"\nPar virement : IBAN "+ibanEspaces(s0.iban)+(s0.bic?", BIC "+s0.bic:"")+", référence "+(v.numero||""):""):""}\n\nMerci pour votre confiance,\nEUGCEO`;
     await sendMail({to:v.email,subject:"EUGCEO · Votre facture "+(v.numero||""),text,attachments:[{filename:nomFacture(v),content}]});
