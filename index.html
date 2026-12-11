@@ -4526,6 +4526,7 @@ async function startData(session){
   db=dbAdapter;assets=storageAdapter;canWrite=true;dbState="ok";render();
   if(started)return;started=true;
   coffreEtat();
+  {const qv=()=>sb.functions.invoke("qonto-webhook",{body:{verifier:true}}).catch(()=>{});setTimeout(qv,5000);setInterval(qv,600000)}
   for(const col of COLS){
     db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded.add(col);render();if(col==="produits")syncPlanchers()},()=>{toast("Données momentanément indisponibles");render()});
   }

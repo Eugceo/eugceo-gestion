@@ -71,6 +71,48 @@ async function stripeSession(params: any) {
 const DOM = ["GP", "MQ", "GF", "RE", "YT"];
 const fr = (x: number) => x.toFixed(2).replace(".", ",");
 
+// --- connexion Qonto : OAuth (prioritaire) ou ancienne clé API, renvoie l'en-tête Authorization ---
+async function qontoAuth(admin: any): Promise<{ h: string; oauth: boolean } | null> {
+  const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
+  const d: any = data?.data;
+  if (d?.access_token || d?.refresh_token) {
+    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > 60000) return { h: `Bearer ${d.access_token}`, oauth: true };
+    if (d.refresh_token) {
+      const r = await fetch("https://oauth.qonto.com/oauth2/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: d.refresh_token, client_id: (Deno.env.get("QONTO_CLIENT_ID") || "").trim(), client_secret: (Deno.env.get("QONTO_CLIENT_SECRET") || "").trim() }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const nd = { ...d, access_token: j.access_token, refresh_token: j.refresh_token || d.refresh_token, expires_at: new Date(Date.now() + (j.expires_in || 3600) * 1000).toISOString(), majLe: new Date().toISOString() };
+        await admin.from("integrations").upsert({ id: "qonto", data: nd, updated_at: new Date().toISOString() });
+        return { h: `Bearer ${j.access_token}`, oauth: true };
+      }
+      console.error("refresh", r.status, (await r.text()).slice(0, 200));
+    }
+  }
+  const login = (Deno.env.get("QONTO_LOGIN") || "").trim(), secret = (Deno.env.get("QONTO_SECRET_KEY") || "").trim();
+  if (login && secret) return { h: `${login}:${secret}`, oauth: false };
+  return null;
+}
+
+// lien de paiement Qonto (si Qonto est connecté à l'app) ; sinon null et on passe par Stripe
+async function qontoLien(admin: any, titre: string, montant: number): Promise<{ id: string; url: string; expire: string } | null> {
+  const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
+  if (!data?.data?.refresh_token) return null;
+  const A = await qontoAuth(admin);
+  if (!A || !A.oauth) return null;
+  const r = await fetch("https://thirdparty.qonto.com/v2/payment_links", {
+    method: "POST",
+    headers: { Authorization: A.h, "Content-Type": "application/json", Accept: "application/json", "X-Qonto-Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ payment_link: { potential_payment_methods: ["credit_card", "apple_pay"], reusable: false,
+      items: [{ title: titre.slice(0, 120), quantity: 1, unit_price: { value: montant.toFixed(2), currency: "EUR" }, vat_rate: "0", type: "good" }] } }),
+  });
+  if (!r.ok) { console.error("qonto lien", r.status, (await r.text()).slice(0, 300)); return null; }
+  const pl = (await r.json())?.payment_link;
+  return pl?.url ? { id: pl.id, url: pl.url, expire: pl.expiration_date || "" } : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors(req) });
@@ -422,6 +464,12 @@ Deno.serve(async (req: Request) => {
         metadata: { type: "devis" },
         payment_intent_data: { description: `Acompte devis ${d.data.numero}` },
       };
+      const ql = b?.via === "stripe" ? null : await qontoLien(admin, `Acompte · devis ${d.data.numero}`, ac);
+      if (ql) {
+        await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "devis", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", devisId: d.id, numero: d.data.numero,
+          client: { nom: d.data.client, email: d.data.email || "", telephone: d.data.telephone || "" }, total: ac, creeLe: new Date().toISOString(), test: false } });
+        return json(req, { url: ql.url });
+      }
       if (EMAIL.test(d.data.email || "")) params.customer_email = d.data.email;
       const s = await stripeSession(params);
       await admin.from("paiements").insert({
@@ -488,6 +536,14 @@ Deno.serve(async (req: Request) => {
         metadata: { type: "solde" },
         payment_intent_data: { description: `Facture ${d.numero || ""}` },
       };
+      {
+        const ql = b?.via === "stripe" ? null : await qontoLien(admin, `${av > 0 ? "Reste à payer" : "Règlement"} · ${d.designation || "facture"}${d.numero ? " · facture " + d.numero : ""}`, reste);
+        if (ql) {
+          await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "solde", origine: "facture", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", venteId: v.id, numero: d.numero || "",
+            client: { nom: d.client, email: d.email || "", telephone: d.telephone || "" }, total: reste, creeLe: new Date().toISOString(), test: false } });
+          return json(req, { url: ql.url });
+        }
+      }
       if (EMAIL.test(d.email || "")) params.customer_email = d.email;
       const s = await stripeSession(params);
       await admin.from("paiements").insert({
@@ -563,6 +619,14 @@ Deno.serve(async (req: Request) => {
         metadata: { type: "solde" },
         payment_intent_data: { description: `Solde ${d.numero || ""}` },
       };
+      {
+        const ql = b?.via === "stripe" ? null : await qontoLien(admin, `Solde · ${d.designation || "commande"}${d.numero ? " · facture " + d.numero : ""}`, reste);
+        if (ql) {
+          await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "solde", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", venteId: v.id, numero: d.numero || "",
+            client: { nom: d.client, email: d.email || "", telephone: d.telephone || "" }, total: reste, creeLe: new Date().toISOString(), test: false } });
+          return json(req, { url: ql.url, montant: reste, expire: ql.expire });
+        }
+      }
       if (EMAIL.test(d.email || "")) params.customer_email = d.email;
       const s = await stripeSession(params);
       await admin.from("paiements").insert({

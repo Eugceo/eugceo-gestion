@@ -1,0 +1,253 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const num = (v: unknown) => {
+  const x = Number(String(v ?? "").replace(",", "."));
+  return isFinite(x) ? x : 0;
+};
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const eur = (x: number) => x.toFixed(2).replace(".", ",") + " €";
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(
+    new Date(),
+  );
+
+function eq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+const esc = (s: string) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (
+      c,
+    ) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[c]!),
+  );
+async function mail(to: string, subject: string, text: string) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (!key || !to) return;
+  const html =
+    `<!doctype html><html><body style="margin:0;padding:24px;background:#fff"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:600px">${
+      esc(text).replace(/\n/g, "<br>")
+    }</div><div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="https://eugceo.fr/img/signature-mail.png" width="560" alt="EUGCEO · La Maison · 07 82 16 12 80 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div></body></html>`;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "EUGCEO <contact@eugceo.fr>",
+      to: [to],
+      subject,
+      text: text +
+        "\n\n--\nEUGCEO · La Maison\n07 82 16 12 80 · contact@eugceo.fr · eugceo.fr",
+      html,
+      reply_to: "contact@eugceo.fr",
+    }),
+  });
+  if (!r.ok) console.error("mail", r.status, (await r.text()).slice(0, 300));
+}
+
+// --- connexion Qonto : OAuth (prioritaire) ou ancienne clé API, renvoie l'en-tête Authorization ---
+async function qontoAuth(admin: any): Promise<{ h: string; oauth: boolean } | null> {
+  const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
+  const d: any = data?.data;
+  if (d?.access_token || d?.refresh_token) {
+    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > 60000) return { h: `Bearer ${d.access_token}`, oauth: true };
+    if (d.refresh_token) {
+      const r = await fetch("https://oauth.qonto.com/oauth2/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: d.refresh_token, client_id: (Deno.env.get("QONTO_CLIENT_ID") || "").trim(), client_secret: (Deno.env.get("QONTO_CLIENT_SECRET") || "").trim() }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const nd = { ...d, access_token: j.access_token, refresh_token: j.refresh_token || d.refresh_token, expires_at: new Date(Date.now() + (j.expires_in || 3600) * 1000).toISOString(), majLe: new Date().toISOString() };
+        await admin.from("integrations").upsert({ id: "qonto", data: nd, updated_at: new Date().toISOString() });
+        return { h: `Bearer ${j.access_token}`, oauth: true };
+      }
+      console.error("refresh", r.status, (await r.text()).slice(0, 200));
+    }
+  }
+  const login = (Deno.env.get("QONTO_LOGIN") || "").trim(), secret = (Deno.env.get("QONTO_SECRET_KEY") || "").trim();
+  if (login && secret) return { h: `${login}:${secret}`, oauth: false };
+  return null;
+}
+
+// Reçoit les notifications Qonto (liens de paiement). Signature vérifiée avec le secret de l'abonnement.
+async function hmacHex2(secret: string, msg: string) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
+  const u = new Uint8Array(sig);
+  return { hex: [...u].map((b) => b.toString(16).padStart(2, "0")).join(""), b64: btoa(String.fromCharCode(...u)) };
+}
+
+async function traiter(admin: any, linkId: string) {
+  const paiementId = "qonto_" + linkId;
+  const { data: row } = await admin.from("paiements").select("id,data").eq("id", paiementId).maybeSingle();
+  if (!row) return;
+  const P: any = row.data;
+  if (P.statut === "payé") return;
+  // on relit le lien chez Qonto : on ne se fie pas seulement à la notification
+  const A = await qontoAuth(admin);
+  if (!A) return;
+  const r = await fetch(`https://thirdparty.qonto.com/v2/payment_links/${linkId}`, { headers: { Authorization: A.h, Accept: "application/json" } });
+  if (!r.ok) { console.error("lien", r.status, (await r.text()).slice(0, 200)); return; }
+  const pl = (await r.json())?.payment_link || {};
+  if (pl.status !== "paid") {
+    if (["expired", "canceled"].includes(pl.status) && P.statut === "en_attente") await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: new Date().toISOString() }).eq("id", paiementId);
+    return;
+  }
+  const { data: lock } = await admin.from("paiements").update({
+    data: { ...P, statut: "payé", payeLe: new Date().toISOString(), montantRecu: num(pl.amount?.value) },
+    updated_at: new Date().toISOString(),
+  }).eq("id", paiementId).eq("data->>statut", "en_attente").select("id");
+  if (!lock || !lock.length) return;
+  const nom = P.client?.nom || "Cliente";
+  const email = P.client?.email || "";
+  const tel = P.client?.telephone || "";
+  const now = new Date().toISOString(), d0 = today();
+  const prenom = String(P.client?.nom || "").split(" ")[0];
+  if (P.type === "devis") {
+    const { data: dv } = await admin.from("devis").select("id,data").eq(
+      "id",
+      P.devisId,
+    ).maybeSingle();
+    if (dv) {
+      await admin.from("devis").update({
+        data: {
+          ...dv.data,
+          acomptePaye: { montant: P.total, le: now, paiementId: paiementId },
+        },
+        updated_at: now,
+      }).eq("id", dv.id);
+    }
+    await admin.from("demandes").insert({
+      id: crypto.randomUUID(),
+      data: {
+        type: "paiement",
+        nom,
+        email,
+        telephone: tel,
+        statut: "Nouvelle",
+        envoyeLe: now,
+        paiementId: paiementId,
+        devisId: P.devisId,
+        montant: P.total,
+        message: `Acompte du devis ${P.numero} payé en ligne : ${eur(P.total)}`,
+      },
+    });
+    await mail(
+      email,
+      `EUGCEO · Acompte reçu pour le devis ${P.numero}`,
+      `Bonjour ${prenom},\n\nNous avons bien reçu votre acompte de ${
+        eur(P.total)
+      } pour le devis ${P.numero}, merci ! Votre commande est confirmée.\n\nPour rappel, votre commande vous sera expédiée une fois le solde réglé. Nous vous enverrons votre facture avec le lien de paiement dès qu'elle sera prête.\n\nMerci pour votre confiance et à très vite,\nEUGCEO`,
+    );
+    await mail(
+      "contact@eugceo.fr",
+      `Acompte payé · devis ${P.numero} · ${eur(P.total)}`,
+      `${nom} a payé l'acompte du devis ${P.numero} (${
+        eur(P.total)
+      }).\nPense à créer la vente depuis le devis dans l'app.`,
+    );
+    return;
+  }
+  if (P.type === "solde") {
+    const { data: v } = await admin.from("ventes").select("id,data").eq(
+      "id",
+      P.venteId,
+    ).maybeSingle();
+    if (v) {
+      await admin.from("ventes").update({
+        data: {
+          ...v.data,
+          statut: "Payée",
+          dateEncaissement: d0,
+          paiement: "Carte bancaire",
+          modifieLe: now,
+          soldePaiementId: paiementId,
+        },
+        updated_at: now,
+      }).eq("id", v.id);
+    }
+    await admin.from("demandes").insert({
+      id: crypto.randomUUID(),
+      data: {
+        type: "paiement",
+        nom,
+        email,
+        telephone: tel,
+        statut: "Nouvelle",
+        envoyeLe: now,
+        paiementId: paiementId,
+        montant: P.total,
+        message: P.origine === "facture"
+          ? `Facture réglée en ligne : ${eur(P.total)}${P.numero ? " (facture " + P.numero + ")" : ""}.`
+          : `Solde payé en ligne : ${eur(P.total)}${
+            P.numero ? " (facture " + P.numero + ")" : ""
+          }. La création peut être expédiée.`,
+      },
+    });
+    await mail(
+      email,
+      P.origine === "facture" ? "EUGCEO · Paiement reçu" : "EUGCEO · Solde reçu",
+      P.origine === "facture"
+        ? `Bonjour ${prenom},\n\nNous avons bien reçu votre paiement de ${eur(P.total)}${P.numero ? " pour la facture " + P.numero : ""}. Merci !\n\nÀ très vite,\nEUGCEO`
+        : `Bonjour ${prenom},\n\nNous avons bien reçu le solde de ${
+          eur(P.total)
+        }. Votre création part très vite, nous vous envoyons le suivi dès l'expédition.\n\nÀ très vite,\nEUGCEO`,
+    );
+    await mail(
+      "contact@eugceo.fr",
+      `Solde payé · ${nom} · ${eur(P.total)}`,
+      `${nom} a payé le solde (${eur(P.total)})${
+        P.numero ? ", facture " + P.numero : ""
+      }. La vente est passée en « Payée » : la création peut partir.`,
+    );
+    return;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" } });
+  if (req.method !== "POST") return new Response("ok");
+  const raw = await req.text();
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  // vérification de secours, demandée par l'app (membres) : relit les liens Qonto encore en attente
+  if (!req.headers.get("x-qonto-signature") && req.headers.get("authorization")) {
+    const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } } });
+    const { data: ok } = await user.rpc("est_membre");
+    if (ok !== true) return new Response("interdit", { status: 403 });
+    const { data: att } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").eq("data->>statut", "en_attente").limit(30);
+    let n = 0;
+    for (const p of att || []) { const pid = (p.data as any)?.qontoId; if (pid) { await traiter(admin, pid); n++; } }
+    return new Response(JSON.stringify({ ok: true, verifies: n }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+  }
+  const { data: integ } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
+  const secret = integ?.data?.webhook?.secret || "";
+  const h = req.headers.get("x-qonto-signature") || "";
+  const parts: Record<string, string> = {};
+  for (const p of h.split(",")) { const k = p.indexOf("="); if (k > 0) parts[p.slice(0, k).trim()] = p.slice(k + 1).trim(); }
+  const t = parts.t, v1 = parts.v1;
+  if (!secret || !t || !v1 || Math.abs(Date.now() / 1000 - Number(t)) > 300) return new Response("signature", { status: 400 });
+  const exp = await hmacHex2(secret, `${t}.${raw}`);
+  if (!eq(exp.hex, v1) && !eq(exp.b64, v1)) { console.error("signature refusée"); return new Response("signature", { status: 400 }); }
+  let ev: any = {};
+  try { ev = JSON.parse(raw); } catch { return new Response("ok"); }
+  const id = ev?.data?.payment_link_id;
+  if (ev?.type === "v1/payment-links" && id) {
+    // réponse immédiate à Qonto (moins d'une seconde), traitement juste après
+    // @ts-ignore EdgeRuntime existe sur Supabase
+    EdgeRuntime.waitUntil(traiter(admin, String(id)).catch((e) => console.error("traiter", String(e))));
+  }
+  return new Response("ok");
+});
