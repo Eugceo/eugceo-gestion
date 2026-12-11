@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
   for (const a of atts) {
     const filename = String(a?.filename || "");
     const content = String(a?.content || "");
-    if (!/^[\w.\-]{1,80}\.pdf$/i.test(filename) || !/^[A-Za-z0-9+/=]+$/.test(content)) return json(req, { error: "piece_jointe" }, 400);
+    if (!/^[\w.\-]{1,80}\.(pdf|jpe?g|png)$/i.test(filename) || !/^[A-Za-z0-9+/=]+$/.test(content)) return json(req, { error: "piece_jointe" }, 400);
     taille += content.length;
     attachments.push({ filename, content });
   }
