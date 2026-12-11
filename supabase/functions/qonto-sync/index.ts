@@ -76,15 +76,20 @@ Deno.serve(async (req: Request) => {
   const { data: exist } = await admin.from("banque").select("id,data");
   const old = new Map((exist || []).map((r: any) => [r.id, r.data]));
   let nb = 0, nouveaux = 0;
-  for (const c of comptes) {
+  const attente = new Set<string>();
+  let attOk = true;
+  for (const c of comptes) for (const mode of ["definitives", "attente"]) {
     let page = 1;
     while (page && page <= 100) {
-      const q = new URLSearchParams({ bank_account_id: c.id, settled_at_from: from, per_page: "100", page: String(page), sort_by: "settled_at:desc" });
+      const q = mode === "definitives"
+        ? new URLSearchParams({ bank_account_id: c.id, settled_at_from: from, per_page: "100", page: String(page), sort_by: "settled_at:desc" })
+        : new URLSearchParams({ bank_account_id: c.id, "status[]": "pending", per_page: "100", page: String(page) });
       const rt = await fetch(`${API}/transactions?${q}`, { headers: H });
-      if (!rt.ok) { console.error("tx", rt.status, (await rt.text()).slice(0, 300)); return json(req, { error: "qonto_indisponible" }, 502); }
+      if (!rt.ok) { console.error("tx", mode, rt.status, (await rt.text()).slice(0, 300)); if (mode === "attente") { attOk = false; break; } return json(req, { error: "qonto_indisponible" }, 502); }
       const j = await rt.json();
-      const rows = (j.transactions || []).map((t: any) => {
+      const rows = (j.transactions || []).filter((t: any) => mode === "definitives" || t.status === "pending").map((t: any) => {
         const o: any = old.get(t.id) || {};
+        if (mode === "attente") attente.add(t.id);
         if (!old.has(t.id)) nouveaux++;
         const m = Number(t.amount ?? 0) * (t.side === "debit" ? -1 : 1);
         return { id: t.id, updated_at: new Date().toISOString(), data: {
@@ -93,11 +98,20 @@ Deno.serve(async (req: Request) => {
           type: t.operation_type || "", compte: c.nom, compteId: c.id, numero: t.transaction_id || "",
           justif: Array.isArray(t.attachment_ids) && t.attachment_ids.length > 0, justifRequis: !!t.attachment_required,
           categorie: t.cashflow_category?.name || "", solde: t.settled_balance ?? null,
+          enAttente: t.status === "pending",
         } };
       });
       if (rows.length) { const { error } = await admin.from("banque").upsert(rows); if (error) { console.error("upsert", error.message); return json(req, { error: "enregistrement" }, 500); } }
       nb += rows.length;
       page = j.meta?.next_page || 0;
+    }
+  }
+  // opérations « en attente » qui ont disparu chez Qonto (paiement refusé ou annulé) : on les retire si elles ne sont associées à rien
+  for (const [id, d] of old) {
+    const x: any = d;
+    if (attOk && x?.enAttente && !attente.has(id)) {
+      const { data: cur } = await admin.from("banque").select("data").eq("id", id).maybeSingle();
+      if (cur?.data?.enAttente && !cur.data.lien) await admin.from("banque").delete().eq("id", id);
     }
   }
   const solde = Math.round(comptes.reduce((s: number, c: any) => s + c.solde, 0) * 100) / 100;

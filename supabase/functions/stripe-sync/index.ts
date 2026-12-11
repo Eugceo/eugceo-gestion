@@ -19,6 +19,9 @@ function json(req: Request, body: unknown, status = 200) {
 }
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const jour = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
+// types d'opérations Stripe : paiements, et frais facturés à part (Radar, etc.)
+const PAIE = ["charge", "payment"];
+const FRAIS = ["stripe_fee", "tax_fee", "application_fee", "network_cost", "stripe_fx_fee"];
 const DEPUIS = Math.floor(new Date("2026-10-01T00:00:00Z").getTime() / 1000);
 
 Deno.serve(async (req: Request) => {
@@ -147,7 +150,7 @@ Deno.serve(async (req: Request) => {
       for (const t of bts) lignes.push(await ligne(t));
       rows.push({ id: p.id, updated_at: new Date().toISOString(), data: {
         ...(o || {}), montant: r2(p.amount / 100), arrivee: jour(p.arrival_date), creeLe: jour(p.created), statutStripe: p.status, statut: stat[p.status] || p.status,
-        manuel: !p.automatic, approx, lignes, brut: r2(lignes.reduce((a, l) => a + l.brut, 0)), frais: r2(lignes.reduce((a, l) => a + l.frais, 0)),
+        manuel: !p.automatic, approx, lignes, brut: r2(lignes.filter((l) => PAIE.includes(l.type)).reduce((a, l) => a + l.brut, 0)), frais: r2(lignes.reduce((a, l) => a + l.frais + (FRAIS.includes(l.type) ? -l.net : 0), 0)),
       } });
     }
     if (rows.length) { const { error } = await admin.from("stripe").upsert(rows); if (error) { console.error(error.message); return json(req, { error: "enregistrement" }, 500); } }
