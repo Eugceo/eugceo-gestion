@@ -1266,7 +1266,7 @@ function vVentes(){
   ${loadingOr("ventes",rows?`<table class="vt"><thead><tr><th>Cliente</th><th>N°</th><th>Date</th><th class="r">Total</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">${q?"Aucune vente ne correspond.":"Rien ici."}</div>`)}
   ${moreLinks([['data-act="page" data-p="factures"',"Factures"],['data-act="page" data-p="demandes"',"Demandes du site",nDem],['data-act="page" data-p="ambassadrices"',"Ambassadrices"]])}`;
 }
-function venteStatut(v){if(v.statut==="Payée")return["Payée","ok"];if(v.statut==="En attente de paiement")return venteEncaisse(v)>0?["Acompte reçu","warn"]:["À régler","bad"];return[v.statut||"",""]}
+function venteStatut(v){if(v.statut==="Payée")return["Payée","ok"];if(v.statut==="En attente de paiement"&&v.paiementEnCours)return["Paiement en cours","warn"];if(v.statut==="En attente de paiement")return venteEncaisse(v)>0?["Acompte reçu","warn"]:["À régler","bad"];return[v.statut||"",""]}
 /* ---------- deux versions : téléphone (terrain) / ordinateur (bureau) ---------- */
 const BUREAU=()=>window.matchMedia("(min-width:1024px)").matches;
 {let was=null;window.addEventListener("resize",()=>{const b=BUREAU();if(was!==null&&b!==was&&typeof render==="function")render();was=b});window.addEventListener("load",()=>{was=BUREAU()})}
@@ -1396,7 +1396,7 @@ async function bqSync(b){if(b){b.disabled=true;b.textContent="Synchronisation…
 function ficheHtml(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const p=prod(v.produitId);const s2=venteStatut(v);const E=encaissements(v);const q=Math.max(1,n(v.quantite)||1);
   const dl=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
   return`<div class="wrap fiche">
-   <div class="fh"><span class="chip ${s2[1]}">${s2[0]}</span><span class="note">${dl(v.date)}</span></div>
+   <div class="fh"><span class="chip ${s2[1]}">${s2[0]}</span><span class="note">${dl(v.date)}</span></div>${v.statut==="En attente de paiement"&&v.paiementEnCours?`<div class="banner warn">Paiement de ${eurC(n(v.paiementEnCours.montant))} en cours chez Qonto depuis le ${new Date(v.paiementEnCours.le).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}. Vous pouvez lancer la préparation ; attendez « Payée » pour expédier.</div>`:""}
    <dl class="kv"><dt>Cliente</dt><dd>${esc(v.client||"")}</dd>${v.telephone?`<dt>Téléphone</dt><dd>${esc(v.telephone)}</dd>`:""}${p&&!isPrestation(p)?`<dt>Livraison</dt><dd>${esc(etapeVente(v))}</dd>`:""}${v.numeroSuivi?`<dt>Suivi</dt><dd>${esc(v.transporteur||"")} ${esc(v.numeroSuivi)}</dd>`:""}</dl>
    <table class="vt fl"><thead><tr><th>Article</th><th class="r">Qté</th><th class="r">Prix</th></tr></thead><tbody>
     <tr><td><b>${esc(v.designation||(p?designation(p):""))}</b>${Array.isArray(v.lotItems)&&v.lotItems.length?`<small>Composé de : ${v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+esc(pp?pp.code:"")}).join(", ")}</small>`:""}</td><td class="r">${q}</td><td class="r num">${eurC(venteBrut(v))}</td></tr>
@@ -3752,7 +3752,7 @@ function addDays(s,k){const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+k);r
 function devisTotal(d){return r2((d.lignes||[]).reduce((t,l)=>t+n(l.qte||1)*n(l.prix),0)-n(d.remise)+n(d.port))}
 function devisLien(d){return SITE_URL+"/#/devis/"+encodeURIComponent(d.token||"")}
 function devisExpire(d){return d.statut==="Envoyé"&&d.validite&&d.validite<today()}
-function devisChip(d){if(devisExpire(d))return`<span class="chip bad">expiré</span>`;const c={Brouillon:"",Envoyé:"warn",Accepté:"ok",Refusé:"bad",Annulé:"bad"}[d.statut||"Brouillon"];return`<span class="chip ${c}">${esc((d.statut||"Brouillon").toLowerCase())}</span>`}
+function devisChip(d){if(d.paiementEnCours&&!d.acomptePaye)return`<span class="chip warn">paiement en cours</span>`;if(devisExpire(d))return`<span class="chip bad">expiré</span>`;const c={Brouillon:"",Envoyé:"warn",Accepté:"ok",Refusé:"bad",Annulé:"bad"}[d.statut||"Brouillon"];return`<span class="chip ${c}">${esc((d.statut||"Brouillon").toLowerCase())}</span>`}
 function newToken(){const a=new Uint8Array(18);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function prestaNom(p){return String(p.modele||designation(p)||p.code||"Prestation").replace(/\s*\(prestation\)\s*$/i,"")}
 function prestaPrix(p){try{if(isPose(p))return n(posePrix(poseType(p)));if(isRemise(p))return n(S.reglages.remisePrix)}catch(_){}return prixRemise(p)||prixBaseDe(p)||0}
@@ -3820,7 +3820,8 @@ function pDevis(id){
   const s=soc();const tot=devisTotal(d);const tvaLine=s.tva==="Oui"?"":"TVA non applicable, article 293 B du CGI";const w=db&&canWrite;
   return`<div class="noprint" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="linkbtn back" data-act="page" data-p="devis">‹ Retour</button>${devisChip(d)}</div>
-    ${d.statut==="Accepté"?`<p class="note">Accepté le ${dfr((d.accepteLe||"").slice(0,10))}${d.acceptePar?" par "+esc(d.acceptePar):""}.${d.acomptePaye?` Acompte de ${eur(n(d.acomptePaye.montant))} payé en ligne le ${dfr(String(d.acomptePaye.le).slice(0,10))}.`:n(d.acompte)?" Acompte pas encore payé.":""}</p>`:""}
+    ${d.statut==="Accepté"?`<p class="note">Accepté le ${dfr((d.accepteLe||"").slice(0,10))}${d.acceptePar?" par "+esc(d.acceptePar):""}.${d.acomptePaye?` Acompte de ${eur(n(d.acomptePaye.montant))} payé en ligne le ${dfr(String(d.acomptePaye.le).slice(0,10))}.`:d.paiementEnCours?"":n(d.acompte)?" Acompte pas encore payé.":""}</p>`:""}
+    ${d.paiementEnCours&&!d.acomptePaye?`<div class="banner warn">Paiement de ${eur(n(d.paiementEnCours.montant))} en cours chez Qonto depuis le ${new Date(d.paiementEnCours.le).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}. Vous pouvez lancer la préparation ; l'acompte sera confirmé dès que Qonto le valide.</div>`:""}
     <div class="actions2">
      ${w&&!["Accepté","Refusé","Annulé"].includes(d.statut)?`<button class="btn" data-act="dv-send" data-id="${esc(d.id)}">${d.statut==="Envoyé"?"Renvoyer le lien":"Envoyer à la cliente"}</button>`:""}
      ${w&&d.statut==="Accepté"&&!d.venteId?`<button class="btn" data-act="dv-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}
@@ -4298,7 +4299,7 @@ function pExpedition(id){
   </div></section>`};
   return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
   <div class="ph"><div><h1 class="pt">Expédition</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numFacture||"—")}</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost phb" data-act="page" data-p="facture" data-id="${esc(v.id)}">Voir la facture</button><button class="btn ghost phb" data-act="page" data-p="litige" data-id="${esc(v.id)}">${litDe(v)?"Dossier litige":"Dossier de preuves / litige"}</button></span></div>${litDe(v)&&litDe(v).statut!=="Résolu"?`<div class="banner">Litige ouvert : ${esc(litDe(v).motif||"")}. <button class="alnk" data-act="page" data-p="litige" data-id="${esc(v.id)}">Ouvrir le dossier ›</button></div>`:""}
-  ${r&&!fait?`<div class="banner warn">Le solde n'est pas réglé : <b>${eur(r)}</b> restent à payer. Les commandes ne partent qu'une fois le solde payé.</div>`:""}
+  ${r&&!fait&&v.paiementEnCours?`<div class="banner warn">Le paiement du solde est en cours chez Qonto, pas encore validé. Préparez la commande, mais attendez « Payée » pour l'envoyer.</div>`:r&&!fait?`<div class="banner warn">Le solde n'est pas réglé : <b>${eur(r)}</b> restent à payer. Les commandes ne partent qu'une fois le solde payé.</div>`:""}
   <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Livrer à</dt><dd>${esc(v.client||"")}${v.adresse?"<br>"+esc(v.adresse):""}${v.complement?"<br>"+esc(v.complement):""}${v.ville?"<br>"+esc(v.ville):""}${!v.adresse&&!v.ville?` <span class="chip warn">adresse manquante</span>`:""}</dd><dt>E-mail</dt><dd>${v.email?esc(v.email):`<span class="chip warn">manquant : pas d'e-mail de suivi</span>`}</dd></dl>
   ${EXPE.map(([k,t,s],i)=>step(k,t,s,i+1)).join("")}
   <section class="xstep${fait?" ok":""}"><div class="xn">${fait?"✓":4}</div><div class="xb"><b>Expédition confirmée</b>

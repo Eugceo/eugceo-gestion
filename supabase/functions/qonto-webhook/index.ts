@@ -98,6 +98,16 @@ async function hmacHex2(secret: string, msg: string) {
   return { hex: [...u].map((b) => b.toString(16).padStart(2, "0")).join(""), b64: btoa(String.fromCharCode(...u)) };
 }
 
+// note « paiement en cours » sur le devis ou la vente concernée (null pour l'effacer)
+async function marquerCible(admin: any, P: any, info: any) {
+  const col = P.type === "devis" ? "devis" : P.type === "solde" ? "ventes" : "";
+  const id = P.type === "devis" ? P.devisId : P.venteId;
+  if (!col || !id) return;
+  const { data: r } = await admin.from(col).select("id,data").eq("id", id).maybeSingle();
+  if (!r) return;
+  await admin.from(col).update({ data: { ...r.data, paiementEnCours: info }, updated_at: new Date().toISOString() }).eq("id", id);
+}
+
 async function traiter(admin: any, linkId: string) {
   const paiementId = "qonto_" + linkId;
   const { data: row } = await admin.from("paiements").select("id,data").eq("id", paiementId).maybeSingle();
@@ -111,13 +121,34 @@ async function traiter(admin: any, linkId: string) {
   if (!r.ok) { console.error("lien", r.status, (await r.text()).slice(0, 200)); return; }
   const pl = (await r.json())?.payment_link || {};
   if (pl.status !== "paid") {
-    if (["expired", "canceled"].includes(pl.status) && P.statut === "en_attente") await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: new Date().toISOString() }).eq("id", paiementId);
+    const now0 = new Date().toISOString();
+    if (pl.status === "processing" && P.statut === "en_attente") {
+      // paiement en cours chez Qonto : on prévient pour lancer la préparation (pas encore encaissé)
+      const { data: lk } = await admin.from("paiements").update({ data: { ...P, statut: "en_cours", enCoursLe: now0 }, updated_at: now0 }).eq("id", paiementId).eq("data->>statut", "en_attente").select("id");
+      if (!lk || !lk.length) return;
+      await marquerCible(admin, P, { montant: num(pl.amount?.value) || P.total, le: now0, paiementId });
+      const quoi = P.type === "devis" ? `l'acompte du devis ${P.numero}` : `le ${P.origine === "facture" ? "règlement" : "solde"}${P.numero ? " (facture " + P.numero + ")" : ""}`;
+      await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom: P.client?.nom || "Cliente", email: P.client?.email || "", telephone: P.client?.telephone || "", statut: "Nouvelle", envoyeLe: now0, paiementId, devisId: P.devisId, montant: P.total, message: `Paiement en cours chez Qonto pour ${quoi} : ${eur(P.total)}. Vous pouvez lancer la préparation. Attendez la confirmation « payé » pour expédier.` } });
+      await mail("contact@eugceo.fr", `Paiement en cours · ${P.client?.nom || "Cliente"} · ${eur(P.total)}`, `${P.client?.nom || "Une cliente"} est en train de payer ${quoi} (${eur(P.total)}) par Qonto.\n\nLe paiement n'est pas encore validé : vous pouvez lancer la préparation, mais attendez la confirmation « payé » pour expédier.`);
+      return;
+    }
+    if (P.statut === "en_cours" && pl.status === "open") {
+      // le paiement n'a pas abouti : le lien est de nouveau ouvert
+      await admin.from("paiements").update({ data: { ...P, statut: "en_attente", enCoursLe: null }, updated_at: now0 }).eq("id", paiementId).eq("data->>statut", "en_cours");
+      await marquerCible(admin, P, null);
+      await mail("contact@eugceo.fr", `Paiement non abouti · ${P.client?.nom || "Cliente"} · ${eur(P.total)}`, `Le paiement en cours de ${P.client?.nom || "la cliente"} (${eur(P.total)}) n'a pas abouti chez Qonto. Le lien de paiement est de nouveau ouvert.`);
+      return;
+    }
+    if (["expired", "canceled"].includes(pl.status) && ["en_attente", "en_cours"].includes(P.statut)) {
+      await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: now0 }).eq("id", paiementId);
+      if (P.statut === "en_cours") await marquerCible(admin, P, null);
+    }
     return;
   }
   const { data: lock } = await admin.from("paiements").update({
     data: { ...P, statut: "payé", payeLe: new Date().toISOString(), montantRecu: num(pl.amount?.value) },
     updated_at: new Date().toISOString(),
-  }).eq("id", paiementId).eq("data->>statut", "en_attente").select("id");
+  }).eq("id", paiementId).in("data->>statut", ["en_attente", "en_cours"]).select("id");
   if (!lock || !lock.length) return;
   const nom = P.client?.nom || "Cliente";
   const email = P.client?.email || "";
@@ -134,6 +165,7 @@ async function traiter(admin: any, linkId: string) {
         data: {
           ...dv.data,
           acomptePaye: { montant: P.total, le: now, paiementId: paiementId },
+          paiementEnCours: null,
         },
         updated_at: now,
       }).eq("id", dv.id);
@@ -183,6 +215,7 @@ async function traiter(admin: any, linkId: string) {
           paiement: "Carte bancaire",
           modifieLe: now,
           soldePaiementId: paiementId,
+          paiementEnCours: null,
         },
         updated_at: now,
       }).eq("id", v.id);
@@ -235,7 +268,7 @@ Deno.serve(async (req: Request) => {
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } } });
     const { data: ok } = await user.rpc("est_membre");
     if (ok !== true) return new Response("interdit", { status: 403 });
-    const { data: att } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").eq("data->>statut", "en_attente").limit(30);
+    const { data: att } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").in("data->>statut", ["en_attente", "en_cours"]).limit(30);
     let n = 0;
     for (const p of att || []) { const pid = (p.data as any)?.qontoId; if (pid) { await traiter(admin, pid); n++; } }
     return new Response(JSON.stringify({ ok: true, verifies: n }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
