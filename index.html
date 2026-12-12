@@ -740,6 +740,7 @@ fieldset.immo{border:1px solid var(--hair);border-radius:12px;padding:10px 14px}
 .btn.scanbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin:2px 0 16px;padding:14px}.btn.scanbtn small{font-weight:400;font-size:12px;opacity:.75}
 input.ocr,select.ocr{background:#fbf3dc!important;border-color:#C4A046!important}.ocrmsg{margin-top:6px;color:#7a5b12}
 .psl{display:grid;grid-template-columns:1fr 90px auto;gap:6px;align-items:center}.psl .psLib{grid-column:1/2}.psl .psLib[hidden]{display:none}
+.row.dem{display:flex!important;flex-direction:column;align-items:stretch;gap:10px;grid-template-columns:none}.row.dem .docinfo{min-width:0;width:100%;display:flex;flex-direction:column;gap:4px;flex:none;justify-content:flex-start;height:auto}.row.dem .docinfo>*{overflow-wrap:anywhere}.row.dem .docctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start}.row.dem .msg{white-space:pre-line;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -3919,7 +3920,7 @@ function pDemandes(){
   if(f==="nouvelles")L2=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle");
   if(f==="traitees")L2=L2.filter(d=>d.statut==="Traitée");
   L2.sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
-  const typ={commande:"Commande",rdv:"Rendez-vous",contact:"Message",paiement:"Paiement en ligne"};
+  const typ={commande:"Commande",rdv:"Rendez-vous",contact:"Message",paiement:"Paiement en ligne",devis:"Devis"};
   return`${pageHead("Demandes reçues","Envoyées depuis le site. Réponds par e-mail ou par téléphone, puis marque la demande comme traitée.")}
   ${filterBar("demFilter",f,[["nouvelles","Nouvelles"],["traitees","Traitées"],["toutes","Toutes"]])}
   <div class="list">${L2.map(d=>{const p=d.produitId?prod(d.produitId):null;return`<div class="dem row" style="cursor:default">
@@ -3931,7 +3932,7 @@ function pDemandes(){
      ${(d.messages||[]).map(m=>`<p class="msg rep"><b>Réponse du ${new Date(m.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</b><br>${esc(m.texte)}</p>`).join("")}
      ${d.devisId?`<button type="button" class="linkbtn" style="align-self:flex-start;padding-left:0" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}</div>
     <div class="docctl">${(d.statut||"Nouvelle")==="Nouvelle"?`<span class="chip warn">nouvelle</span>`:`<span class="chip ok">${esc(d.statut)}</span>`}
-     ${db&&canWrite?`${d.email?`<button type="button" class="btn small" data-act="dem-reply" data-id="${esc(d.id)}">Répondre</button>`:""}${d.devisId?"":`<button type="button" class="btn ghost small" data-act="dem-devis" data-id="${esc(d.id)}">Faire un devis</button>`}${d.type==="commande"&&p?`<button type="button" class="btn ghost small" data-act="dem-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${(d.statut||"Nouvelle")==="Nouvelle"?`<button type="button" class="btn ghost small" data-act="dem-ok" data-id="${esc(d.id)}">Marquer traitée</button>`:`<button type="button" class="linkbtn" data-act="dem-re" data-id="${esc(d.id)}">Remettre en nouvelle</button>`}`:""}</div></div>`}).join("")||`<div class="empty">Aucune demande ${f==="nouvelles"?"nouvelle":"ici"}.</div>`}</div>
+     ${db&&canWrite?`${d.email?`<button type="button" class="btn small" data-act="dem-reply" data-id="${esc(d.id)}">Répondre</button>`:""}${d.devisId||["paiement","devis"].includes(d.type)?"":`<button type="button" class="btn ghost small" data-act="dem-devis" data-id="${esc(d.id)}">Faire un devis</button>`}${d.type==="commande"&&p?`<button type="button" class="btn ghost small" data-act="dem-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${(d.statut||"Nouvelle")==="Nouvelle"?`<button type="button" class="btn ghost small" data-act="dem-ok" data-id="${esc(d.id)}">Marquer traitée</button>`:`<button type="button" class="linkbtn" data-act="dem-re" data-id="${esc(d.id)}">Remettre en nouvelle</button>`}`:""}</div></div>`}).join("")||`<div class="empty">Aucune demande ${f==="nouvelles"?"nouvelle":"ici"}.</div>`}</div>
   <p class="note">Les demandes de plus de trois ans doivent être effacées (règle annoncée dans la page Confidentialité du site).</p>`;
 }
 async function demStatut(id,statut){try{await db.collection("demandes").doc(id).update({statut,traiteLe:new Date().toISOString()});toast(statut==="Traitée"?"Marquée traitée":"Remise en nouvelle")}catch(e){toast(dbErr(e))}}
