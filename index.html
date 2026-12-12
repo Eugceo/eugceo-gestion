@@ -737,6 +737,8 @@ fieldset.immo{border:1px solid var(--hair);border-radius:12px;padding:10px 14px}
 .scan-bar{display:flex;flex-direction:column;gap:10px;padding-top:12px}.scan-bar .seg{display:flex;gap:6px;justify-content:center}
 .scan-bar .seg button{background:#2a2a2a;color:#ddd;border:0;border-radius:20px;padding:7px 14px;font:inherit;font-size:13px}.scan-bar .seg button.on{background:#C4A046;color:#111}
 .scan-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.scan .btn.ghost{color:#fff;border-color:#555;background:transparent}.scan .btn:not(.ghost){background:#C4A046;color:#111;border-color:#C4A046}
+.btn.scanbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin:2px 0 16px;padding:14px}.btn.scanbtn small{font-weight:400;font-size:12px;opacity:.75}
+input.ocr,select.ocr{background:#fbf3dc!important;border-color:#C4A046!important}.ocrmsg{margin-top:6px;color:#7a5b12}
 </style>
 </head>
 <body>
@@ -2769,7 +2771,7 @@ async function scPdf(cnv){await loadLib("vendor/jspdf.umd.min.js",()=>window.jsp
 function scLoadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=rej;im.src=u})}
 /* renvoie un PDF scanné, la photo d'origine (si choisi ou en cas d'échec) ou null (annulé) */
 async function scanImage(file){
-  if(!file||!/^image\//.test(file.type||""))return file;
+  scanImage.last=null;if(!file||!/^image\//.test(file.type||""))return file;
   let im;try{im=await scLoadImg(file)}catch(e){return file}
   const k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight));const full=document.createElement("canvas");full.width=Math.round(im.naturalWidth*k);full.height=Math.round(im.naturalHeight*k);full.getContext("2d").drawImage(im,0,0,full.width,full.height);
   const FW=full.width,FH=full.height;let pts=[{x:FW*.08,y:FH*.08},{x:FW*.92,y:FH*.08},{x:FW*.92,y:FH*.92},{x:FW*.08,y:FH*.92}];let mode="couleur";
@@ -2792,10 +2794,64 @@ async function scanImage(file){
     okB.disabled=false;draw()}).catch(()=>{msg.textContent="Le scanner n'a pas pu se charger (connexion ?). Vous pouvez garder la photo.";});
   return await new Promise(res=>{box.addEventListener("click",async e=>{const b=e.target.closest("[data-sc]");if(!b)return;const a=b.dataset.sc;
     const fin=v=>{window.removeEventListener("resize",draw);box.remove();res(v)};
-    if(a==="annuler")return fin(null);if(a==="photo")return fin(file);
+    if(a==="annuler")return fin(null);if(a==="photo"){scanImage.last=full;return fin(file)}
     if(a==="ok"&&cv){okB.disabled=true;okB.textContent="Création du PDF…";await new Promise(r=>setTimeout(r,30));
-      try{const cnv=scWarp(cv,full,pts,mode);fin(await scPdf(cnv))}catch(err){console.warn("scan",err);msg.textContent="Le scan a échoué. Vous pouvez garder la photo.";okB.disabled=false;okB.textContent="Valider en PDF"}}})})}
+      try{const cnv=scWarp(cv,full,pts,mode);scanImage.last=cnv;fin(await scPdf(cnv))}catch(err){console.warn("scan",err);msg.textContent="Le scan a échoué. Vous pouvez garder la photo.";okB.disabled=false;okB.textContent="Valider en PDF"}}})})}
 
+/* ---------- Lecture du justificatif (gratuite, dans l'app) : préremplit la dépense ---------- */
+let TW=null;
+function ocrWorker(){if(TW)return TW;const base=new URL("vendor/tess/",location.href).href;
+  TW=loadLib("vendor/tess/tesseract.min.js",()=>window.Tesseract).then(()=>Tesseract.createWorker("fra",1,{workerPath:base+"worker.min.js",corePath:base,langPath:base+"lang",workerBlobURL:false})).then(w=>({w}));
+  TW.catch(()=>{TW=null});return TW}
+const sansAcc=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const CAT_MOTS=[[/la poste|colissimo|chronopost|mondial relay|\bups\b|\bdhl\b|boxtal|packlink|relais colis|gls\b/,"Expédition des commandes"],
+  [/douane|droits? d.import|dedouan/,"Frais de douane et d'import"],
+  [/carton|emballage|raja|papier bulle|scotch|adhesif/,"Packaging et emballages"],
+  [/colle|teinture|got2b|bold hold|lace|spray|mousse|gel\b|pinceau|bonnet|peigne/,"Produits de travail (colle, teinture…)"],
+  [/orange|\bsfr\b|bouygues|free mobile|\bfree\b|sosh|red by sfr/,"Téléphone et internet"],
+  [/ionos|github|google|apple\.com|adobe|canva|shopify|microsoft|openai|anthropic|supabase|notion|abonnement|licence/,"Site internet, logiciels, abonnements"],
+  [/sncf|ouigo|carburant|gazole|sp95|sp98|e10|essence|peage|autoroute|parking|hotel|restaurant|uber|bolt|ratp|air france|total ?energies|esso|station/,"Déplacements, hébergement, repas"],
+  [/bureau vallee|office depot|papeterie|cartouche|encre|ramette/,"Fournitures de bureau"],
+  [/vistaprint|imprim|meta platforms|facebook|instagram|tiktok|publicite|photographe/,"Publicité, photos, impressions"],
+  [/assurance|\baxa\b|maif|macif|hiscox|allianz/,"Assurances"],
+  [/infogreffe|\binpi\b|guichet unique|legalstart|greffe/,"Frais d'immatriculation et formalités"],
+  [/comptab|expert[- ]comptable|avocat|notaire|honoraire/,"Honoraires (comptable, juridique)"],
+  [/formation|cours\b/,"Formation"],
+  [/leroy merlin|castorama|bricorama|brico|outil|action\b/,"Petit matériel et outillage"]];
+function lireJustif(t){
+  const T=String(t||"").replace(/\r/g,""),L2=T.split("\n").map(x=>x.trim()).filter(Boolean),low=sansAcc(T),r={};
+  const amt=s=>[...String(s).matchAll(/(?<![\d,.])(\d{1,3}(?:[ . ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?![\d%])/g)].map(x=>Number(x[1].replace(/[ . ]/g,"")+"."+x[2])).filter(x=>x>0&&x<100000);
+  const exclu=/sous[\s-]*total|total\s*h\.?\s?t|\bht\b|tva(?!.*t\.?t\.?c)|rendu|monnaie|remise/i;
+  const prio=[/net\s*[aà]\s*payer/i,/total\s*t\.?\s?t\.?\s?c/i,/montant\s*t\.?\s?t\.?\s?c/i,/[aà]\s*payer/i,/\btotal\b/i,/\bmontant\b/i,/\b(cb|carte|visa|mastercard)\b/i];
+  for(const re of prio){for(let i=0;i<L2.length&&r.montant==null;i++){if(!re.test(L2[i])||exclu.test(L2[i]))continue;let a=amt(L2[i]);if(!a.length&&L2[i+1])a=amt(L2[i+1]);if(a.length)r.montant=a[a.length-1]}if(r.montant!=null)break}
+  if(r.montant==null){const a=amt(T);if(a.length)r.montant=Math.max(...a)}
+  const auj=new Date(),lim=new Date(auj.getTime()+2*864e5),ok=(y,m,d)=>{if(y<100)y+=2000;const dt=new Date(y,m-1,d);return m>=1&&m<=12&&d>=1&&d<=31&&y>=2020&&dt<=lim&&dt.getMonth()===m-1?`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`:null};
+  for(const m of T.matchAll(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/g)){const v=ok(+m[3],+m[2],+m[1]);if(v){r.date=v;break}}
+  if(!r.date){const MO=["janv","fevr","mars","avri","mai","juin","juil","aout","sept","octo","nove","dece"];
+    for(const m of low.matchAll(/\b(\d{1,2})(?:er)?\s+([a-z]{3,9})\.?\s+(\d{4})\b/g)){const k=MO.findIndex(x=>m[2].startsWith(x)||(m[2].length>=3&&x.startsWith(m[2])));if(k>=0){const v=ok(+m[3],k+1,+m[1]);if(v){r.date=v;break}}}}
+  {const m=T.match(/(?:n[°o]\s*(?:de\s*)?facture|facture\s*(?:n[°o.]*|num[ée]ro|#|no)?|invoice\s*(?:n[°o.]*|#|no)?|ticket\s*(?:n[°o.]*|#)?|commande\s*(?:n[°o.]*|#))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i);if(m&&/\d/.test(m[1]))r.numFacture=m[1].replace(/[.]$/,"")}
+  const connus=[...new Set(S.depenses.map(a=>a.fournisseur).filter(Boolean))].sort((a,b)=>b.length-a.length);
+  const f=connus.find(k=>sansAcc(k).length>=3&&low.includes(sansAcc(k)));
+  if(f)r.fournisseur=f;
+  else{const l=L2.slice(0,6).find(x=>{const lt=(x.match(/[A-Za-zÀ-ÿ]/g)||[]).length;return lt>=3&&lt/x.length>.55&&!/facture|ticket|date|t[ée]l|siret|siren|tva|www|@|http|\d{2}[\/.]\d{2}|caisse|bienvenue|merci/i.test(x)});if(l)r.fournisseur=l.replace(/\s{2,}/g," ").slice(0,40)}
+  if(r.fournisseur){const prev=S.depenses.filter(a=>a.fournisseur===r.fournisseur).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];if(prev&&prev.categorie)r.categorie=prev.categorie}
+  if(!r.categorie){const c=CAT_MOTS.find(([re])=>re.test(low));if(c&&L.categories.includes(c[1]))r.categorie=c[1]}
+  if(/\b(cb|carte bancaire|carte|visa|mastercard|sans contact|contactless)\b/.test(low))r.moyen="Carte bancaire";else if(/especes/.test(low))r.moyen="Espèces";else if(/cheque/.test(low))r.moyen="Chèque";else if(/virement/.test(low))r.moyen="Virement";else if(/paypal/.test(low))r.moyen="PayPal";
+  return r}
+async function ocrPrefill(cnv){
+  const say=(t)=>{const e=$("#ocrMsg");if(e){e.textContent=t;e.hidden=!t}};
+  say(TW?"Lecture du justificatif…":"Lecture du justificatif… (la première fois, cela prend un peu plus de temps)");
+  try{
+    const{w}=await ocrWorker();let src=cnv;if(cnv.width>1800){src=document.createElement("canvas");const k=1800/cnv.width;src.width=1800;src.height=Math.round(cnv.height*k);src.getContext("2d").drawImage(cnv,0,0,src.width,src.height)}
+    const{data}=await w.recognize(src);const r=lireJustif(data&&data.text);
+    const sh=$("#sheet");if(!sh||sh.hidden||!current||current.col!=="depenses")return;
+    const NOMS={date:"date",fournisseur:"fournisseur",categorie:"catégorie",montant:"montant",numFacture:"n° de facture",moyen:"moyen de paiement"};const faits=[];
+    const set=(k,v,force)=>{const el=sh.querySelector(`[name="${k}"]`);if(!el||v==null||v==="")return;if(el.value&&!force)return;el.value=k==="montant"?String(v.toFixed(2)).replace(".",","):v;el.classList.add("ocr");el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(NOMS[k])faits.push(NOMS[k])};
+    const dEl=sh.querySelector('[name="date"]'),pEl=sh.querySelector('[name="datePaiement"]');const dDef=!dEl||!dEl.value||dEl.value===today(),pDef=!pEl||!pEl.value||pEl.value===today();
+    set("date",r.date,dDef);if(r.date&&pDef)set("datePaiement",r.date,true);
+    set("fournisseur",r.fournisseur);set("categorie",r.categorie);set("montant",r.montant);set("numFacture",r.numFacture);set("moyen",r.moyen,true);
+    say(faits.length?"Lu sur le justificatif : "+faits.join(", ")+". Vérifiez les champs surlignés avant d'enregistrer.":"Le justificatif n'a pas pu être lu clairement : complétez les champs à la main.");
+  }catch(e){console.warn("ocr",e);say("La lecture n'a pas marché (connexion ?). Complétez les champs à la main.")}}
 function pickDoc(b){cvLoad().catch(()=>{});docTarget={col:b.dataset.col,id:b.dataset.id,mode:b.dataset.mode,idx:b.dataset.idx===undefined?null:Number(b.dataset.idx)};let i=$("#docFile");if(!i){i=document.createElement("input");i.type="file";i.id="docFile";i.accept="image/*,application/pdf";i.hidden=true;document.body.appendChild(i)}i.value="";i.click()}
 async function docUploaded(file){
   const t=docTarget;docTarget=null;if(!t||!file)return;file=await scanImage(file);if(!file)return;toast("Envoi du fichier…");
@@ -2831,7 +2887,7 @@ function pJustificatifs(){
   <div class="list">${L2.map(x=>`<div class="docrow row" style="cursor:default"><div class="docinfo"><b>${esc(x.t)}</b><span>${x.d?dfr(x.d)+" · ":""}${esc(x.s)}</span></div>${docCtl(x.col,x.id,x.path,x.col==="produits"?"add":"set",x.idx)}</div>`).join("")||`<div class="empty">Rien ici.</div>`}</div>
   <p class="note">Les factures clientes se trouvent dans Gestion → Factures.</p>`;
 }
-function attach(d){return`<label class="chk"><input type="checkbox" name="sansJustif"${d.sansJustif?" checked":""}> Justificatif facultatif <span class="hint">(petite dépense, ticket non fourni…) : ne sera plus compté comme manquant</span></label><div class="field"><span class="lbl">Justificatif (photo ou PDF)</span><div class="att" id="attBox">${attView(d.justificatif)}</div>${assets?`<input type="file" id="attFile" accept="image/*,application/pdf">`:""}<input type="hidden" id="justificatif" name="justificatif" value="${esc(d.justificatif||"")}"></div>`}
+function attach(d){return`<label class="chk"><input type="checkbox" name="sansJustif"${d.sansJustif?" checked":""}> Justificatif facultatif <span class="hint">(petite dépense, ticket non fourni…) : ne sera plus compté comme manquant</span></label><div class="field"><span class="lbl">Justificatif (photo ou PDF)</span><div class="att" id="attBox">${attView(d.justificatif)}</div>${assets?`<input type="file" id="attFile" accept="image/*,application/pdf">`:""}<input type="hidden" id="justificatif" name="justificatif" value="${esc(d.justificatif||"")}"><p class="note ocrmsg" id="ocrMsg" hidden></p></div>`}
 function attView(id){if(!id)return`<span class="hint">Aucun fichier.</span>`;setTimeout(hydrateAtt,0);return`<span data-att="${esc(id)}" class="hint">Chargement du fichier…</span><button type="button" class="linkbtn" data-act="att-clear">Retirer</button>`}
 /* Durées : accepte 1h30, 1h, 35min, 0h35, 1:30, 1,5 */
 function parseDuree(v){v=String(v??"").trim().toLowerCase().replace(/\s/g,"");if(!v)return 0;
@@ -2914,7 +2970,7 @@ function fAchat(d){
   ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}`;
 }
 function fDepense(d){
-  return`${F("date","Date de la facture",dateI("date",d.date||today()))}
+  return`${!d.id&&assets&&db&&canWrite?`<button type="button" class="btn scanbtn" data-act="scan-dep">Scanner le justificatif<small>l'app lit le ticket et remplit les champs</small></button>`:""}${F("date","Date de la facture",dateI("date",d.date||today()))}
   ${F("fournisseur","Fournisseur",inp("fournisseur",d.fournisseur,'list="dlFour2" autocomplete="off"'))}
   <datalist id="dlFour2">${[...new Set(S.depenses.map(a=>a.fournisseur).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   ${F("categorie","Catégorie",sel("categorie",L.categories,d.categorie,"Choisir…"))}
@@ -3230,6 +3286,7 @@ async function saveReglages(){
 }
 async function uploadFile(file){
   if(!assets||!file)return;file=await scanImage(file);const box=$("#attBox");if(!file||!box)return;
+  if(scanImage.last&&current&&current.col==="depenses"&&!current.id)ocrPrefill(scanImage.last);
   box.innerHTML=`<span class="hint">Envoi en cours…</span>`;
   let type=file.type;if(!type&&/\.pdf$/i.test(file.name))type="application/pdf";
   try{const r=await assets.upload(file,type?{type}:undefined);$("#justificatif").value=r.id;box.innerHTML=attView(r.id)}
@@ -3253,6 +3310,7 @@ document.addEventListener("click",e=>{
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="suivi-ext")return;
+  if(a==="scan-dep"){cvLoad().catch(()=>{});ocrWorker();const i=$("#attFile");if(i)i.click();return}
   if(a==="plus-open"){openChooser();return}
   if(a==="page"&&BUREAU()&&b.closest(".bl")&&["devisv","expedition","client"].includes(b.dataset.p)){S.sel=b.dataset.id;S.selP=b.dataset.p;render();return}
   if(a==="bq-sync"){bqSync(b);return}
