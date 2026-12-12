@@ -190,40 +190,97 @@ const CAT_MOTS=[[/la poste|colissimo|chronopost|mondial relay|\bups\b|\bdhl\b|bo
   [/comptab|expert[- ]comptable|avocat|notaire|honoraire/,"Honoraires (comptable, juridique)"],
   [/formation|cours\b/,"Formation"],
   [/leroy merlin|castorama|bricorama|brico|outil|action\b/,"Petit matériel et outillage"]];
+/* marques et enseignes fréquentes : reconnues même sans dépense passée */
+const MARQUES=[["amazon","Amazon"],["aliexpress","AliExpress"],["alibaba","Alibaba"],["temu","Temu"],["shein","Shein"],["la poste","La Poste"],["colissimo","Colissimo"],["chronopost","Chronopost"],["mondial relay","Mondial Relay"],["boxtal","Boxtal"],["packlink","Packlink"],["dhl","DHL"],["ups","UPS"],["ionos","IONOS"],["github","GitHub"],["google","Google"],["apple","Apple"],["canva","Canva"],["adobe","Adobe"],["microsoft","Microsoft"],["anthropic","Anthropic"],["openai","OpenAI"],["supabase","Supabase"],["stripe","Stripe"],["qonto","Qonto"],["orange","Orange"],["bouygues","Bouygues Telecom"],["sfr","SFR"],["free mobile","Free Mobile"],["sosh","Sosh"],["action","Action"],["carrefour","Carrefour"],["leclerc","E.Leclerc"],["auchan","Auchan"],["intermarche","Intermarché"],["lidl","Lidl"],["super u","Super U"],["hyper u","Hyper U"],["monoprix","Monoprix"],["casino","Casino"],["sephora","Sephora"],["marionnaud","Marionnaud"],["nocibe","Nocibé"],["bureau vallee","Bureau Vallée"],["office depot","Office Depot"],["raja","RAJA"],["vistaprint","Vistaprint"],["leroy merlin","Leroy Merlin"],["castorama","Castorama"],["ikea","IKEA"],["fnac","Fnac"],["darty","Darty"],["boulanger","Boulanger"],["cdiscount","Cdiscount"],["sncf","SNCF"],["ouigo","OUIGO"],["uber","Uber"],["bolt","Bolt"],["total ?energies","TotalEnergies"],["esso","Esso"],["avia","Avia"],["infogreffe","Infogreffe"],["inpi","INPI"],["legalstart","Legalstart"],["axa","AXA"],["hiscox","Hiscox"],["maif","MAIF"],["macif","MACIF"],["allianz","Allianz"],["meta platforms","Meta"],["facebook","Meta"],["tiktok","TikTok"]];
+const MOIS_FR=["janv","fevr","mars","avri","mai","juin","juil","aout","sept","octo","nove","dece"],MOIS_EN=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+/* signature du haut du justificatif : sert à reconnaître un fournisseur déjà corrigé une fois */
+function ocrSigDe(L2){const l=L2.slice(0,5).find(x=>(x.match(/[A-Za-zÀ-ÿ]/g)||[]).length>=3&&!/facture|invoice|ticket|receipt|date|total|order|t[ée]l|siret|siren|tva|caisse|bienvenue|welcome|merci/i.test(x));return l?sansAcc(l).replace(/[^a-z0-9]/g,"").slice(0,24):""}
 function lireJustif(t){
-  const T=String(t||"").replace(/\r/g,""),L2=T.split("\n").map(x=>x.trim()).filter(Boolean),low=sansAcc(T),r={};
-  const amt=s=>[...String(s).matchAll(/(?<![\d,.])(\d{1,3}(?:[ . ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?![\d%])/g)].map(x=>Number(x[1].replace(/[ . ]/g,"")+"."+x[2])).filter(x=>x>0&&x<100000);
-  const exclu=/sous[\s-]*total|total\s*h\.?\s?t|\bht\b|tva(?!.*t\.?t\.?c)|rendu|monnaie|remise/i;
-  const prio=[/net\s*[aà]\s*payer/i,/total\s*t\.?\s?t\.?\s?c/i,/montant\s*t\.?\s?t\.?\s?c/i,/[aà]\s*payer/i,/\btotal\b/i,/\bmontant\b/i,/\b(cb|carte|visa|mastercard)\b/i];
-  for(const re of prio){for(let i=0;i<L2.length&&r.montant==null;i++){if(!re.test(L2[i])||exclu.test(L2[i]))continue;let a=amt(L2[i]);if(!a.length&&L2[i+1])a=amt(L2[i+1]);if(a.length)r.montant=a[a.length-1]}if(r.montant!=null)break}
+  /* corrections des confusions fréquentes de lecture : O→0, l/I→1 au milieu des chiffres */
+  let T=String(t||"").replace(/\r/g,"").replace(/(?<=\d)[Oo](?=[\d,.])|(?<=[\d,.])[Oo](?=\d)/g,"0").replace(/(?<=\d)[lI|](?=[\d,.])|(?<=[\d,.])[lI|](?=\d)/g,"1").replace(/(\d)\s+([,.])\s*(\d{2})(?!\d)/g,"$1$2$3");
+  const L2=T.split("\n").map(x=>x.trim()).filter(Boolean),low=sansAcc(T),r={};
+  const amt=s=>[...String(s).matchAll(/(?<![\d,.])(\d{1,3}(?:[ . ]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?![\d%])/g)].map(x=>Number(x[1].replace(/[ . ]/g,"")+"."+x[2])).filter(x=>x>0&&x<100000);
+  /* montant payé : on cherche d'abord les lignes « net à payer / total TTC / grand total… », jamais sous-total, HT, TVA, rendu, remise, livraison seule */
+  const exclu=/sous[\s-]*total|sub[\s-]*total|total\s*h\.?\s?t|\bht\b|hors\s*taxe|tva(?!.*t\.?t\.?c)|\bvat\b|\btax(es)?\b(?!.*incl)|rendu|monnaie|change\s*due|remise|reduction|discount|economi|saving|avoir|fidelit|points?\s*(gagn|cumul)/i;
+  const debutExclu=/^\s*(frais\s*de\s*)?(livraison|shipping|port|delivery)\b/i;
+  const prio=[/net\s*[aà]\s*payer/i,/total\s*[aà]\s*payer/i,/total\s*t\.?\s?t\.?\s?c/i,/montant\s*t\.?\s?t\.?\s?c/i,/grand\s*total/i,/(order|invoice)\s*total/i,/total\s*(due|paid|amount|eur|€)/i,/amount\s*(paid|due|charged)/i,/montant\s*(pay[ée]|d[ûu]|r[ée]gl[ée]|d[ée]bit[ée])/i,/[aà]\s*payer/i,/\btotal\b/i,/\bmontant\b/i,/\b(cb|carte|visa|mastercard|paid|pay[ée])\b/i];
+  for(const re of prio){for(let i=0;i<L2.length&&r.montant==null;i++){const l=sansAcc(L2[i]);if(!re.test(l)||exclu.test(l)||debutExclu.test(l))continue;let a=amt(L2[i]);if(!a.length&&L2[i+1])a=amt(L2[i+1]);if(a.length)r.montant=a[a.length-1]}if(r.montant!=null)break}
   if(r.montant==null){const a=amt(T);if(a.length)r.montant=Math.max(...a)}
+  if(/(\$|\busd\b|us\s?dollar)/i.test(T)&&!/€|\beur\b|euro/i.test(T))r.devise="USD";
+  /* date : de préférence celle de la ligne « date / facture / commande », sinon la première trouvée */
   const auj=new Date(),lim=new Date(auj.getTime()+2*864e5),ok=(y,m,d)=>{if(y<100)y+=2000;const dt=new Date(y,m-1,d);return m>=1&&m<=12&&d>=1&&d<=31&&y>=2020&&dt<=lim&&dt.getMonth()===m-1?`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`:null};
-  for(const m of T.matchAll(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/g)){const v=ok(+m[3],+m[2],+m[1]);if(v){r.date=v;break}}
-  if(!r.date){const MO=["janv","fevr","mars","avri","mai","juin","juil","aout","sept","octo","nove","dece"];
-    for(const m of low.matchAll(/\b(\d{1,2})(?:er)?\s+([a-z]{3,9})\.?\s+(\d{4})\b/g)){const k=MO.findIndex(x=>m[2].startsWith(x)||(m[2].length>=3&&x.startsWith(m[2])));if(k>=0){const v=ok(+m[3],k+1,+m[1]);if(v){r.date=v;break}}}}
-  {const m=T.match(/(?:n[°o]\s*(?:de\s*)?facture|facture\s*(?:n[°o.]*|num[ée]ro|#|no)?|invoice\s*(?:n[°o.]*|#|no)?|ticket\s*(?:n[°o.]*|#)?|commande\s*(?:n[°o.]*|#))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i);if(m&&/\d/.test(m[1]))r.numFacture=m[1].replace(/[.]$/,"")}
-  const connus=[...new Set(S.depenses.map(a=>a.fournisseur).filter(Boolean))].sort((a,b)=>b.length-a.length);
-  const f=connus.find(k=>sansAcc(k).length>=3&&low.includes(sansAcc(k)));
-  if(f)r.fournisseur=f;
-  else{const l=L2.slice(0,6).find(x=>{const lt=(x.match(/[A-Za-zÀ-ÿ]/g)||[]).length;return lt>=3&&lt/x.length>.55&&!/facture|ticket|date|t[ée]l|siret|siren|tva|www|@|http|\d{2}[\/.]\d{2}|caisse|bienvenue|merci/i.test(x)});if(l)r.fournisseur=l.replace(/\s{2,}/g," ").slice(0,40)}
-  if(r.fournisseur){const prev=S.depenses.filter(a=>a.fournisseur===r.fournisseur).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];if(prev&&prev.categorie)r.categorie=prev.categorie}
+  const mois=w=>{w=sansAcc(w).replace(/\./g,"");if(w.length<3)return -1;let k=MOIS_FR.findIndex(x=>w.startsWith(x)||x.startsWith(w));if(k<0)k=MOIS_EN.findIndex(x=>w.startsWith(x));return k};
+  const dates=[];
+  L2.forEach((l,i)=>{const lo=sansAcc(l);
+    for(const m of l.matchAll(/\b(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{4}|\d{2})\b/g)){const v=ok(+m[3],+m[2],+m[1]);if(v)dates.push({v,i})}
+    for(const m of l.matchAll(/\b(20\d{2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\b/g)){const v=ok(+m[1],+m[2],+m[3]);if(v)dates.push({v,i})}
+    for(const m of lo.matchAll(/\b(\d{1,2})(?:er|st|nd|rd|th)?\s+([a-z]{3,9})\.?,?\s+(\d{4})\b/g)){const k=mois(m[2]);if(k>=0){const v=ok(+m[3],k+1,+m[1]);if(v)dates.push({v,i})}}
+    for(const m of lo.matchAll(/\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/g)){const k=mois(m[1]);if(k>=0){const v=ok(+m[3],k+1,+m[2]);if(v)dates.push({v,i})}}});
+  if(dates.length){const cle=dates.find(d=>/date|emis|factur|invoice|order|commande|paiement|payment|le\s+\d/i.test(sansAcc(L2[d.i])));r.date=(cle||dates.sort((a,b)=>a.i-b.i)[0]).v}
+  {const m=T.match(/(?:n[°o]\s*(?:de\s*)?(?:facture|commande)|facture\s*(?:n[°o.]*|num[ée]ro|#|no)?|invoice\s*(?:n[°o.]*|number|#|no|id)?|order\s*(?:n[°o.]*|number|#|no|id)|receipt\s*(?:n[°o.]*|#|no)?|ticket\s*(?:n[°o.]*|#)?|commande\s*(?:n[°o.]*|#))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i);if(m&&/\d/.test(m[1]))r.numFacture=m[1].replace(/[.]$/,"")}
+  /* fournisseur : 1) déjà corrigé une fois  2) déjà dans vos dépenses ou achats  3) enseigne connue  4) site internet  5) première ligne du ticket */
+  /* parmi plusieurs noms trouvés, on garde celui qui apparaît le plus haut (l'en-tête), pas un « Apple Pay » en bas du ticket */
+  const premier=liste=>{let best=null,pos=1e9;for(const[k,nom]of liste){const m=new RegExp("(^|[^a-z0-9])"+k+"($|[^a-z0-9])").exec(low);if(m&&m.index<pos){pos=m.index;best=nom}}return best||undefined};
+  r.ocrSig=ocrSigDe(L2);
+  const appris=r.ocrSig&&S.depenses.filter(a=>a.ocrSig===r.ocrSig&&a.fournisseur).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+  if(appris)r.fournisseur=appris.fournisseur;
+  if(!r.fournisseur){const connus=[...new Set([...S.depenses,...(S.achats||[])].map(a=>a.fournisseur).filter(Boolean))].sort((a,b)=>b.length-a.length);
+    r.fournisseur=premier(connus.map(k=>[sansAcc(k).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),k]).filter(x=>x[0].length>=3))}
+  if(!r.fournisseur)r.fournisseur=premier(MARQUES);
+  if(!r.fournisseur){const m=low.match(/(?:www\.|@)?\b([a-z0-9][a-z0-9-]{2,})\.(fr|com|net|eu|cn|de|es|it|be|co\.uk|io)\b/);if(m&&!/gmail|hotmail|yahoo|outlook|icloud|wanadoo|live|msn/.test(m[1]))r.fournisseur=m[1].charAt(0).toUpperCase()+m[1].slice(1)}
+  if(!r.fournisseur){const l=L2.slice(0,6).find(x=>{const lt=(x.match(/[A-Za-zÀ-ÿ]/g)||[]).length;return lt>=3&&lt/x.length>.55&&!/facture|invoice|ticket|receipt|date|t[ée]l|siret|siren|tva|www|@|http|\d{2}[\/.]\d{2}|caisse|bienvenue|welcome|merci|thank/i.test(x)});if(l)r.fournisseur=l.replace(/\s{2,}/g," ").slice(0,40)}
+  if(appris&&appris.categorie)r.categorie=appris.categorie;
+  if(!r.categorie&&r.fournisseur){const prev=S.depenses.filter(a=>a.fournisseur===r.fournisseur).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];if(prev&&prev.categorie)r.categorie=prev.categorie}
   if(!r.categorie){const c=CAT_MOTS.find(([re])=>re.test(low));if(c&&L.categories.includes(c[1]))r.categorie=c[1]}
-  if(/\b(cb|carte bancaire|carte|visa|mastercard|sans contact|contactless)\b/.test(low))r.moyen="Carte bancaire";else if(/especes/.test(low))r.moyen="Espèces";else if(/cheque/.test(low))r.moyen="Chèque";else if(/virement/.test(low))r.moyen="Virement";else if(/paypal/.test(low))r.moyen="PayPal";
+  if(/\b(cb|carte bancaire|carte|visa|mastercard|sans contact|contactless|card)\b/.test(low))r.moyen="Carte bancaire";else if(/especes|\bcash\b/.test(low))r.moyen="Espèces";else if(/cheque/.test(low))r.moyen="Chèque";else if(/virement|bank transfer|wire/.test(low))r.moyen="Virement";else if(/paypal/.test(low))r.moyen="PayPal";
   return r}
+/* image préparée pour la lecture : taille confortable, gris, contraste étiré (ou noir et blanc net si « dur ») */
+async function ocrPrep(cnv,dur){
+  const W=cnv.width,k=W<1100?Math.min(2,1500/W):W>2000?2000/W:1;const c=document.createElement("canvas");c.width=Math.round(W*k);c.height=Math.round(cnv.height*k);
+  const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(cnv,0,0,c.width,c.height);
+  if(dur){try{const{cv}=await cvLoad();const a=cv.imread(c),gr=new cv.Mat(),b=new cv.Mat();cv.cvtColor(a,gr,cv.COLOR_RGBA2GRAY);cv.adaptiveThreshold(gr,b,255,cv.ADAPTIVE_THRESH_GAUSSIAN_C,cv.THRESH_BINARY,31,12);cv.imshow(c,b);a.delete();gr.delete();b.delete();return c}catch(e){console.warn("ocrPrep",e)}}
+  const im=g.getImageData(0,0,c.width,c.height),d=im.data,h=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){const y=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;d[i]=y;h[y]++}
+  const tot=d.length/4;let lo=0,hi=255,acc=0;for(;lo<255&&(acc+=h[lo])<tot*.01;lo++);acc=0;for(;hi>0&&(acc+=h[hi])<tot*.02;hi--);const sp=Math.max(1,hi-lo);
+  for(let i=0;i<d.length;i+=4){const v=Math.max(0,Math.min(255,(d[i]-lo)*255/sp));d[i]=d[i+1]=d[i+2]=v}
+  g.putImageData(im,0,0);return c}
+/* PDF : on lit directement le texte du fichier (facture numérique) ; si c'est un PDF scanné, on lit l'image de la 1re page */
+let PDFJS=null;
+async function pdfjsLoad(){if(PDFJS)return PDFJS;await loadLib("vendor/pdfjs/pdf.min.js",()=>window.pdfjsLib);pdfjsLib.GlobalWorkerOptions.workerSrc=new URL("vendor/pdfjs/pdf.worker.min.js",location.href).href;PDFJS={p:pdfjsLib};return PDFJS}
+async function pdfLire(file){
+  const say=ocrSay;say("Lecture du justificatif…");
+  try{const{p}=await pdfjsLoad();const doc=await p.getDocument({data:await file.arrayBuffer()}).promise;let txt="";
+    for(let n=1;n<=Math.min(doc.numPages,3);n++){const pg=await doc.getPage(n);const tc=await pg.getTextContent();const lignes=[];
+      for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=Math.round(it.transform[5]),x=it.transform[4];let l=lignes.find(q=>Math.abs(q.y-y)<=3);if(!l){l={y,m:[]};lignes.push(l)}l.m.push({x,s:it.str})}
+      lignes.sort((a,b)=>b.y-a.y);txt+=lignes.map(l=>l.m.sort((a,b)=>a.x-b.x).map(q=>q.s).join(" ")).join("\n")+"\n"}
+    if(txt.replace(/\s/g,"").length>=40)return ocrAppliquer(lireJustif(txt));
+    const pg=await doc.getPage(1),vp=pg.getViewport({scale:2.5}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;return ocrPrefill(c)}
+  catch(e){console.warn("pdf",e);say("Le PDF n'a pas pu être lu : complétez les champs à la main.")}}
+function ocrSay(t){const e=$("#ocrMsg");if(e){e.textContent=t;e.hidden=!t}}
 async function ocrPrefill(cnv){
-  const say=(t)=>{const e=$("#ocrMsg");if(e){e.textContent=t;e.hidden=!t}};
+  const say=ocrSay;
   say(TW?"Lecture du justificatif…":"Lecture du justificatif… (la première fois, cela prend un peu plus de temps)");
   try{
-    const{w}=await ocrWorker();let src=cnv;if(cnv.width>1800){src=document.createElement("canvas");const k=1800/cnv.width;src.width=1800;src.height=Math.round(cnv.height*k);src.getContext("2d").drawImage(cnv,0,0,src.width,src.height)}
-    const{data}=await w.recognize(src);const r=lireJustif(data&&data.text);
-    const sh=$("#sheet");if(!sh||sh.hidden||!current||current.col!=="depenses")return;
-    const NOMS={date:"date",fournisseur:"fournisseur",categorie:"catégorie",montant:"montant",numFacture:"n° de facture",moyen:"moyen de paiement"};const faits=[];
-    const set=(k,v,force)=>{const el=sh.querySelector(`[name="${k}"]`);if(!el||v==null||v==="")return;if(el.value&&!force)return;el.value=k==="montant"?String(v.toFixed(2)).replace(".",","):v;el.classList.add("ocr");el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(NOMS[k])faits.push(NOMS[k])};
-    const dEl=sh.querySelector('[name="date"]'),pEl=sh.querySelector('[name="datePaiement"]');const dDef=!dEl||!dEl.value||dEl.value===today(),pDef=!pEl||!pEl.value||pEl.value===today();
-    set("date",r.date,dDef);if(r.date&&pDef)set("datePaiement",r.date,true);
-    set("fournisseur",r.fournisseur);set("categorie",r.categorie);set("montant",r.montant);set("numFacture",r.numFacture);set("moyen",r.moyen,true);
-    say(faits.length?"Lu sur le justificatif : "+faits.join(", ")+". Vérifiez les champs surlignés avant d'enregistrer.":"Le justificatif n'a pas pu être lu clairement : complétez les champs à la main.");
+    const{w}=await ocrWorker();
+    await w.setParameters({tessedit_pageseg_mode:"3",preserve_interword_spaces:"1"});
+    let r=lireJustif((await w.recognize(await ocrPrep(cnv,false))).data.text);
+    /* il manque quelque chose : deuxième lecture, image en noir et blanc net, lecture ligne par ligne */
+    if(r.montant==null||!r.date||!r.fournisseur){
+      say("Lecture du justificatif… (deuxième passage)");
+      try{await w.setParameters({tessedit_pageseg_mode:"4"});const r2=lireJustif((await w.recognize(await ocrPrep(cnv,true))).data.text);
+        for(const k of Object.keys(r2))if(r[k]==null||r[k]==="")r[k]=r2[k]}catch(e){console.warn("ocr2",e)}}
+    ocrAppliquer(r);
   }catch(e){console.warn("ocr",e);say("La lecture n'a pas marché (connexion ?). Complétez les champs à la main.")}}
+function ocrAppliquer(r){
+  const sh=$("#sheet");if(!sh||sh.hidden||!current||current.col!=="depenses")return;
+  const NOMS={date:"date",fournisseur:"fournisseur",categorie:"catégorie",montant:"montant",numFacture:"n° de facture",moyen:"moyen de paiement"};const faits=[];
+  const set=(k,v,force)=>{const el=sh.querySelector(`[name="${k}"]`);if(!el||v==null||v==="")return;if(el.value&&!force)return;el.value=k==="montant"?String(v.toFixed(2)).replace(".",","):v;el.classList.add("ocr");el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(NOMS[k])faits.push(NOMS[k])};
+  const dEl=sh.querySelector('[name="date"]'),pEl=sh.querySelector('[name="datePaiement"]');const dDef=!dEl||!dEl.value||dEl.value===today(),pDef=!pEl||!pEl.value||pEl.value===today();
+  set("date",r.date,dDef);if(r.date&&pDef)set("datePaiement",r.date,true);
+  set("fournisseur",r.fournisseur);set("categorie",r.categorie);set("montant",r.montant);set("numFacture",r.numFacture);set("moyen",r.moyen,true);
+  /* mémorise la signature du justificatif avec la dépense : si vous corrigez le fournisseur, la prochaine fois il sera reconnu */
+  const f=$("#form");if(f&&r.ocrSig){let h=f.querySelector('[name="ocrSig"]');if(!h){h=document.createElement("input");h.type="hidden";h.name="ocrSig";f.appendChild(h)}h.value=r.ocrSig}
+  ocrSay(faits.length?"Lu sur le justificatif : "+faits.join(", ")+"."+(r.devise==="USD"?" Attention : montant en dollars, à convertir en euros.":"")+" Vérifiez les champs surlignés avant d'enregistrer.":"Le justificatif n'a pas pu être lu clairement : complétez les champs à la main.")}
 function pickDoc(b){cvLoad().catch(()=>{});docTarget={col:b.dataset.col,id:b.dataset.id,mode:b.dataset.mode,idx:b.dataset.idx===undefined?null:Number(b.dataset.idx)};let i=$("#docFile");if(!i){i=document.createElement("input");i.type="file";i.id="docFile";i.accept="image/*,application/pdf";i.hidden=true;document.body.appendChild(i)}i.value="";i.click()}
 async function docUploaded(file){
   const t=docTarget;docTarget=null;if(!t||!file)return;file=await scanImage(file);if(!file)return;toast("Envoi du fichier…");
@@ -661,7 +718,7 @@ async function saveReglages(){
 }
 async function uploadFile(file){
   if(!assets||!file)return;file=await scanImage(file);const box=$("#attBox");if(!file||!box)return;
-  if(scanImage.last&&current&&current.col==="depenses"&&!current.id)ocrPrefill(scanImage.last);
+  if(current&&current.col==="depenses"&&!current.id){if(scanImage.last)ocrPrefill(scanImage.last);else if(/pdf/i.test(file.type||"")||/\.pdf$/i.test(file.name||""))pdfLire(file)}
   box.innerHTML=`<span class="hint">Envoi en cours…</span>`;
   let type=file.type;if(!type&&/\.pdf$/i.test(file.name))type="application/pdf";
   try{const r=await assets.upload(file,type?{type}:undefined);$("#justificatif").value=r.id;box.innerHTML=attView(r.id)}
