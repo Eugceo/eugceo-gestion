@@ -1,5 +1,5 @@
 // Garde l'interface disponible hors ligne ; les données passent toujours par le réseau.
-const CACHE = "eugceo-v164";
+const CACHE = "eugceo-v165";
 const SHELL = ["./", "index.html", "vendor/supabase.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png", "css/app.css", "js/noyau.js", "js/accueil.js", "js/argent.js", "js/rdv.js", "js/visuels.js", "js/reglages.js", "js/formulaires.js", "js/site-devis.js", "js/gestion.js", "js/demarrage.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

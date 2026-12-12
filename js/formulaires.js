@@ -687,6 +687,8 @@ document.addEventListener("click",e=>{
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="suivi-ext")return;
+  if(a==="compta-dl"){exportCompta(b);return}
+  if(a==="sauvegarde-mail"){sauvegardeMail(b);return}
   if(a==="push-on"){pushOn(b);return}
   if(a==="push-off"){pushOff();return}
   if(a==="push-test"){sb.functions.invoke("notifier",{body:{action:"test"}}).then(r=>toast(r.data&&r.data.ko&&!r.data.ok?"La notification n'est pas partie":"Notification envoyée")).catch(()=>toast("Échec de l'envoi"));return}

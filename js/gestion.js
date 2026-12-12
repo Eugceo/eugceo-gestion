@@ -454,3 +454,30 @@ async function exportExcel(){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download="EUGCEO_export_"+today()+".xlsx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
 
+/* ---------- export pour le comptable : un mois, un fichier .zip (Excel + justificatifs) ---------- */
+function pCompta(){const k=S.comptaMois||ym(addDays(today(),-28));const mois=[];{const d=new Date();for(let i=0;i<15;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);mois.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"))}}
+  return`${pageHead("Export pour le comptable","Un fichier par mois : le tableau des ventes, encaissements, dépenses et achats, avec tous les justificatifs.")}
+  <div class="f" style="max-width:520px">${F("comptaMois","Mois",`<select id="comptaMois">${mois.map(m=>`<option value="${m}"${m===k?" selected":""}>${esc(monthName(m))}</option>`).join("")}</select>`)}
+  <button type="button" class="btn" data-act="compta-dl">Télécharger l'export du mois</button><div id="comptaOut"></div>
+  <p class="note">Le fichier .zip contient un tableau Excel (une feuille par sujet) et un dossier « justificatifs » avec chaque facture nommée par date, fournisseur et montant.${ouvert()?" Les opérations bancaires du mois sont incluses.":" Ouvrez l'espace protégé avant pour inclure aussi les opérations bancaires."}</p></div>`}
+async function exportCompta(b){const k=($("#comptaMois")||{}).value||ym(today());S.comptaMois=k;const out=$("#comptaOut");b.disabled=true;const dire=t=>{if(out)out.innerHTML=`<p class="note">${t}</p>`};
+  try{dire("Préparation…");await loadXlsx();await loadLib("vendor/jszip.min.js",()=>window.JSZip);
+    const X=window.XLSX,wb=X.utils.book_new(),zip=new JSZip(),dos=zip.folder("justificatifs");const add=(nom,rows)=>X.utils.book_append_sheet(wb,X.utils.json_to_sheet(rows.length?rows:[{"(rien ce mois-ci)":""}]),nom);
+    const pieces=[];const nomFic=(d,f,m,p)=>{const ext=(String(p).split(".").pop()||"pdf").toLowerCase();return`${d||k}_${String(f||"piece").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30)}_${String(r2(m)).replace(".",",")}EUR.${ext}`};
+    const vm=S.ventes.filter(v=>ym(v.date)===k&&!/^\s*\[test\]/i.test(v.client||""));
+    add("Ventes",vm.map(v=>({"N° facture":v.numero||"",Date:dfr(v.date),Cliente:v.client||"",Désignation:v.designation||"",Total:venteTotal(v),Statut:v.statut||"",Moyen:v.paiement||""})));
+    const enc=[];for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;for(const e of encaissements(v))if(e.d&&ym(e.d)===k&&e.m)enc.push({Date:dfr(e.d),Cliente:v.client||"","N° facture":v.numero||"",Montant:r2(e.m),Moyen:e.moyen||"",Nature:e.av?"Acompte":"Règlement"})}
+    add("Encaissements",enc.sort((a,b)=>a.Date.split("/").reverse().join("").localeCompare(b.Date.split("/").reverse().join(""))));
+    const dm=S.depenses.filter(d=>ym(d.date)===k).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    add("Dépenses",dm.map(d=>{const f=d.justificatif?nomFic(d.date,d.fournisseur,n(d.montant),d.justificatif):"";if(f)pieces.push([d.justificatif,f]);return{Date:dfr(d.date),Fournisseur:d.fournisseur||"",Catégorie:d.categorie||"",Description:d.description||"",Montant:n(d.montant),"N° facture":d.numFacture||"","Payé le":dfr(d.datePaiement||""),Moyen:d.moyen||"",Justificatif:f||(d.sansJustif?"facultatif":"MANQUANT")}}));
+    const am=S.achats.filter(a=>ym(a.date)===k).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    add("Achats",am.map(a=>{const p=prod(a.produitId);const f=a.justificatif?nomFic(a.date,a.fournisseur,achatTotal(a),a.justificatif):"";if(f&&!pieces.some(x=>x[0]===a.justificatif))pieces.push([a.justificatif,f]);return{Date:dfr(a.date),Fournisseur:a.fournisseur||"","N° facture":a.numFacture||"",Article:p?designation(p):"",Quantité:n(a.quantite),"Coût total (€)":achatTotal(a),"Payé le":dfr(a.datePaiement||""),Justificatif:f||(a.sansJustif?"facultatif":"MANQUANT")}}));
+    if(ouvert()&&S.banqueCfg)add("Banque",(S.banque||[]).filter(t=>ym(t.date)===k).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(t=>{const li=bqLien(t);return{Date:dfr(t.date),Libellé:t.libelle||"",Montant:n(t.montant),"Associé à":li?(li.col==="multi"?"plusieurs":li.col):(t.ignore?"ignoré":"À ASSOCIER")}}));
+    zip.file(`EUGCEO_${k}.xlsx`,X.write(wb,{type:"array",bookType:"xlsx"}));
+    let ok=0,ko=0;for(const[p,f]of pieces){dire(`Justificatifs : ${ok+ko+1} / ${pieces.length}…`);try{const{data,error}=await sb.storage.from(BUCKET).download(p);if(error||!data)throw error;dos.file(f,data);ok++}catch(_){ko++}}
+    const blob=await zip.generateAsync({type:"blob"});const nom=`Export_comptable_EUGCEO_${k}.zip`;const file=new File([blob],nom,{type:"application/zip"});
+    if(!BUREAU()&&navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:nom}).catch(()=>{});
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+    dire(`Export prêt : ${vm.length} vente${vm.length>1?"s":""}, ${dm.length} dépense${dm.length>1?"s":""}, ${am.length} achat${am.length>1?"s":""}, ${ok} justificatif${ok>1?"s":""}${ko?` (${ko} introuvable${ko>1?"s":""})`:""}.`)}
+  catch(e){console.error(e);dire("L'export n'a pas pu être préparé (connexion ?). Réessayez.")}finally{b.disabled=false}}
+async function sauvegardeMail(b){b.disabled=true;toast("Sauvegarde en cours…");try{const{data,error}=await sb.functions.invoke("sauvegarde",{body:{}});if(error||!data||!data.envoye)throw error||new Error("x");toast("Sauvegarde envoyée sur contact@eugceo.fr ("+data.elements+" éléments)")}catch(_){toast("La sauvegarde n'a pas pu partir. Réessayez.")}finally{b.disabled=false}}

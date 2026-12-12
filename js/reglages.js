@@ -23,15 +23,16 @@ function pReglages(){
     ${R('data-act="page" data-p="securite"',"Sécurité","Code, Face ID / empreinte, ce qui est protégé")}
   </div></section>
   <section class="rgs"><h2 class="ah2">Données et compte</h2><div class="list">
-    ${R('data-act="export-xlsx"',"Exporter pour Excel","Un fichier pour le comptable")}
-    ${R('data-act="export"',"Sauvegarde","Toutes les données dans un fichier")}
+    ${R('data-act="page" data-p="compta"',"Export pour le comptable","Un mois : tableau Excel et justificatifs")}
+    ${R('data-act="sauvegarde-mail"',"Envoyer une sauvegarde maintenant","Automatique le 1er de chaque mois sur contact@eugceo.fr"+(S.reglages&&S.reglagesSauvegarde?"":""))}
+    ${R('data-act="export-xlsx"',"Tout exporter dans Excel","Toutes les données, tous les mois")}
     ${R('data-act="logout"',"Se déconnecter",esc(myId||""))}
   </div></section></div>`}
 
 /* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, se referme après 30 min sans utilisation) ---------- */
 const COFFRE={jusqua:0,charge:false,code:null,cles:0,bloque:null,appareils:[],err:"",busy:false,opts:null,optsLe:0,proposer:false,modal:null,infos:null,infosLe:0};
-const SENS_PAGES=new Set(["banque","stripe","tresorerie","resultat","bilan","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
-const SENS_ACTS=new Set(["export","export-xlsx","del","reglages"]);
+const SENS_PAGES=new Set(["compta","banque","stripe","tresorerie","resultat","bilan","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
+const SENS_ACTS=new Set(["export","export-xlsx","del","reglages","sauvegarde-mail","compta-dl"]);
 const WA=!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.get);
 function ouvert(){return COFFRE.jusqua>Date.now()}
 function sensible(){return S.page?SENS_PAGES.has(S.page):S.tab==="frais"}
