@@ -3397,7 +3397,7 @@ function navKey(o){return JSON.stringify([o.tab,o.page,o.pageId])}
 let navAvant=null,navY=0;
 document.addEventListener("click",e=>{
   /* un clic hors du formulaire ouvert (sur l'ordinateur) le ferme et ouvre ce qui est cliqué */
-  const sh=$("#sheet");if(sh&&!sh.hidden&&!e.target.closest("#sheet")&&!e.target.closest(".toast,.login,.majbar")&&e.target.closest("body")){
+  const sh=$("#sheet");if(sh&&!sh.hidden&&!e.target.closest("#sheet")&&!e.target.closest(".toast,.login,.majbar,.scan")&&e.target.closest("body")){
     if(sh.dataset.dirty&&!confirm("Fermer sans enregistrer les changements ?")){e.preventDefault();e.stopImmediatePropagation();return}
     closeSheet(true)}
   const b=e.target.closest("button.back");
