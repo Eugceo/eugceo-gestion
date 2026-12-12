@@ -2666,7 +2666,7 @@ function money(id,v){return inp(id,v===undefined||v===null||v===""?"":String(v).
 function dateI(id,v){return inp(id,v,'type="date"')}
 function sel(id,list,cur,blank){return`<select id="${id}" name="${id}">${opt(list,cur,blank)}</select>`}
 /* vente : produits + lots de bundles composés (le lot retire chaque bundle du stock) */
-function prodSelectVente(d){const h=prodSelect("produitId",d.produitId);const LT=lotsInfos();const cur=d.produitId||"";
+function prodSelectVente(d){const h=prodSelect("produitId",d.produitId).replace('<option value="">Choisir…</option>','<option value="">Choisir…</option><option value="__new">+ Nouvelle prestation (customisation, coloration, coupe…)</option>');const LT=lotsInfos();const cur=d.produitId||"";
   const opts=LT.map(x=>`<option value="lot:${x.i}"${cur==="lot:"+x.i&&!d.lotItems?" selected":""}>Lot ${esc(x.m)} ${esc(x.lab)} (${x.poss} possible${x.poss>1?"s":""})</option>`).join("");
   const sauve=/^lot/.test(cur)&&Array.isArray(d.lotItems)?`<option value="${esc(cur)}" selected>${esc(d.designation||"Lot")}</option>`:"";
   if(!opts&&!sauve)return h;return h.replace('<option value="">Choisir…</option>',`<option value="">Choisir…</option><optgroup label="Lots de bundles">${sauve}${opts}</optgroup>`)}
@@ -2914,6 +2914,7 @@ function fVente(d){
   return`${F("date","Date de la vente",dateI("date",d.date||today()))}
   ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required'))}
   ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}
+  <div class="field" id="npBox" hidden><span class="lbl">Nom de la prestation</span><input id="npNom" autocomplete="off" placeholder="Ex. Customisation, coloration, coupe…"><span class="hint">Elle sera ajoutée à vos prestations et proposée directement la prochaine fois.</span></div>
   ${d.id?"":`<button type="button" class="linkbtn advt" data-act="adv-toggle">Afficher tous les détails</button>`}
   <fieldset class="adv"><legend>Fiche de création</legend>
     <div class="two">${F("couleurSpe","Couleur obtenue",`<select id="couleurSpe" name="couleurSpe"><option value="Naturelle">Naturelle (pas de changement)</option>${refCouleurs().map(c=>`<option${c.nom===d.couleurSpe?" selected":""}>${esc(c.nom)}</option>`).join("")}${d.couleurSpe&&d.couleurSpe!=="Naturelle"&&!refCouleurs().some(c=>c.nom===d.couleurSpe)?`<option selected>${esc(d.couleurSpe)}</option>`:""}</select>`,"Liste modifiable dans Accueil → Référentiel.")}</div>
@@ -3153,6 +3154,12 @@ function validate(col,d){
 }
 async function save(){
   if(!current||!db)return;const {col,id,orig}=current;const d=formData();
+  if(col==="ventes"&&d.produitId==="__new"){const eb0=$("#formErr");const nom=(($("#npNom")||{}).value||"").trim().replace(/\s*\(prestation\)\s*$/i,"");
+    if(!nom){eb0.textContent="Indiquez le nom de la prestation (ex. Customisation).";eb0.hidden=false;return}
+    const ex=S.produits.find(p=>isPrestation(p)&&sansAcc(prestaNom(p))===sansAcc(nom));
+    if(ex){d.produitId=ex.id;if(ex.statut==="Archivé")await db.collection("produits").doc(ex.id).update({statut:"Actif",modifieLe:new Date().toISOString()}).catch(()=>{})}
+    else{const now=new Date().toISOString();const body={modele:nom.charAt(0).toUpperCase()+nom.slice(1)+" (prestation)",type:"Prestation",prixAchat:0,stockDepart:0,seuil:0,statut:"Actif",code:"",creeLe:now,modifieLe:now,excel:"nouveau"};if(myId)body.par=myId;
+      body.code=uniqueCode("PR-"+(sansAcc(nom).toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,20)||"PRESTA"),null);try{const ref=db.collection("produits").doc();await ref.set(body);S.produits.push({id:ref.id,...body});d.produitId=ref.id}catch(e){eb0.textContent=dbErr(e);eb0.hidden=false;return}}}
   const err=validate(col,d);const eb=$("#formErr");
   if(err){eb.textContent=err;eb.hidden=false;return}
   if(col==="produits"){d.type=n(d.prixAchat)===0?"Prestation":"Marchandise";if(n(d.densite)>=10)d.densite=n(d.densite)/100;
@@ -3501,6 +3508,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="visProd"||e.target.id==="visFmt"||e.target.id==="visMode"||e.target.id==="visLogo"||e.target.id==="visTheme"||e.target.id==="fpFond"||e.target.id==="visMise"||["visAnnStyle","visAnnPos","visFx","visAnim","visAnnColSel","visWm","visWmC"].includes(e.target.id)){if(e.target.id==="visAnnColSel"&&e.target.value){const ci=$("#visAnnCol");if(ci)ci.value=e.target.value}if(e.target.id==="visProd"){if(S.pageId!==(e.target.value||null))visChangerArticle(e.target.value)}else{if(!VIS.rec)VIS.out=null;visDraw();visActs()}return}
   if(e.target.id==="utiliserCagnotte"){toggleCagnotte(e.target.checked);return}
   if(e.target.id==="prixTTC"&&current&&current.col==="ventes"){prixSousBase();return}
+  if(e.target.id==="produitId"&&current&&current.col==="ventes"){const nb=$("#npBox");if(nb){nb.hidden=e.target.value!=="__new";if(!nb.hidden)setTimeout(()=>$("#npNom").focus(),50)}}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&n(($("#remisePrix")||{}).value))remisePrixSet(0);
   if(e.target.id==="produitId"&&current&&current.col==="ventes"){const pp=prod(e.target.value);if(pp&&n(pp.remisePct)>0)setTimeout(()=>{remisePrixSet(r2(prixBaseDe(pp)-prixRemise(pp)));livePreview();toast("Remise de "+n(pp.remisePct)+" % appliquée : "+eur(prixRemise(pp))+" au lieu de "+eur(prixBaseDe(pp)))},60)}
   if(e.target.id==="produitId"&&current&&current.col==="ventes"&&/^lot:/.test(e.target.value)){const L0=lotDeVente({produitId:e.target.value});if(L0){const set=(k,v)=>{const el=$("#"+k);if(el){el.value=String(v).replace(".",",");el.dispatchEvent(new Event("input",{bubbles:true}))}};set("quantite",1);set("prixTTC",L0.tot);set("remise",L0.rem||"");const pk=$("#packaging");if(pk)pk.value="Bundle"}}
