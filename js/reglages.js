@@ -28,7 +28,7 @@ function pReglages(){
     ${R('data-act="logout"',"Se déconnecter",esc(myId||""))}
   </div></section></div>`}
 
-/* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, ouvert jusqu'à la fermeture de l'app) ---------- */
+/* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, se referme après 30 min sans utilisation) ---------- */
 const COFFRE={jusqua:0,charge:false,code:null,cles:0,bloque:null,appareils:[],err:"",busy:false,opts:null,optsLe:0,proposer:false,modal:null,infos:null,infosLe:0};
 const SENS_PAGES=new Set(["banque","stripe","tresorerie","resultat","bilan","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
 const SENS_ACTS=new Set(["export","export-xlsx","del","reglages"]);
@@ -86,7 +86,7 @@ function lockBox(titre){const bl=COFFRE.bloque&&COFFRE.bloque>Date.now();
     <button class="btn" type="submit"${COFFRE.busy||bl?" disabled":""}>${COFFRE.busy?"Vérification…":neuf?"Créer le code":"Déverrouiller"}</button>
   </form>
   ${COFFRE.err?`<p class="lkerr">${esc(COFFRE.err)}</p>`:bl?`<p class="lkerr">Trop d'essais. Réessayez après ${new Date(COFFRE.bloque).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}.</p>`:""}
-  <p class="note lkpied">Reste ouvert jusqu'à la fermeture de l'app.${neuf?"":" Code oublié : il peut être remis à zéro depuis Supabase."}</p></div>`}
+  <p class="note lkpied">Se referme tout seul après 30 minutes sans utilisation, ou à la fermeture de l'app.${neuf?"":" Code oublié : il peut être remis à zéro depuis Supabase."}</p></div>`}
 function pVerrou(){const t={banque:"La banque",reglages:"Les réglages",services:"Les services",securite:"La sécurité",site:"Le site",prix:"Les prix",societe:"La fiche société"}[S.page]||(S.tab==="frais"?"L'argent":"Cette page");
   return`<div class="lkpage">${lockBox(t)}</div>`}
 function lkModal(){let m=$("#lkModal");if(!COFFRE.modal){if(m)m.remove();return}
@@ -95,6 +95,12 @@ function lkModal(){let m=$("#lkModal");if(!COFFRE.modal){if(m)m.remove();return}
   const i=m.querySelector("#lkCode");if(i&&!COFFRE.busy)setTimeout(()=>i.focus(),30)}
 function lkMaj(){const ch=$("#lkChip");if(ch){const o=ouvert();ch.hidden=!o;if(o)ch.textContent="🔓 Ouvert"}
   const bn=$("#lkBan");if(bn){const show=COFFRE.proposer&&ouvert()&&sensible();bn.hidden=!show;if(show&&!bn.innerHTML)bn.innerHTML=`<span>Déverrouiller plus vite la prochaine fois ?</span><button type="button" class="btn small" data-act="lk-ajout">Activer Face ID / empreinte</button><button type="button" class="btn ghost small" data-act="lk-plustard">Plus tard</button>`}}
+/* fermeture après 30 minutes sans utilisation */
+const LK_INACTIF=30*60e3;let lkActif=Date.now();
+function lkVeille(){if(ouvert()&&Date.now()-lkActif>LK_INACTIF){lkFermer();toast("Espace protégé refermé après 30 minutes sans utilisation")}}
+["pointerdown","keydown","touchstart","wheel"].forEach(ev=>document.addEventListener(ev,()=>{lkVeille();lkActif=Date.now()},{capture:true,passive:true}));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")lkVeille();else lkActif=Math.min(lkActif,Date.now())});
+setInterval(lkVeille,30e3);
 function lkFermer(){try{sessionStorage.removeItem("eug_ouvert")}catch(_){}COFFRE.jusqua=0;COFFRE.proposer=false;S.banque=[];S.banqueCfg=null;S.stripe=[];S.stripeCfg=null;COFFRE.infos=null;coffre("verrouiller");render();lkPrep()}
 setInterval(()=>{if(COFFRE.jusqua&&!ouvert())lkFermer();else lkMaj()},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&COFFRE.jusqua&&!ouvert())lkFermer()});
