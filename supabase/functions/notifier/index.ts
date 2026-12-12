@@ -32,6 +32,7 @@ function message(r: any) {
   const t = r.type;
   const msg = String(r.message || "");
   if (t === "paiement") {
+    if (r.alerte) return { title: "Paiement à vérifier", body: `${nom} · ${eur(num(r.montant))}. Vérifiez dans Qonto.` };
     if (/en cours chez Qonto/i.test(msg)) return { title: "Paiement en cours", body: `${nom} · ${eur(num(r.montant))}. Vous pouvez lancer la préparation.` };
     if (/acompte/i.test(msg) && !/entièrement/i.test(msg)) return { title: "Acompte reçu", body: `${nom} · ${eur(num(r.montant))}` };
     if (/Commande payée/i.test(msg)) return { title: "Nouvelle commande payée", body: `${nom} · ${eur(num(r.montant))}` };

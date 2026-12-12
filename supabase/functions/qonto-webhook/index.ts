@@ -120,31 +120,30 @@ async function traiter(admin: any, linkId: string) {
   const { data: row } = await admin.from("paiements").select("id,data").eq("id", paiementId).maybeSingle();
   if (!row) return;
   const P: any = row.data;
-  if (P.statut === "payé") return;
+  if (P.attenteDecision) return; // en attente d'une décision manuelle
+  if (P.statut === "payé" && !P.enValidation) return;
   // on relit le lien chez Qonto : on ne se fie pas seulement à la notification
   const A = await qontoAuth(admin);
   if (!A) return;
   const r = await fetch(`https://thirdparty.qonto.com/v2/payment_links/${linkId}`, { headers: { Authorization: A.h, Accept: "application/json" } });
   if (!r.ok) { console.error("lien", r.status, (await r.text()).slice(0, 200)); return; }
   const pl = (await r.json())?.payment_link || {};
-  if (pl.status !== "paid") {
-    const now0 = new Date().toISOString();
-    if (pl.status === "processing" && P.statut === "en_attente") {
-      // paiement en cours chez Qonto : on prévient pour lancer la préparation (pas encore encaissé)
-      const { data: lk } = await admin.from("paiements").update({ data: { ...P, statut: "en_cours", enCoursLe: now0 }, updated_at: now0 }).eq("id", paiementId).eq("data->>statut", "en_attente").select("id");
-      if (!lk || !lk.length) return;
-      await marquerCible(admin, P, { montant: num(pl.amount?.value) || P.total, le: now0, paiementId });
-      const quoi = P.type === "devis" ? `l'acompte du devis ${P.numero}` : `le ${P.origine === "facture" ? "règlement" : "solde"}${P.numero ? " (facture " + P.numero + ")" : ""}`;
-      await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom: P.client?.nom || "Cliente", email: P.client?.email || "", telephone: P.client?.telephone || "", statut: "Nouvelle", envoyeLe: now0, paiementId, devisId: P.devisId, montant: P.total, message: `Paiement en cours chez Qonto pour ${quoi} : ${eur(P.total)}. Vous pouvez lancer la préparation. Attendez la confirmation « payé » pour expédier.` } });
-      await mail("contact@eugceo.fr", `Paiement en cours · ${P.client?.nom || "Cliente"} · ${eur(P.total)}`, `${P.client?.nom || "Une cliente"} est en train de payer ${quoi} (${eur(P.total)}) par Qonto.\n\nLe paiement n'est pas encore validé : vous pouvez lancer la préparation, mais attendez la confirmation « payé » pour expédier.`);
-      return;
+  const now0 = new Date().toISOString();
+  // déjà confirmé (paiement accepté par la banque de la cliente) : on suit seulement l'arrivée de l'argent
+  if (P.statut === "payé") {
+    if (pl.status === "paid") await admin.from("paiements").update({ data: { ...P, enValidation: false, crediteLe: now0 }, updated_at: now0 }).eq("id", paiementId);
+    else if (["expired", "canceled"].includes(pl.status)) {
+      await admin.from("paiements").update({ data: { ...P, enValidation: false, echecValidation: now0 }, updated_at: now0 }).eq("id", paiementId);
+      await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom: P.client?.nom || "Cliente", email: P.client?.email || "", statut: "Nouvelle", envoyeLe: now0, paiementId, devisId: P.devisId, montant: P.total, alerte: true, message: `À vérifier : Qonto indique que ce paiement (${eur(P.total)}${P.numero ? ", " + P.numero : ""}) n'a finalement pas abouti. Vérifiez dans Qonto avant d'expédier.` } });
     }
+    return;
+  }
+  // « processing » = paiement accepté par la carte de la cliente, l'argent arrive sous quelques jours : c'est payé, comme en magasin
+  const valide = pl.status === "paid" || pl.status === "processing";
+  if (!valide) {
     if (P.statut === "en_cours" && pl.status === "open") {
-      // le paiement n'a pas abouti : le lien est de nouveau ouvert
       await admin.from("paiements").update({ data: { ...P, statut: "en_attente", enCoursLe: null }, updated_at: now0 }).eq("id", paiementId).eq("data->>statut", "en_cours");
       await marquerCible(admin, P, null);
-      await mail("contact@eugceo.fr", `Paiement non abouti · ${P.client?.nom || "Cliente"} · ${eur(P.total)}`, `Le paiement en cours de ${P.client?.nom || "la cliente"} (${eur(P.total)}) n'a pas abouti chez Qonto. Le lien de paiement est de nouveau ouvert.`);
-      return;
     }
     if (["expired", "canceled"].includes(pl.status) && ["en_attente", "en_cours"].includes(P.statut)) {
       await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: now0 }).eq("id", paiementId);
@@ -153,7 +152,7 @@ async function traiter(admin: any, linkId: string) {
     return;
   }
   const { data: lock } = await admin.from("paiements").update({
-    data: { ...P, statut: "payé", payeLe: new Date().toISOString(), montantRecu: num(pl.amount?.value) },
+    data: { ...P, statut: "payé", payeLe: new Date().toISOString(), montantRecu: num(pl.amount?.value) || num(P.total), enValidation: pl.status === "processing" },
     updated_at: new Date().toISOString(),
   }).eq("id", paiementId).in("data->>statut", ["en_attente", "en_cours"]).select("id");
   if (!lock || !lock.length) return;
@@ -182,8 +181,6 @@ async function traiter(admin: any, linkId: string) {
       await mail(email, "EUGCEO · Votre règlement est bien reçu",
         `Bonjour ${prenom},\n\nNous avons bien reçu votre ${solde ? "solde" : "règlement"} de ${eur(P.total)} pour le devis ${P.numero}. Votre commande est désormais entièrement réglée, et nous vous remercions sincèrement de votre confiance.\n\nNous prenons le plus grand soin de votre création et reviendrons vers vous dès qu'elle sera prête à vous rejoindre.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
     }
-    await mail("contact@eugceo.fr", `${reste > 0.009 ? "Acompte" : "Devis réglé"} · ${P.numero} · ${eur(P.total)}`,
-      `${nom} a payé ${eur(P.total)} sur le devis ${P.numero} (${reste > 0.009 ? "reste " + eur(reste) : "devis entièrement réglé"}).\nCrée la vente depuis le devis dans l'app : elle reprendra ce paiement.`);
     return;
   }
   if (P.type === "solde") {
@@ -235,13 +232,6 @@ Nous avons bien reçu le solde de ${eur(P.total)}. Votre création s'apprête à
 Avec toute notre attention,
 La Maison EUGCEO`,
     );
-    await mail(
-      "contact@eugceo.fr",
-      `Solde payé · ${nom} · ${eur(P.total)}`,
-      `${nom} a payé le solde (${eur(P.total)})${
-        P.numero ? ", facture " + P.numero : ""
-      }. La vente est passée en « Payée » : la création peut partir.`,
-    );
     return;
   }
 }
@@ -256,7 +246,9 @@ Deno.serve(async (req: Request) => {
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } } });
     const { data: ok } = await user.rpc("est_membre");
     if (ok !== true) return new Response("interdit", { status: 403 });
-    const { data: att } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").in("data->>statut", ["en_attente", "en_cours"]).limit(30);
+    const { data: att0 } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").in("data->>statut", ["en_attente", "en_cours"]).limit(30);
+    const { data: att1 } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").eq("data->>enValidation", "true").limit(30);
+    const att = [...(att0 || []), ...(att1 || [])];
     let n = 0;
     for (const p of att || []) { const pid = (p.data as any)?.qontoId; if (pid) { await traiter(admin, pid); n++; } }
     return new Response(JSON.stringify({ ok: true, verifies: n }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });

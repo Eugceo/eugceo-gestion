@@ -140,7 +140,7 @@ function pRdvReglages(){
     <p class="note">Exemple avec ces réglages : 12 km ${c.km.allerRetour?"(24 km aller-retour) ":""}→ ${n(c.km.forfait)>0?eur(n(c.km.forfait))+" (forfait)":eur(Math.ceil((c.km.allerRetour?24:12)/(n(c.km.tranche)||5))*n(c.km.prix))}. La distance est estimée par le site à partir de l'adresse de la cliente : tu peux ajuster avant de confirmer.</p>
    </fieldset>
    <fieldset><legend>Être prévenu</legend>
-    ${F("notifEmail","E-mail qui reçoit les demandes",inp("notifEmail",P.notifEmail||"",'type="email" placeholder="'+esc(soc().email||"contact@eugceo.fr")+'"'),"Vide = l'e-mail de la société.")}
+    <p class="note">Chaque demande de rendez-vous arrive en notification dans l'app (cloche et téléphone).</p>
     <div class="two">${F("whatsappTel","Ton numéro WhatsApp",inp("whatsappTel",P.whatsappTel||"",'inputmode="tel" placeholder="+33 6 …"'))}${F("callmebotKey","Clé CallMeBot",inp("callmebotKey",P.callmebotKey||"",'autocomplete="off" spellcheck="false"'),"Facultatif : pour recevoir aussi un WhatsApp à chaque demande.")}</div>
    </fieldset>
    <label class="chk"><input type="checkbox" name="actif" ${c.actif!==false?"checked":""}> Prise de rendez-vous en ligne active</label>
@@ -157,7 +157,6 @@ async function saveRdvReglages(form){
   if(!prestations.length){m.textContent="Indique au moins une prestation avec sa durée.";m.hidden=false;return}
   const cfg={...rdvCfg(),actif:!!E.actif.checked,ville:v("ville")||"Cesson-Sévigné",prestations,jours,fermes:[...new Set(fermes)].sort(),pas:Math.max(15,Math.round(n(v("pas")))||30),marge:Math.max(0,Math.round(n(v("marge")))),delaiH:Math.max(0,Math.round(n(v("delaiH")))),horizonJ:Math.min(180,Math.max(7,Math.round(n(v("horizonJ")))||45)),domicile:!!E.domicile.checked,
     km:{forfait:n(v("kmForfait")),prix:n(v("kmPrix")),tranche:Math.max(1,Math.round(n(v("kmTranche")))||5),allerRetour:!!E.allerRetour.checked,max:Math.max(0,Math.round(n(v("kmMax"))))}};
-  const em=v("notifEmail");if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){m.textContent="L'e-mail de notification semble incomplet.";m.hidden=false;return}
-  try{await db.collection("site_contenu").doc("rdv").set(cfg);await db.doc("reglages/rdv").set({...(S.rdvPrive||{}),adresse:v("adresse"),notifEmail:em,whatsappTel:v("whatsappTel"),callmebotKey:v("callmebotKey"),modifieLe:new Date().toISOString()});
+    try{await db.collection("site_contenu").doc("rdv").set(cfg);await db.doc("reglages/rdv").set({...(S.rdvPrive||{}),adresse:v("adresse"),whatsappTel:v("whatsappTel"),callmebotKey:v("callmebotKey"),modifieLe:new Date().toISOString()});
     delete form.dataset.dirty;m.hidden=true;toast("Rendez-vous : réglages enregistrés, en ligne")}catch(e){m.textContent=dbErr(e);m.hidden=false}}
 

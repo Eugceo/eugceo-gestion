@@ -320,13 +320,6 @@ Deno.serve(async (req: Request) => {
         eur(num(s.amount_total) / 100)
       }. Nous vous remercions sincèrement de votre confiance.\n\n${recap}\n\n${livTxt}\n\nLes créations disponibles vous sont expédiées sous 48 heures ouvrées. Les créations sur commande sont préparées avec soin en 15 à 30 jours ; nous vous inviterons à régler le solde avant leur expédition.\n\nAvec toute notre attention,\nLa Maison EUGCEO`,
     );
-    await mail(
-      "contact@eugceo.fr",
-      `Nouvelle commande en ligne · ${nom} · ${eur(num(s.amount_total) / 100)}`,
-      `Commande payée par ${nom} (${email}${
-        tel ? ", " + tel : ""
-      }).\n\n${recap}\n\n${livTxt}\n\nLes ventes sont créées dans l'app (Ventes), la commande apparaît aussi dans Demandes reçues.`,
-    );
     return new Response("ok");
   }
   if (P.type === "devis") {
@@ -349,8 +342,6 @@ Deno.serve(async (req: Request) => {
       await mail(email, "EUGCEO · Votre règlement est bien reçu",
         `Bonjour ${prenom},\n\nNous avons bien reçu votre ${solde ? "solde" : "règlement"} de ${eur(P.total)} pour le devis ${P.numero}. Votre commande est désormais entièrement réglée, et nous vous remercions sincèrement de votre confiance.\n\nNous prenons le plus grand soin de votre création et reviendrons vers vous dès qu'elle sera prête à vous rejoindre.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
     }
-    await mail("contact@eugceo.fr", `${reste > 0.009 ? "Acompte" : "Devis réglé"} · ${P.numero} · ${eur(P.total)}`,
-      `${nom} a payé ${eur(P.total)} sur le devis ${P.numero} (${reste > 0.009 ? "reste " + eur(reste) : "devis entièrement réglé"}).\nCrée la vente depuis le devis dans l'app : elle reprendra ce paiement.`);
     return new Response("ok");
   }
   if (P.type === "solde") {
@@ -400,13 +391,6 @@ Nous avons bien reçu le solde de ${eur(P.total)}. Votre création s'apprête à
 
 Avec toute notre attention,
 La Maison EUGCEO`,
-    );
-    await mail(
-      "contact@eugceo.fr",
-      `Solde payé · ${nom} · ${eur(P.total)}`,
-      `${nom} a payé le solde (${eur(P.total)})${
-        P.numero ? ", facture " + P.numero : ""
-      }. La vente est passée en « Payée » : la création peut partir.`,
     );
     return new Response("ok");
   }
