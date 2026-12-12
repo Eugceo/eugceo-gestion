@@ -65,44 +65,51 @@ async function verify(raw: string, header: string, secret: string) {
   const exp = await hmacHex(secret, `${t}.${raw}`);
   return sigs.some((s) => eq(s, exp));
 }
-const esc = (s: string) =>
-  String(s ?? "").replace(
-    /[&<>"']/g,
-    (
-      c,
-    ) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    }[c]!),
-  );
+// ---- modèle d'e-mail EUGCEO (mise en page « maison ») ----
+// Dans le texte : [[Libellé|https://…]] sur sa propre ligne devient un bouton ; le lien n'apparaît jamais en entier.
+const SIG_IMG = "https://eugceo.fr/img/signature-mail-v2.png";
+const escM = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const lienM = (s: string) => s.replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#111111">${u}</a>`);
+const BTN = /\[\[([^\]|]{1,60})\|(https:\/\/[^\]\s]{4,500})\]\]/g;
+function mailTexte(text: string) {
+  return text.replace(BTN, (_m, l, u) => `${l} : ${u}`) + "\n\n--\nEUGCEO · La Maison\n07 49 64 89 72 · contact@eugceo.fr · eugceo.fr";
+}
+function mailHtml(text: string) {
+  const bouton = (l: string, u: string) =>
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 26px"><tr><td bgcolor="#111111" style="background:#111111;border-radius:2px"><a href="${escM(u)}" style="display:inline-block;padding:15px 38px;font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#ffffff;text-decoration:none">${escM(l)}</a></td></tr></table>`;
+  const paras = text.replace(/\r/g, "").split(/\n{2,}/).map((bloc) => {
+    const parts: string[] = [];
+    let last = 0;
+    bloc.replace(BTN, (m, l, u, i) => { parts.push(lienM(escM(bloc.slice(last, i)))); parts.push("\u0000" + bouton(l, u)); last = i + m.length; return m; });
+    parts.push(lienM(escM(bloc.slice(last))));
+    return parts.map((p) => p.startsWith("\u0000") ? p.slice(1) : p.trim() ? `<p style="margin:0 0 18px">${p.trim().replace(/\n/g, "<br>")}</p>` : "").join("");
+  }).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f4f1ec">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f1ec"><tr><td align="center" style="padding:36px 14px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff">
+<tr><td align="center" style="padding:42px 40px 6px;font-family:Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:9px;color:#111111">EUGCEO</td></tr>
+<tr><td align="center" style="padding:0 40px 26px;font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:4px;color:#8a7a6e">LA MAISON</td></tr>
+<tr><td style="padding:0 40px"><div style="height:1px;line-height:1px;background:#d9c690">&nbsp;</div></td></tr>
+<tr><td style="padding:34px 40px 6px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#1c1c1c">${paras}</td></tr>
+<tr><td style="padding:10px 40px 38px"><a href="https://eugceo.fr"><img src="${SIG_IMG}" width="520" alt="EUGCEO · La Maison · 07 49 64 89 72 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:520px;height:auto"></a></td></tr>
+</table>
+<p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#9a8f86;margin:18px 0 0">EUGCEO · contact@eugceo.fr · eugceo.fr</p>
+</td></tr></table></body></html>`;
+}
+
+const SITE = "https://eugceo.fr";
 async function mail(to: string, subject: string, text: string) {
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key || !to) return;
-  const html =
-    `<!doctype html><html><body style="margin:0;padding:24px;background:#fff"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:600px">${
-      esc(text).replace(/\n/g, "<br>")
-    }</div><div style="margin-top:28px;max-width:560px"><a href="https://eugceo.fr"><img src="https://eugceo.fr/img/signature-mail-v2.png" width="560" alt="EUGCEO · La Maison · 07 49 64 89 72 · contact@eugceo.fr · eugceo.fr" style="display:block;border:0;width:100%;max-width:560px;height:auto"></a></div></body></html>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "EUGCEO <contact@eugceo.fr>",
-      to: [to],
-      subject,
-      text: text +
-        "\n\n--\nEUGCEO · La Maison\n07 49 64 89 72 · contact@eugceo.fr · eugceo.fr",
-      html,
-      reply_to: "contact@eugceo.fr",
-    }),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "EUGCEO <contact@eugceo.fr>", to: [to], subject, text: mailTexte(text), html: mailHtml(text), reply_to: "contact@eugceo.fr" }),
   });
   if (!r.ok) console.error("mail", r.status, (await r.text()).slice(0, 300));
 }
+const devisTotalD = (D: any) => r2((Array.isArray(D.lignes) ? D.lignes : []).reduce((t: number, l: any) => t + (num(l.qte) || 1) * num(l.prix), 0) - num(D.remise) + num(D.port));
+const devisPayeD = (D: any) => Array.isArray(D.paiementsRecus) ? r2(D.paiementsRecus.reduce((t: number, x: any) => t + num(x.montant), 0)) : D.acomptePaye ? num(D.acomptePaye.montant) : 0;
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("ok");
@@ -308,10 +315,10 @@ Deno.serve(async (req: Request) => {
     });
     await mail(
       email,
-      "EUGCEO · Merci pour votre commande",
-      `Bonjour ${prenom},\n\nMerci pour votre commande, votre paiement de ${
+      "EUGCEO · Votre commande est confirmée",
+      `Bonjour ${prenom},\n\nNous avons bien reçu votre commande et votre paiement de ${
         eur(num(s.amount_total) / 100)
-      } est bien reçu.\n\n${recap}\n\n${livTxt}\n\nLes créations disponibles sont expédiées sous 48 heures ouvrées. Les créations sur commande sont préparées en 15 à 30 jours ; nous vous enverrons le lien pour régler le solde avant l'expédition.\n\nÀ très vite,\nEUGCEO`,
+      }. Nous vous remercions sincèrement de votre confiance.\n\n${recap}\n\n${livTxt}\n\nLes créations disponibles vous sont expédiées sous 48 heures ouvrées. Les créations sur commande sont préparées avec soin en 15 à 30 jours ; nous vous inviterons à régler le solde avant leur expédition.\n\nAvec toute notre attention,\nLa Maison EUGCEO`,
     );
     await mail(
       "contact@eugceo.fr",
@@ -323,48 +330,27 @@ Deno.serve(async (req: Request) => {
     return new Response("ok");
   }
   if (P.type === "devis") {
-    const { data: dv } = await admin.from("devis").select("id,data").eq(
-      "id",
-      P.devisId,
-    ).maybeSingle();
+    const { data: dv } = await admin.from("devis").select("id,data").eq("id", P.devisId).maybeSingle();
+    let payeAvant = 0, totalD = 0, token = "";
     if (dv) {
-      await admin.from("devis").update({
-        data: {
-          ...dv.data,
-          acomptePaye: { montant: P.total, le: now, paiementId: s.id },
-        },
-        updated_at: now,
-      }).eq("id", dv.id);
+      const D: any = dv.data;
+      payeAvant = devisPayeD(D); totalD = devisTotalD(D); token = D.token || "";
+      const recus = [...(Array.isArray(D.paiementsRecus) ? D.paiementsRecus : D.acomptePaye ? [{ montant: num(D.acomptePaye.montant), le: D.acomptePaye.le, paiementId: D.acomptePaye.paiementId }] : []), { montant: P.total, le: now, paiementId: s.id }];
+      await admin.from("devis").update({ data: { ...D, paiementsRecus: recus, acomptePaye: D.acomptePaye || { montant: P.total, le: now, paiementId: s.id }, paiementEnCours: null }, updated_at: now }).eq("id", dv.id);
     }
-    await admin.from("demandes").insert({
-      id: crypto.randomUUID(),
-      data: {
-        type: "paiement",
-        nom,
-        email,
-        telephone: tel,
-        statut: "Nouvelle",
-        envoyeLe: now,
-        paiementId: s.id,
-        devisId: P.devisId,
-        montant: P.total,
-        message: `Acompte du devis ${P.numero} payé en ligne : ${eur(P.total)}`,
-      },
-    });
-    await mail(
-      email,
-      `EUGCEO · Acompte reçu pour le devis ${P.numero}`,
-      `Bonjour ${prenom},\n\nNous avons bien reçu votre acompte de ${
-        eur(P.total)
-      } pour le devis ${P.numero}, merci ! Votre commande est confirmée.\n\nPour rappel, votre commande vous sera expédiée une fois le solde réglé. Nous vous enverrons votre facture avec le lien de paiement dès qu'elle sera prête.\n\nMerci pour votre confiance et à très vite,\nEUGCEO`,
-    );
-    await mail(
-      "contact@eugceo.fr",
-      `Acompte payé · devis ${P.numero} · ${eur(P.total)}`,
-      `${nom} a payé l'acompte du devis ${P.numero} (${
-        eur(P.total)
-      }).\nPense à créer la vente depuis le devis dans l'app.`,
-    );
+    const reste = r2(totalD - payeAvant - num(P.total));
+    const solde = payeAvant > 0;
+    await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom, email, telephone: tel, statut: "Nouvelle", envoyeLe: now, paiementId: s.id, devisId: P.devisId, montant: P.total,
+      message: reste > 0.009 ? `${solde ? "Paiement" : "Acompte"} du devis ${P.numero} payé en ligne : ${eur(P.total)} (reste ${eur(reste)}).` : `Devis ${P.numero} entièrement réglé en ligne : ${eur(P.total)}${solde ? " (solde)" : ""}.` } });
+    if (reste > 0.009) {
+      await mail(email, "EUGCEO · Votre acompte est bien reçu",
+        `Bonjour ${prenom},\n\nNous avons bien reçu votre ${solde ? "paiement" : "acompte"} de ${eur(P.total)} pour le devis ${P.numero}. Votre commande est confirmée, et nous vous remercions sincèrement de votre confiance.\n\nNous prenons dès à présent le plus grand soin de votre création. Le solde de ${eur(reste)} peut être réglé à votre convenance, à tout moment, depuis votre devis :\n\n${token ? `[[Régler le solde|${SITE}/#/devis/${encodeURIComponent(token)}]]` : ""}\n\nNous reviendrons vers vous dès que votre création sera prête à vous rejoindre.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
+    } else {
+      await mail(email, "EUGCEO · Votre règlement est bien reçu",
+        `Bonjour ${prenom},\n\nNous avons bien reçu votre ${solde ? "solde" : "règlement"} de ${eur(P.total)} pour le devis ${P.numero}. Votre commande est désormais entièrement réglée, et nous vous remercions sincèrement de votre confiance.\n\nNous prenons le plus grand soin de votre création et reviendrons vers vous dès qu'elle sera prête à vous rejoindre.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
+    }
+    await mail("contact@eugceo.fr", `${reste > 0.009 ? "Acompte" : "Devis réglé"} · ${P.numero} · ${eur(P.total)}`,
+      `${nom} a payé ${eur(P.total)} sur le devis ${P.numero} (${reste > 0.009 ? "reste " + eur(reste) : "devis entièrement réglé"}).\nCrée la vente depuis le devis dans l'app : elle reprendra ce paiement.`);
     return new Response("ok");
   }
   if (P.type === "solde") {
@@ -407,10 +393,13 @@ Deno.serve(async (req: Request) => {
       email,
       P.origine === "facture" ? "EUGCEO · Paiement reçu" : "EUGCEO · Solde reçu",
       P.origine === "facture"
-        ? `Bonjour ${prenom},\n\nNous avons bien reçu votre paiement de ${eur(P.total)}${P.numero ? " pour la facture " + P.numero : ""}. Merci !\n\nÀ très vite,\nEUGCEO`
-        : `Bonjour ${prenom},\n\nNous avons bien reçu le solde de ${
-          eur(P.total)
-        }. Votre création part très vite, nous vous envoyons le suivi dès l'expédition.\n\nÀ très vite,\nEUGCEO`,
+        ? `Bonjour ${prenom},\n\nNous avons bien reçu votre règlement de ${eur(P.total)}${P.numero ? " pour la facture " + P.numero : ""}, et nous vous remercions sincèrement de votre confiance.\n\nAvec toute notre attention,\nLa Maison EUGCEO`
+        : `Bonjour ${prenom},
+
+Nous avons bien reçu le solde de ${eur(P.total)}. Votre création s'apprête à vous rejoindre : nous vous transmettrons son suivi dès l'expédition.
+
+Avec toute notre attention,
+La Maison EUGCEO`,
     );
     await mail(
       "contact@eugceo.fr",

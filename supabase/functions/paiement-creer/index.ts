@@ -440,11 +440,39 @@ Deno.serve(async (req: Request) => {
       ).limit(1);
       const d: any = rows && rows[0];
       if (!d) return json(req, { error: "introuvable" }, 404);
-      const ac = num(d.data.acompte);
-      if (d.data.statut !== "Accepté" || !(ac > 0)) {
-        return json(req, { error: "indisponible" }, 409);
+      const D: any = d.data;
+      if (D.statut !== "Accepté") return json(req, { error: "indisponible" }, 409);
+      // la vente existe déjà : on règle le reste de la vente (même lien que la facture)
+      if (D.venteId) {
+        const { data: vv } = await admin.from("ventes").select("id,data").eq("id", D.venteId).maybeSingle();
+        if (!vv) return json(req, { error: "introuvable" }, 404);
+        const V: any = vv.data;const qv = Math.max(1, num(V.quantite) || 1);
+        const tv = r2(qv * num(V.prixTTC) + num(V.supplements) - num(V.remise) + num(V.port));
+        const rv = r2(tv - (V.avanceType && V.avanceType !== "Aucune" ? num(V.avanceMontant) : 0));
+        if (V.statut !== "En attente de paiement" || !(rv > 0)) return json(req, { error: "rien_a_payer" }, 409);
+        const lib = `Solde · ${V.designation || "commande"}${V.numero ? " · facture " + V.numero : ""}`;
+        const ql = await qontoLien(admin, lib, rv);
+        if (ql) {
+          await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "solde", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", venteId: vv.id, numero: V.numero || "",
+            client: { nom: V.client, email: V.email || "", telephone: V.telephone || "" }, total: rv, creeLe: new Date().toISOString(), test: false } });
+          return json(req, { url: ql.url });
+        }
+        const sp: any = { mode: "payment", locale: "fr", expires_at: expires, success_url: `${SITE}/#/devis/${encodeURIComponent(token)}`, cancel_url: `${SITE}/#/devis/${encodeURIComponent(token)}`,
+          line_items: { 0: { price_data: { currency: "eur", unit_amount: cents(rv), product_data: { name: lib } }, quantity: 1 } }, metadata: { type: "solde" }, payment_intent_data: { description: `Solde ${V.numero || ""}` } };
+        if (EMAIL.test(V.email || "")) sp.customer_email = V.email;
+        const ss = await stripeSession(sp);
+        await admin.from("paiements").insert({ id: ss.id, data: { type: "solde", statut: "en_attente", venteId: vv.id, numero: V.numero || "", client: { nom: V.client, email: V.email || "", telephone: V.telephone || "" },
+          total: rv, creeLe: new Date().toISOString(), test: (Deno.env.get("STRIPE_SECRET_KEY") || "").startsWith("sk_test") } });
+        return json(req, { url: ss.url });
       }
-      if (d.data.acomptePaye) return json(req, { error: "deja" }, 409);
+      const totalD = r2((Array.isArray(D.lignes) ? D.lignes : []).reduce((t: number, l: any) => t + (num(l.qte) || 1) * num(l.prix), 0) - num(D.remise) + num(D.port));
+      const payeD = Array.isArray(D.paiementsRecus) ? r2(D.paiementsRecus.reduce((t: number, x: any) => t + num(x.montant), 0)) : D.acomptePaye ? num(D.acomptePaye.montant) : 0;
+      const resteD = r2(totalD - payeD);
+      const acD = num(D.acompte);
+      const veutAcompte = b.montant === "acompte" && payeD === 0 && acD > 0 && acD < resteD;
+      const ac = veutAcompte ? acD : resteD;
+      if (!(ac > 0)) return json(req, { error: "rien_a_payer" }, 409);
+      const quoi = veutAcompte ? "Acompte" : payeD > 0 ? "Solde" : "Règlement";
       const params: any = {
         mode: "payment",
         locale: "fr",
@@ -456,15 +484,15 @@ Deno.serve(async (req: Request) => {
             price_data: {
               currency: "eur",
               unit_amount: cents(ac),
-              product_data: { name: `Acompte · devis ${d.data.numero}` },
+              product_data: { name: `${quoi} · devis ${d.data.numero}` },
             },
             quantity: 1,
           },
         },
         metadata: { type: "devis" },
-        payment_intent_data: { description: `Acompte devis ${d.data.numero}` },
+        payment_intent_data: { description: `${quoi} devis ${d.data.numero}` },
       };
-      const ql = b?.via === "stripe" ? null : await qontoLien(admin, `Acompte · devis ${d.data.numero}`, ac);
+      const ql = b?.via === "stripe" ? null : await qontoLien(admin, `${quoi} · devis ${d.data.numero}`, ac);
       if (ql) {
         await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "devis", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", devisId: d.id, numero: d.data.numero,
           client: { nom: d.data.client, email: d.data.email || "", telephone: d.data.telephone || "" }, total: ac, creeLe: new Date().toISOString(), test: false } });
