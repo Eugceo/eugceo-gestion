@@ -3402,7 +3402,16 @@ document.addEventListener("click",e=>{
   if(a==="dv-copy"){if(window.__dvShare&&navigator.clipboard)navigator.clipboard.writeText(window.__dvShare.url).then(()=>toast("Lien copié"),()=>{});return}
   if(a==="dv-mail"){devisMail(b.dataset.id);return}
   if(a==="dv-st"){devisStatut(b.dataset.id,b.dataset.st);return}
-  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const hp=r2(devisTotal(d)-n(d.port));const lotL=(d.lignes||[]).filter(l=>n(l.prix)>0);openForm("ventes",null,{...(lotL.length===1&&lotL[0].produitId?{produitId:lotL[0].produitId,quantite:n(lotL[0].qte)||1}:{}),...(lotL.length===1&&lotL[0].lot&&n(lotL[0].qte)<=1?{produitId:lotL[0].lot,packaging:"Bundle",quantite:1}:{}),client:d.client,adresse:d.adresse,complement:d.complement||"",ville:d.ville,date:today(),prixTTC:hp,port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id}return}
+  if(a==="dv-vente"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){
+    /* la vente reprend les lignes du devis : la création (ou le lot) devient le produit, le reste devient des lignes de prestation avec leur prix */
+    const L0=(d.lignes||[]).filter(l=>n(l.prix)>0||l.produitId||l.lot);
+    const estProd=l=>(l.lot&&n(l.qte||1)<=1)||(l.produitId&&prod(l.produitId)&&!isPrestation(prod(l.produitId)));
+    const prods=L0.filter(estProd),main=prods[0];
+    const prestas=L0.filter(l=>l!==main).map(l=>{const q=n(l.qte)||1;return{nom:(l.libelle||"Prestation")+(q!==1?" × "+String(q).replace(".",","):""),prix:r2(q*n(l.prix))}}).filter(x=>x.prix>0);
+    const base=main?(main.lot?{produitId:main.lot,packaging:"Bundle",quantite:1,prixTTC:n(main.prix)}:{produitId:main.produitId,quantite:n(main.qte)||1,prixTTC:n(main.prix)}):{produitId:"",quantite:1,prixTTC:0};
+    openForm("ventes",null,{...base,prestas,remise:n(d.remise)||"",client:d.client,adresse:d.adresse,complement:d.complement||"",ville:d.ville,date:today(),port:d.port||"",avanceType:n(d.acompte)?"Acompte":"Aucune",avanceMontant:d.acompte||"",avanceDate:d.acomptePaye?String(d.acomptePaye.le).slice(0,10):"",paiement:d.acomptePaye?"Carte bancaire":undefined,email:d.email||"",telephone:d.telephone||"",statut:"En attente de paiement",commentaire:"Devis "+d.numero+(d.acomptePaye?" · acompte payé en ligne":"")});current.devisId=d.id;
+    if(prods.length>1)toast("Le devis contient plusieurs créations : la première est le produit de la vente, les autres sont reprises en lignes avec leur prix (leur stock n'est pas retiré).",9000);
+    if(Math.abs(venteTotal({...base,prestas,supplements:psSomme({prestas}),remise:n(d.remise),port:n(d.port)})-devisTotal(d))>0.01)toast("Attention : le total de la vente ne correspond pas exactement au devis, vérifiez les lignes.",9000)}return}
   if(a==="rp-send"){sendReply();return}
   if(a==="dem-reply"){openReply(b.dataset.id);return}
   if(a==="dem-devis"){const dm=(S.demandes||[]).find(x=>x.id===b.dataset.id);if(dm){const p=dm.produitId?prod(dm.produitId):null;const pr=p&&p.site&&p.site.prix;const lib=dm.produit||(p?(p.site&&p.site.titre)||designation(p):"")||dm.prestation||"";openDevis(null,{client:dm.nom,email:dm.email,telephone:dm.telephone,objet:lib,lignes:[{libelle:lib,qte:1,prix:pr||""}]});current.demId=dm.id}return}
