@@ -1,0 +1,352 @@
+"use strict";
+/* ---------- Banque Qonto (lecture seule) ---------- */
+function bqLien(t){return t.lien&&t.lien.col?t.lien:null}
+function bqCandidats(t){const m=n(t.montant),d=t.date||"";const dd=x=>x?Math.abs((new Date(x+"T12:00:00")-new Date(d+"T12:00:00"))/864e5):999;const out=[];
+  const pris=new Set();S.banque.filter(x=>x.id!==t.id&&bqLien(x)).forEach(x=>{const li=x.lien;(li.col==="multi"?li.items||[]:[li]).forEach(i=>pris.add(i.col+"/"+i.id+"/"+(i.part||"")))});
+  if(m>0){for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;const E=encaissements(v).filter(x=>x.m>0);E.forEach((x,i)=>{const k="ventes/"+v.id+"/"+i;if(pris.has(k)||estEsp(x.moyen))return;const ec=Math.abs(x.m-m);const stripe=/stripe/i.test(t.libelle)&&x.m>m&&x.m-m<=x.m*0.035+0.3;if((ec<0.01||stripe)&&dd(x.d)<=12)out.push({col:"ventes",id:v.id,part:String(i),label:(v.numFacture||"Vente")+" · "+(v.client||"")+(x.av?" · acompte":" · règlement"),m:x.m,ecart:dd(x.d)+(stripe?5:0)})})}
+    for(const f of S.financement){if(pris.has("financement/"+f.id+"/"))continue;if(Math.abs(n(f.montant)-m)<0.01&&dd(f.date)<=12)out.push({col:"financement",id:f.id,label:(f.nature==="Dépôt d'espèces à la banque"?"Dépôt d'espèces":f.nature==="Capital social versé"?"Capital":f.nature==="Emprunt reçu"?"Avance":"Apport")+" · "+(f.description||f.personne||""),m:n(f.montant),ecart:dd(f.date)})}}
+  else{const a=-m;for(const x of S.depenses){if(pris.has("depenses/"+x.id+"/"))continue;if(Math.abs(n(x.montant)-a)<0.01&&dd(x.datePaiement||x.date)<=12)out.push({col:"depenses",id:x.id,label:(x.ref||"Dépense")+" · "+(x.fournisseur||"")+" · "+(x.categorie||""),m:n(x.montant),ecart:dd(x.datePaiement||x.date)})}
+    for(const f of S.financement){if(pris.has("financement/"+f.id+"/"))continue;const sg=f.nature==="Retrait d'espèces pour la caisse"?-1:(L.natures[f.nature]||1);if(sg<0&&Math.abs(n(f.montant)-a)<0.01&&dd(f.date)<=12)out.push({col:"financement",id:f.id,label:(f.nature==="Retrait d'espèces pour la caisse"?"Retrait pour la caisse":f.nature||"Sortie")+(f.description?" · "+f.description:""),m:n(f.montant),ecart:dd(f.date)})}
+    const km=ym(d);const nomOk=f=>{const A=String(f||"").toLowerCase().replace(/[^a-z0-9]/g,""),B=String(t.libelle||"").toLowerCase().replace(/[^a-z0-9]/g,"");return A.length>2&&(B.includes(A)||A.includes(B))};
+    for(const ab of S.abonnements){for(const k2 of new Set([...(ab.mois||[]),km])){if(k2!==km)continue;const key="abonnements/"+ab.id+"/"+k2;if(pris.has(key))continue;const am=aboMontant(ab,k2);const nm=nomOk(ab.fournisseur);if((Math.abs(am-a)<0.01&&(nm||(ab.mois||[]).includes(k2)))||(nm&&Math.abs(am-a)<=Math.max(2,am*0.2)))out.push({col:"abonnements",id:ab.id,part:k2,label:"Abonnement · "+(ab.fournisseur||"")+" · "+monthName(k2),m:am,ecart:(nm?0:3)+(Math.abs(am-a)<0.01?0:6)})}}
+    out.forEach(c=>{if(c.col==="depenses"){const x=S.depenses.find(y=>y.id===c.id);if(x&&nomOk(x.fournisseur))c.ecart-=2}});
+    for(const x of S.achats){if(pris.has("achats/"+x.id+"/"))continue;const tot=achatTotal(x);if(tot&&Math.abs(tot-a)<0.01&&dd(x.datePaiement||x.date)<=12)out.push({col:"achats",id:x.id,label:(x.ref||"Achat")+" · "+(x.fournisseur||""),m:tot,ecart:dd(x.datePaiement||x.date)})}}
+  if(m>0&&/stripe/i.test((t.libelle||"")+" "+(t.reference||""))){for(const po of (S.stripe||[])){if(Math.abs(n(po.montant)-m)>=0.01||dd(po.arrivee)>6||stripeQonto(po))continue;const c=stripeCand(t,po,pris);if(c)out.push(c)}}
+  if(!out.some(c=>c.ecart<=3&&Math.abs(c.m-Math.abs(m))<0.01)){const P=bqPool(t,pris,dd).slice(0,16);const cible=Math.round(Math.abs(m)*100);const k0=P.length;let best=null;
+    const rec=(i,sum,pick)=>{if(best&&best.length<=pick.length)return;if(sum===cible&&pick.length>=2){best=pick.slice();return}if(pick.length>=4||sum>=cible+1)return;for(let j=i;j<k0;j++){pick.push(P[j]);rec(j+1,sum+P[j].c,pick);pick.pop()}};rec(0,0,[]);
+    if(best)out.push({col:"multi",items:best.map(({c,...x})=>x),label:best.map(x=>x.label).join(" + "),m:Math.abs(m),ecart:Math.max(...best.map(x=>x.ecart))})}
+  return out.sort((a,b)=>a.ecart-b.ecart)}
+function bqPool(t,pris,dd){const m=n(t.montant),P=[];const ok=(k,dt)=>!pris.has(k)&&dd(dt)<=7;
+  if(m>0){for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;encaissements(v).forEach((x,i)=>{if(x.m>0&&!estEsp(x.moyen)&&ok("ventes/"+v.id+"/"+i,x.d))P.push({col:"ventes",id:v.id,part:String(i),label:(v.client||"Vente")+" "+eurC(x.m)+(x.av?" (acompte)":""),c:Math.round(x.m*100),ecart:dd(x.d)})})}
+    for(const f of S.financement){const sg=f.nature==="Retrait d'espèces pour la caisse"?-1:(L.natures[f.nature]||1);if(sg>0&&f.compte!=="Caisse"&&ok("financement/"+f.id+"/",f.date))P.push({col:"financement",id:f.id,label:(f.nature==="Dépôt d'espèces à la banque"?"Dépôt d'espèces":f.nature==="Capital social versé"?"Capital":"Apport")+" "+eurC(n(f.montant)),c:Math.round(n(f.montant)*100),ecart:dd(f.date)})}}
+  else{for(const x of S.depenses)if(!estEsp(x.moyen)&&ok("depenses/"+x.id+"/",x.datePaiement||x.date))P.push({col:"depenses",id:x.id,label:(x.ref||"")+" "+(x.fournisseur||"")+" "+eurC(n(x.montant)),c:Math.round(n(x.montant)*100),ecart:dd(x.datePaiement||x.date)});
+    for(const x of S.achats)if(!estEsp(x.moyen)&&ok("achats/"+x.id+"/",x.datePaiement||x.date))P.push({col:"achats",id:x.id,label:(x.ref||"Achat")+" "+eurC(achatTotal(x)),c:Math.round(achatTotal(x)*100),ecart:dd(x.datePaiement||x.date)});
+    for(const f of S.financement){const sg=f.nature==="Retrait d'espèces pour la caisse"?-1:(L.natures[f.nature]||1);if(sg<0&&ok("financement/"+f.id+"/",f.date))P.push({col:"financement",id:f.id,label:(f.description||f.nature)+" "+eurC(n(f.montant)),c:Math.round(n(f.montant)*100),ecart:dd(f.date)})}}
+  return P.filter(x=>x.c>0).sort((a,b)=>a.ecart-b.ecart)}
+function pBanque(){
+  const B=S.banque||[],cfg=S.banqueCfg||null;const f=S.bqFilter||"tout";const q=(S.bqq||"").toLowerCase();const k=S.month;
+  if(!cfg&&!B.length)return`${pageHead("Banque Qonto","Les opérations de votre compte Qonto, rapprochées avec vos ventes et vos dépenses.")}
+   <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px"><b style="font-family:var(--display);font-size:24px">Brancher Qonto (une seule fois)</b>
+   <ol class="note" style="margin:0;padding-left:20px;line-height:1.8"><li>Dans Qonto (sur ordinateur) : <b>Paramètres → Intégrations et partenariats → Clé API</b>. Copiez le <b>login</b>, puis cliquez sur <b>Générer</b> pour obtenir la <b>clé secrète</b>.</li><li>Dans Supabase : <b>Edge Functions → Secrets</b> (ou Project Settings → Edge Functions), ajoutez deux secrets : <code>QONTO_LOGIN</code> = votre login, <code>QONTO_SECRET_KEY</code> = la clé secrète.</li><li>Revenez ici et touchez <b>Synchroniser</b>.</li></ol>
+   <p class="note" style="margin:0">L'app ne fait que lire les opérations : elle ne peut faire aucun virement. Ne m'envoyez jamais la clé secrète : collez-la seulement dans Supabase.</p>
+   ${db&&canWrite?`<button class="btn" style="width:auto;align-self:flex-start" data-act="bq-sync">Synchroniser</button>`:""}</div>`;
+  let L=[...B].sort((a,b)=>(b.le||b.date||"").localeCompare(a.le||a.date||""));
+  if(f==="associer")L=L.filter(t=>!bqLien(t)&&!t.ignore);if(f==="justif")L=L.filter(t=>n(t.montant)<0&&!t.justif&&!bqJustifApp(t));if(f==="entrees")L=L.filter(t=>n(t.montant)>0);if(f==="sorties")L=L.filter(t=>n(t.montant)<0);
+  if(q)L=L.filter(t=>(t.libelle+" "+t.reference+" "+t.note+" "+(t.lien?t.lien.label:"")).toLowerCase().includes(q));
+  const M=B.filter(t=>ym(t.date)===k);const ent=r2(M.filter(t=>n(t.montant)>0).reduce((s0,t)=>s0+n(t.montant),0)),sor=r2(-M.filter(t=>n(t.montant)<0).reduce((s0,t)=>s0+n(t.montant),0));
+  const nA=B.filter(t=>!bqLien(t)&&!t.ignore).length,nJ=B.filter(t=>n(t.montant)<0&&!t.justif&&!bqJustifApp(t)).length;
+  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"}):"";
+  const maj=cfg&&cfg.majLe?new Date(cfg.majLe).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  const sel=L.find(t=>t.id===S.bqSel)||L[0];
+  const KP=(l,v,s2,c)=>`<div class="bk"><span>${l}</span><b class="num"${c?` style="color:${c}"`:""}>${v}</b><small>${s2}</small></div>`;
+  const rows=L.map(t=>{const li=bqLien(t);const m=n(t.montant);return`<tr class="${sel&&t.id===sel.id?"sel":""}" data-act="bq-sel" data-id="${esc(t.id)}" tabindex="0"><td>${dc(t.date)}</td><td class="ell">${esc(t.libelle)}${t.enAttente?` <span class="chip warn">en attente</span>`:""}${t.reference?`<small>${esc(t.reference)}</small>`:""}</td><td class="r num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eurC(Math.abs(m))}</td><td class="ell">${li?`<span class="match">✓ ${esc(li.label)}</span>`:t.ignore?`<span class="note">${esc(t.ignore)}</span>`:`<span class="chip warn">à associer</span>`}</td><td>${m>0?"—":t.justif||bqJustifApp(t)?`<span class="chip ok">joint</span>`:`<span class="chip bad">manquant</span>`}</td></tr>`}).join("");
+  const detail=sel?bqDetail(sel):`<div class="empty">Aucune opération.</div>`;
+  return`${pageHead("Banque Qonto","")}
+  <div class="btool"><span class="chip ok">${S.syncing?"mise à jour…":maj?"synchronisé le "+esc(maj):"pas encore synchronisé"}</span>${db&&canWrite?`<button class="btn small" data-act="bq-sync">Synchroniser</button><button class="btn ghost small" data-act="bq-auto">Rapprocher automatiquement</button>${(S.banque||[]).some(t=>bqAEnvoyer(t).length)?`<button class="btn ghost small" data-act="bq-push">Envoyer les justificatifs à Qonto · ${(S.banque||[]).filter(t=>bqAEnvoyer(t).length).length}</button>`:""}`:""}<input class="search" id="bqq" type="search" placeholder="Chercher un libellé…" value="${esc(S.bqq||"")}" aria-label="Chercher"></div>
+  ${filterBar("bqFilter",f,[["tout","Tout"],["associer","À associer"+(nA?" · "+nA:"")],["justif","Sans justificatif"+(nJ?" · "+nJ:"")],["entrees","Entrées"],["sorties","Sorties"]])}
+  <div class="bks">${KP("Solde réel Qonto",cfg?eurC(n(cfg.solde)):"—",cfg&&cfg.comptes?cfg.comptes.length+" compte"+(cfg.comptes.length>1?"s":""):"")}${KP("Entrées · "+monthName(k),eurC(ent),M.filter(t=>n(t.montant)>0).length+" opérations")}${KP("Sorties · "+monthName(k),eurC(sor),M.filter(t=>n(t.montant)<0).length+" opérations")}${KP("À associer",String(nA),"opérations",nA?"var(--warn)":"")}${KP("Sans justificatif",String(nJ),"dépenses",nJ?"var(--bad)":"")}</div>
+  ${BUREAU()?`<div class="bwk"><div class="btbl">${rows?`<table class="bt2"><thead><tr><th>Date</th><th>Libellé Qonto</th><th class="r">Montant</th><th>Associé à</th><th>Justificatif</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Rien ici.</div>`}</div><aside class="bdt" style="padding:16px">${detail}</aside></div>`
+  :`<div class="alist">${L.map(t=>{const m=n(t.montant);const li=bqLien(t);return`<button class="arow" data-act="bq-sel" data-id="${esc(t.id)}"><span class="at"><b>${esc(t.libelle)}${t.enAttente?` <span class="chip warn">en attente</span>`:""}</b><small>${dc(t.date)} · ${li?"✓ "+esc(li.label):t.ignore?esc(t.ignore):"à associer"}</small></span><span class="av"><b class="num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eurC(Math.abs(m))}</b></span></button>`}).join("")||`<div class="aempty">Rien ici.</div>`}</div>`}`}
+function bqRetrait(t){return n(t.montant)<0&&t.type==="card"&&Math.abs(n(t.montant))%5===0&&/cr[ée]dit agricole|caisse d.?[ée]pargne|bnp|soci[ée]t[ée] g[ée]n[ée]rale|\blcl\b|cic|cr[ée]dit mutuel|banque postale|la poste|hsbc|banque|\batm\b|\bdab\b|distributeur/i.test(t.libelle+" "+t.reference)}
+
+/* justificatifs de l'app → opération Qonto associée */
+function bqFichiers(t){const li=bqLien(t);if(!li)return[];const out=[];(li.col==="multi"?li.items||[]:[li]).forEach(i=>{const x=(S[i.col]||[]).find(y=>y.id===i.id);if(!x)return;[x.justificatif,...(Array.isArray(x.pieces)?x.pieces:[])].forEach(pa=>{if(typeof pa==="string"&&/\.(pdf|png|jpe?g)$/i.test(pa)&&!out.includes(pa))out.push(pa)})});return out}
+function bqAEnvoyer(t){if(t.justif&&!(t.justifEnvoyes||[]).length)return[];return bqFichiers(t).filter(pa=>!(t.justifEnvoyes||[]).includes(pa))}
+async function bqPousser(t,silent){const P=bqAEnvoyer(t);if(!P.length||!S.banqueCfg)return 0;
+  try{const{data,error}=await sb.functions.invoke("qonto-justif",{body:{txId:t.id,paths:P}});if(error)throw error;
+    if(data&&data.ok){t.justif=true;t.justifEnvoyes=[...(t.justifEnvoyes||[]),...P];if(!silent)toast("Justificatif envoyé à Qonto");return data.envoyes||P.length}
+    if(!silent)toast(data&&data.error==="cle_refusee"?"Qonto refuse l'envoi : la clé n'a peut-être pas le droit d'ajouter des pièces jointes.":"Le justificatif n'a pas pu être envoyé à Qonto.",6000)}
+  catch(e){console.error(e);if(!silent)toast("Le justificatif n'a pas pu être envoyé à Qonto.",6000)}return 0}
+function bqPousserPour(col,id){if(!S.banqueCfg&&!ouvert()){sb.functions.invoke("qonto-justif",{body:{col,id}}).then(({data})=>{if(data&&data.envoyes)toast("Justificatif envoyé à Qonto")}).catch(()=>{});return}(S.banque||[]).forEach(t=>{const li=bqLien(t);if(li&&(li.col==="multi"?(li.items||[]).some(i=>i.col===col&&i.id===id):li.col===col&&li.id===id))bqPousser(t,false)})}
+function bqJustifApp(t){const li=bqLien(t);if(!li)return false;return(li.col==="multi"?li.items||[]:[li]).some(i=>{if(!["depenses","achats"].includes(i.col))return false;const x=(S[i.col]||[]).find(y=>y.id===i.id);return!!(x&&(x.justificatif||x.piece||x.justificatifId||(x.pieces&&x.pieces.length)))})}
+function bqDetail(t){const m=n(t.montant),li=bqLien(t);const C=li?[]:bqCandidats(t);const w=db&&canWrite;
+  const dl=new Date((t.le||t.date+"T12:00:00")).toLocaleString("fr-FR",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  return`<div class="bdh" style="padding:0"><b>${esc(t.libelle)}</b></div>${t.enAttente?`<p class="note" style="margin:4px 0"><span class="chip warn">en attente</span> Paiement pas encore définitif chez Qonto (souvent 1 à 3 jours pour une carte). Vous pouvez déjà l'associer.</p>`:""}<div class="note">${esc(dl)} · <b class="num" style="color:${m>0?"var(--ok)":"inherit"}">${m>0?"+":"−"} ${eur(Math.abs(m))}</b></div>
+  <dl class="kv" style="margin-top:10px">${t.reference?`<dt>Référence</dt><dd>${esc(t.reference)}</dd>`:""}${t.note?`<dt>Note Qonto</dt><dd>${esc(t.note)}</dd>`:""}<dt>Type</dt><dd>${esc({card:"Carte",transfer:"Virement",income:"Virement reçu",direct_debit:"Prélèvement"}[t.type]||t.type||"—")}</dd><dt>Compte</dt><dd>${esc(t.compte||"")}</dd><dt>Justificatif</dt><dd>${(t.justifEnvoyes||[]).length?"envoyé à Qonto depuis l'app":t.justif?"joint dans Qonto":bqJustifApp(t)?"dans l'app, pas encore dans Qonto":m<0?`<span class="chip bad">manquant</span>`:"—"}</dd></dl>
+  ${li?`<h3 class="sec">Associé à</h3><div class="ln2"><span class="match">✓ ${esc(li.label)}</span></div>${w?`<div class="factions"><button class="btn ghost small" data-act="bq-open" data-id="${esc(t.id)}">Ouvrir</button><button class="btn ghost small" data-act="bq-un" data-id="${esc(t.id)}">Dissocier</button></div>`:""}`
+  :t.ignore?`<p class="note">Marqué : ${esc(t.ignore)}</p>${w?`<button class="btn ghost small" style="width:auto" data-act="bq-un" data-id="${esc(t.id)}">Annuler</button>`:""}`
+  :`<h3 class="sec">${C.length?"Suggestions":"Aucune correspondance trouvée"}</h3>${C.slice(0,5).map((c,i)=>`<div class="ln2"><span>${c.col==="multi"?"<b>Plusieurs opérations :</b> ":""}${esc(c.label)}<small class="note"> · ${eurC(c.m)}</small></span>${w?`<button class="btn small" style="width:auto" data-act="bq-link" data-id="${esc(t.id)}" data-i="${i}">Associer</button>`:""}</div>`).join("")}
+   ${bqRetrait(t)&&!C.length?`<p class="note" style="margin:6px 0 0">Ça ressemble à un <b>retrait d'espèces</b> au distributeur : l'argent passe de Qonto à la caisse, ce n'est pas une dépense.</p>`:""}
+   ${w?`<div class="factions" style="margin-top:12px">${m<0&&bqRetrait(t)?`<button class="btn small" data-act="bq-ret" data-id="${esc(t.id)}">C'est un retrait d'espèces</button>`:""}${m<0?`<button class="btn ghost small" data-act="bq-dep" data-id="${esc(t.id)}">Créer la dépense</button>`:""}<button class="btn ghost small" data-act="bq-ign" data-id="${esc(t.id)}" data-r="${m>0?"Virement interne / autre":"Pas une dépense de l'activité"}">Pas à associer</button></div>`:""}`}`}
+async function bqMaj(t,data,msg){try{await db.collection("banque").doc(t.id).set({...t,...data,id:undefined});Object.assign(t,data);render();if(msg)toast(msg)}catch(e){console.error(e);toast("Enregistrement refusé. Réessayez.")}}
+async function bqSync(b){if(b){b.disabled=true;b.textContent="Synchronisation…"}
+  try{const{data,error}=await sb.functions.invoke("qonto-sync",{body:{}});if(error)throw error;
+    if(data&&data.error==="non_configure")toast("Qonto n'est pas encore branché : ajoutez QONTO_LOGIN et QONTO_SECRET_KEY dans Supabase.",7000);
+    else if(data&&data.error==="cle_refusee")toast("Qonto refuse la clé : vérifiez le login et la clé secrète.",7000);
+    else if(data&&data.ok)toast(`Qonto synchronisé · ${data.nouvelles} nouvelle${data.nouvelles>1?"s":""} opération${data.nouvelles>1?"s":""} · solde ${eur(data.solde)}`,6000);
+    else toast("Qonto ne répond pas. Réessayez plus tard.",6000)}catch(e){console.error(e);toast("Qonto ne répond pas. Réessayez plus tard.",6000)}
+  finally{if(b){b.disabled=false;b.textContent="Synchroniser"}}}
+
+function ficheHtml(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const p=prod(v.produitId);const s2=venteStatut(v);const E=encaissements(v);const q=Math.max(1,n(v.quantite)||1);
+  const dl=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"";
+  return`<div class="wrap fiche">
+   <div class="fh"><span class="chip ${s2[1]}">${s2[0]}</span><span class="note">${dl(v.date)}</span></div>${v.statut==="En attente de paiement"&&v.paiementEnCours?`<div class="banner warn">Paiement de ${eurC(n(v.paiementEnCours.montant))} en cours chez Qonto depuis le ${new Date(v.paiementEnCours.le).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}. Vous pouvez lancer la préparation ; attendez « Payée » pour expédier.</div>`:""}
+   <dl class="kv"><dt>Cliente</dt><dd>${esc(v.client||"")}</dd>${v.telephone?`<dt>Téléphone</dt><dd>${esc(v.telephone)}</dd>`:""}${p&&!isPrestation(p)?`<dt>Livraison</dt><dd>${esc(etapeVente(v))}</dd>`:""}${v.numeroSuivi?`<dt>Suivi</dt><dd>${esc(v.transporteur||"")} ${esc(v.numeroSuivi)}</dd>`:""}</dl>
+   <table class="vt fl"><thead><tr><th>Article</th><th class="r">Qté</th><th class="r">Prix</th></tr></thead><tbody>
+    <tr><td><b>${esc(v.designation||(p?designation(p):""))}</b>${Array.isArray(v.lotItems)&&v.lotItems.length?`<small>Composé de : ${v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+esc(pp?pp.code:"")}).join(", ")}</small>`:""}</td><td class="r">${q}</td><td class="r num">${eurC(venteBrut(v))}</td></tr>
+    ${n(v.remise)?`<tr><td>Remise</td><td></td><td class="r num">− ${eurC(n(v.remise))}</td></tr>`:""}${n(v.port)?`<tr><td>${p&&isPrestation(p)?"Déplacement":"Livraison"}</td><td></td><td class="r num">${eurC(n(v.port))}</td></tr>`:""}</tbody></table>
+   <div class="ftot big"><span>Total</span><span class="num">${eurC(venteTotal(v))}</span></div>
+   <h3 class="sec">Règlements</h3>
+   <div class="list">${E.filter(x=>x.m>0).map(x=>`<div class="row" style="cursor:default"><span class="t">${eurC(x.m)}${x.moyen?" · "+esc(x.moyen):""}</span><span class="v"><span class="chip ok">reçu</span></span><span class="s">${dl(x.d)}${x.av?" · acompte":""}</span></div>`).join("")||`<div class="empty">Aucun règlement pour l'instant.</div>`}</div>
+   <div class="ftot big"><span>Reste à payer</span><span class="num" style="color:${venteReste(v)?"var(--bad)":"var(--ok)"}">${eurC(venteReste(v))}</span></div>
+   ${v.commentaire?`<p class="note">${esc(v.commentaire)}</p>`:""}
+   <div class="factions">${db&&canWrite?`<button class="btn" data-act="edit" data-col="ventes" data-id="${esc(v.id)}">${venteReste(v)?"Encaisser ou modifier":"Modifier"}</button>`:""}<button class="btn ghost" data-act="vfact" data-id="${esc(v.id)}">Voir la facture</button>${p&&!isPrestation(p)?`<button class="btn ghost" data-act="vexp" data-id="${esc(v.id)}">Expédition · ${expEtapes(v)}/4</button>`:""}</div>
+   ${slAskHtml(v)}
+  </div>`}
+function vFiche(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const s2=venteStatut(v);
+  const sh=$("#sheet");current=null;
+  sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Vente${v.numFacture?" "+esc(v.numFacture):""}</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div>
+  ${ficheHtml(id)}`;
+  sh.hidden=false;sh.scrollTop=0;document.body.style.overflow="hidden"}
+function exChip(d){return""}
+function vMatieres(){
+  const list=[...S.matieres].sort((a,b)=>(a.nom||"").localeCompare(b.nom||""));
+  const rows=list.map(m=>`<button class="row" data-act="edit" data-col="matieres" data-id="${esc(m.id)}"><span class="t">${esc(m.nom)}</span><span class="v num">${prixU(n(m.prix))} / ${esc(m.unite||"unité")}</span><span class="s">${n(m.contenance)>1?eur(n(m.prixCond))+" les "+n(m.contenance)+" "+esc(m.unite||""):""}${m.fournisseur?" · "+esc(m.fournisseur):""}</span></button>`).join("");
+  return`${banner()}${stockBar("matieres")}
+  ${loadingOr("matieres",`<div class="list">${rows||`<div class="empty">Aucune matière. Touche « + » puis « Matière » pour ajouter un tube de coloration, un oxydant, de la colle…</div>`}</div>`)}
+  <p class="note">Les matières choisies dans une vente s'ajoutent au prix de revient de la perruque.</p>`;
+}
+function enCommande(p){return S.achats.filter(a=>a.produitId===p.id&&!a.dateReception).reduce((t,a)=>t+n(a.quantite),0)}
+function vAttente(){
+  const list=S.achats.filter(a=>!a.dateReception).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  const rows=list.map(a=>{const p=prod(a.produitId);const j=Math.floor((Date.now()-new Date(a.date).getTime())/864e5);
+    return`<div class="docrow row" style="cursor:default"><button class="docinfo linkrow" data-act="edit" data-col="achats" data-id="${esc(a.id)}"><b class="code">${esc(p?p.code:"?")}</b><span>${n(a.quantite)} pièce${n(a.quantite)>1?"s":""} · ${esc(a.fournisseur||"")} · commandé le ${dfr(a.date)}${j>=0?" (il y a "+j+" j)":""}${a.ref?" · "+esc(a.ref):""}</span></button>${db&&canWrite?`<button type="button" class="btn ghost small" data-act="recu" data-id="${esc(a.id)}">Reçu aujourd'hui</button>`:""}</div>`}).join("");
+  return`${banner()}${stockBar("attente")}
+  ${loadingOr("achats",`<div class="list">${rows||`<div class="empty">Rien en attente de réception.</div>`}</div>`)}
+  <p class="note">Une commande entre dans le stock le jour où tu indiques sa réception. Pour une autre date que aujourd'hui, touche la ligne et remplis « Reçu le ».</p>`;
+}
+async function marquerRecu(b){
+  b.disabled=true;try{await db.collection("achats").doc(b.dataset.id).update({dateReception:today(),modifieLe:new Date().toISOString()});toast("Reçu : ajouté au stock")}catch(e){b.disabled=false;toast(dbErr(e))}
+}
+function stockBar(f){const nb=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)).filter(p=>{const q=stockQty(p);return q!==null&&(q<=0||q<=n(p.seuil))}).length;return filterBar("stockFilter",f,[["tout","Tous"],["alerte","À réassortir"+(nb?" · "+nb:"")],["attente","En route"],["tarifs","Tarifs"]])}
+function stockMore(){const f=S.stockFilter;const pa=prixAlertes().length;
+  return`<div class="morel">${[["dispo","En stock seulement"],["archives","Archivés"],["matieres","Matières"]].map(([k,l])=>`<button type="button" class="sitebtn${f===k?" on":""}" data-act="filter" data-name="stockFilter" data-val="${k}">${l}</button>`).join("")}<button type="button" class="sitebtn" data-act="page" data-p="visuel">Visuel réseaux</button><button type="button" class="sitebtn" data-act="page" data-p="fichePrix">Fiche de prix</button><button type="button" class="sitebtn" data-act="page" data-p="visuels">Mes visuels</button><button type="button" class="sitebtn" data-act="page" data-p="inventaire">Inventaire</button><button type="button" class="sitebtn" data-act="page" data-p="prix">Contrôle des prix${pa?` <span class="chip warn">${pa}</span>`:""}</button></div>`}
+const STOCK_FILTERS=[["tarifs","Tarifs"],["dispo","Disponibles"],["attente","En attente"],["tout","Tout"],["alerte","Ruptures"],["archives","Archivés"],["matieres","Matières"]];
+/* ---------- Tarifs : prix fixes de chaque référence, sans passer par une vente ---------- */
+function tarifGroupe(p){if(isPrestation(p))return"";if(isBundle(p))return"Bundles "+(p.modele||"");return prepBase(p)===0.5?"Demi-têtes et ponytails":"Perruques"}
+const ORD_T={"Simple (SD)":0,"Doublé (DD)":1,"Super doublé (SDD)":2};
+function bundleTable(ps){
+  const types=[...new Set(ps.map(p=>p.typeBundle||""))].sort((a,b)=>(ORD_T[a]??9)-(ORD_T[b]??9));
+  const lgs=[...new Set(ps.map(p=>n(p.longueur)))].sort((a,b)=>a-b);
+  const lab=t=>t?t.replace(/\s*\((.*)\)/," $1"):"Type non précisé";
+  const cell=(lg,t)=>{const c=ps.filter(p=>n(p.longueur)===lg&&(p.typeBundle||"")===t);if(!c.length)return`<span class="dash">—</span>`;
+    return c.map(p=>{const px=prixBaseDe(p),sq=stockQty(p);return`<button type="button" class="cellbtn" data-act="edit" data-col="produits" data-id="${esc(p.id)}"><b class="num">${px>0?eur(px):"—"}</b><span>${sq>0?sq+" en stock":"pas en stock"}${c.length>1?" · "+esc(p.code):""}</span></button>`}).join("")};
+  return`<table class="bt"><thead><tr><th>Longueur</th>${types.map(t=>`<th>${esc(lab(t))}</th>`).join("")}</tr></thead><tbody>${lgs.map(lg=>`<tr><th>${lg?lg+"″":"?"}</th>${types.map(t=>`<td>${cell(lg,t)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
+function vTarifs(){
+  const q=S.q.trim().toLowerCase();
+  let L2=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p));
+  if(q)L2=L2.filter(p=>(p.code+" "+designation(p)).toLowerCase().includes(q));
+  const G={};for(const p of L2){const g=tarifGroupe(p);(G[g]=G[g]||[]).push(p)}
+  const order=Object.keys(G).sort((a,b)=>(a.startsWith("Perr")?0:a.startsWith("Demi")?1:2)-(b.startsWith("Perr")?0:b.startsWith("Demi")?1:2)||a.localeCompare(b));
+  const blocs=order.map(g=>{if(g.startsWith("Bundles"))return`<h3 class="sec">${esc(g)}</h3>${bundleTable(G[g])}`;const rows=G[g].sort((a,b)=>(a.modele||"").localeCompare(b.modele||"")||n(a.longueur)-n(b.longueur)).map(p=>{
+      const px=prixBaseDe(p);const sq=stockQty(p);const pl=plancherSite(p);
+      return`<div class="row" role="button" tabindex="0" data-act="edit" data-col="produits" data-id="${esc(p.id)}"><span class="t">${esc(designation(p))}</span><span class="v num">${px>0?eur(px):"—"}</span><span class="s"><span class="code">${esc(p.code)}</span> · ${sq>0?sq+" en stock":"pas en stock"}${pl?` · plancher ${eur(pl)}`:""}</span></div>`}).join("");
+    return`<h3 class="sec">${esc(g)}</h3><div class="list">${rows}</div>`}).join("");
+  const opts=SUPS.map(([k,l])=>{const a=n(S.reglages["sup_"+k+"_p"]),b=n(S.reglages["sup_"+k+"_b"]);return a||b?`<tr><td>${esc(l)}</td><td class="num">${a?eur(a):"—"}</td><td class="num">${b?eur(b):"—"}</td></tr>`:""}).join("");
+  return`${stockBar("tarifs")}
+  <input class="search" id="q" type="search" placeholder="Chercher : SDD 24, Bob, Cambodian…" value="${esc(S.q)}">
+  <p class="note">Prix de vente de chaque référence, options non comprises. Touchez un prix pour le modifier.</p>
+  ${loadingOr("produits",blocs||`<div class="empty">Aucune référence.</div>`)}
+  <h3 class="sec">Options</h3>
+  <table class="tbl"><tr><th>Option</th><th class="num">Perruque</th><th class="num">Par bundle</th></tr>${opts}</table>
+  <p class="note">+ collection Premium / Signature / Unique, matières utilisées et livraison (${eur(S.reglages.livraisonFR)} en France, ${eur(S.reglages.livraisonDOM)} DOM). ${lotTexte()?"Remise : "+lotTexte()+".":""}</p>`;
+}
+function vStock(){
+  if(S.stockFilter==="matieres")return vMatieres();
+  if(S.stockFilter==="attente")return vAttente();
+  if(S.stockFilter==="tarifs")return vTarifs();
+  let f=S.stockFilter;if(!["tout","dispo","alerte","archives"].includes(f))f="tout";let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
+  list=list.filter(p=>!isPrestation(p));const withQ=list.map(p=>({p,q:stockQty(p)}));
+  let L2=withQ;
+  if(f==="dispo")L2=withQ.filter(x=>x.q===null||x.q>0);
+  if(f==="alerte")L2=withQ.filter(x=>x.q!==null&&(x.q<=0||x.q<=n(x.p.seuil)));
+  const q=S.q.trim().toLowerCase();if(q)L2=L2.filter(x=>(x.p.code+" "+designation(x.p)).toLowerCase().includes(q));
+  L2.sort((a,b)=>(a.p.code||"").localeCompare(b.p.code||""));
+  const rows=L2.map(({p,q})=>{const ec=q===null?0:enCommande(p);const pv=prixBaseDe(p);const enL=p.site&&p.site.enLigne;
+    const st=q===null?`<span class="chip">prestation</span>`:q<=0?`<span class="chip bad">Rupture</span>`:q<=n(p.seuil)?`<span class="chip warn">Bas</span>`:"";
+    return`<tr data-act="edit" data-col="produits" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(designation(p))}</b><small><span class="code">${esc(p.code)}</span>${enL?" · sur le site":""}${ec?` · ${ec} en route`:""}</small></td><td class="r num">${prixAff(p)}</td><td class="r num">${q===null?"":n(p.seuil)}</td><td class="r"><b class="sq">${q===null?"—":q}</b> ${st}</td></tr>`}).join("");
+  const LT=f==="tout"&&!q?lotsInfos().filter(x=>x.lg.length):[];
+  const lots=LT.length?`<h2 class="ah2" style="margin-top:26px">Lots de 3 bundles <button class="alnk" data-act="lots-edit">Modifier</button></h2><div class="cgrid">${LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code):"article manquant").join(" + ")}</small></span><span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span></div>`).join("")}</div>`:"";
+  return`${banner()}${stockBar(f)}
+  <input class="search" id="q" type="search" placeholder="Chercher un code ou un modèle" value="${esc(S.q)}">
+  ${loadingOr("produits",rows?`<table class="vt st"><thead><tr><th>Article</th><th class="r">Prix</th><th class="r">Alerte sous</th><th class="r">En stock</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Rien ici. Touchez « + Nouvel article » pour créer une référence.</div>`)}
+  ${lots}
+  <p class="note">Le stock compte : stock de départ + achats reçus − ventes + corrections. Un achat sans date de réception n'est pas encore en stock.</p>`;
+}
+/* ---------- Argent : le mois, entrées, sorties, comptes ---------- */
+function finSigne(x){return L.natures[x.nature]||1}
+function soldeFin(k){return r2(n(soc().banqueDebut)+mouvementsArgent().filter(x=>x.d&&x.c!=="caisse"&&ym(x.d)<=k).reduce((t,x)=>t+x.m,0))}
+function entreesMois(k){
+  const out=[];
+  for(const v of S.ventes){const p=prod(v.produitId);const es=encaissements(v).filter(e=>e.d&&ym(e.d)===k);
+    es.forEach((e,i)=>out.push({d:e.d,m:e.m,k:"ventes",html:`<button class="row" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="t">${esc(v.client||"Cliente")}</span><span class="v num" style="color:var(--ok)">+ ${eur(e.m)}</span><span class="s">${dfr(e.d)} · ${esc(p?p.code:(v.designation||""))}${encaissements(v).length>1?(i===0&&v.avanceType&&v.avanceType!=="Aucune"?" · "+esc(v.avanceType.toLowerCase()):" · solde"):""}</span></button>`}))}
+  for(const x of S.financement){if(estTransfert(x)||finSigne(x)<0||ym(x.date)!==k)continue;
+    out.push({d:x.date,m:n(x.montant),k:"apports",html:`<button class="row" data-act="edit" data-col="financement" data-id="${esc(x.id)}"><span class="t">${esc(x.description||x.nature)}</span><span class="v num" style="color:var(--ok)">+ ${eur(n(x.montant))}</span><span class="s">${dfr(x.date)} · ${esc(x.nature)}${x.personne?" · "+esc(x.personne):""}</span></button>`})}
+  return out.sort((a,b)=>(b.d||"").localeCompare(a.d||""))}
+function factChip(path,opt){return path?`<span class="chip ok">facture ✓</span>`:opt?`<span class="chip">justificatif facultatif</span>`:`<span class="chip bad">facture manquante</span>`}
+/* un justificatif manque seulement s'il n'est pas marqué facultatif */
+function manqueJustif(x){return !x.justificatif&&!x.sansJustif}
+function sortiesMois(k){
+  const ach=S.achats.filter(a=>ym(a.date)===k);
+  const cm={};for(const a of ach){const key=fournKey(a.fournisseur)+"|"+(a.numFacture||a.date);(cm[key]=cm[key]||[]).push(a)}
+  const achats=Object.values(cm).map(ls=>{const a=ls[0];const tot=r2(ls.reduce((t,x)=>t+achatTotal(x),0));const path=(ls.find(x=>x.justificatif)||{}).justificatif;
+    const recu=ls.every(x=>x.dateReception),paye=ls.every(x=>x.datePaiement);const nb=ls.reduce((t,x)=>t+n(x.quantite),0);
+    return{d:a.date,m:tot,html:`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(fournKey(a.fournisseur))}"><span class="t">${esc(a.fournisseur||"Achat")}</span><span class="v num">− ${eur(tot)}</span><span class="s">${dfr(a.date)} · ${nb} pièce${nb>1?"s":""}${a.numFacture?" · n° "+esc(a.numFacture):""} ${factChip(path,ls.every(x=>x.sansJustif))}${recu?"":`<span class="chip warn">en route</span>`}${paye?"":`<span class="chip warn">à payer</span>`}</span></button>`}});
+  const abos=S.abonnements.filter(a=>aboOccurrences(a).includes(k)).map(a=>{const m=aboMontant(a,k),ok=(a.mois||[]).includes(k);
+    return{d:k,m,html:`<div class="row" style="cursor:default"><span class="t">${esc(a.fournisseur)}</span><span class="v num">− ${eur(m)}</span><span class="s">${esc(a.description||"")} · ${ok?`<span class="chip ok">prélevé ✓</span>`:`<span class="chip warn">pas encore pointé</span>`} ${db&&canWrite?`<button type="button" class="sitebtn" data-act="pointer" data-id="${esc(a.id)}" data-k="${k}" aria-pressed="${ok}">${ok?"Dépointer":"Pointer : c'est passé"}</button>`:""}</span></div>`}});
+  const deps=S.depenses.filter(d=>ym(d.date)===k).map(d=>({d:d.date,m:n(d.montant),html:`<button class="row" data-act="edit" data-col="depenses" data-id="${esc(d.id)}"><span class="t">${esc(d.fournisseur||"Dépense")}</span><span class="v num">− ${eur(n(d.montant))}</span><span class="s">${dfr(d.date)} · ${esc(d.description||d.categorie||"")} ${factChip(d.justificatif,d.sansJustif)}${d.datePaiement?"":`<span class="chip warn">à payer</span>`}</span></button>`}));
+  const remb=S.financement.filter(x=>!estTransfert(x)&&finSigne(x)<0&&ym(x.date)===k).map(x=>({d:x.date,m:n(x.montant),html:`<button class="row" data-act="edit" data-col="financement" data-id="${esc(x.id)}"><span class="t">${esc(x.description||x.nature)}</span><span class="v num">− ${eur(n(x.montant))}</span><span class="s">${dfr(x.date)} · ${esc(x.nature)}</span></button>`}));
+  const so=L2=>L2.sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const tot=L2=>r2(L2.reduce((t,x)=>t+x.m,0));
+  return{achats:so(achats),abos,deps:so(deps),remb:so(remb),tAchats:tot(achats),tAbos:tot(abos),tDeps:tot(deps),tRemb:tot(remb),total:tot(achats)+tot(abos)+tot(deps)+tot(remb)}}
+function aPayer(){
+  const M={};const add=(nom,m)=>{const k=fournKey(nom)||"?";(M[k]=M[k]||{k,nom:nom||"Fournisseur",m:0}).m+=m};
+  for(const a of S.achats)if(!a.datePaiement)add(a.fournisseur,achatTotal(a));
+  for(const d of S.depenses)if(!d.datePaiement)add(d.fournisseur,n(d.montant));
+  return Object.values(M).map(x=>({...x,m:r2(x.m)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m)}
+function vFrais(){
+  let f=S.fraisFilter;const map={tout:"mois",achats:"sorties",depenses:"sorties",financement:"entrees"};if(map[f])f=map[f];
+  const bar=filterBar("fraisFilter",f==="abonnements"?"comptes":f,[["mois","Le mois"],["entrees","Entrées"],["sorties","Sorties"],["comptes","Comptes"]]);
+  const k=S.month;let body="";
+  if(f==="abonnements"){
+    const cur=ym(today());
+    const rows=S.abonnements.map(a=>{const occ=aboOccurrences(a).slice(-6);
+      return`<div class="row" style="cursor:default"><span class="t">${esc(a.fournisseur)} · ${esc(a.description||"")}</span><span class="v num">${eur(n(a.montant))}</span><span class="s">${esc(a.frequence||"Mensuel")}, le ${esc(a.jour||"?")} · <button class="linkbtn" data-act="edit" data-col="abonnements" data-id="${esc(a.id)}">Modifier</button></span>
+      <span class="s" style="flex-direction:column;align-items:flex-start"><span>Mois payés (touche pour pointer) :</span><span class="months">${occ.map(m=>`<button data-act="pointer" data-id="${esc(a.id)}" data-k="${m}" aria-pressed="${(a.mois||[]).includes(m)}" ${canWrite&&db?"":"disabled"}>${esc(monthName(m))}${m===cur?" •":""}${a.montantsMois&&a.montantsMois[m]!==undefined?" · "+eur(aboMontant(a,m)):""}</button>`).join("")||"<span>début à venir</span>"}</span></span></div>`}).join("");
+    body=`<h3 class="sec">Abonnements</h3><div class="list">${rows||`<div class="empty">Aucun abonnement. Touche « + » puis « Abonnement ».</div>`}</div><p class="note">Pointe un mois quand le prélèvement est passé sur le relevé : il compte alors dans la banque et les frais du mois.</p>`;
+  } else if(f==="comptes"){
+    const ju=S.achats.filter(manqueJustif).length+S.depenses.filter(manqueJustif).length;
+    const R=(attrs,t,sub,badge)=>`<button class="row" ${attrs}><span class="t">${t}${badge?` <span class="chip warn">${badge}</span>`:""}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
+    body=`<div class="list">
+      ${R('data-act="page" data-p="caisse"',"Caisse (espèces) : "+eur(caisse()),"Ventes et dépenses en liquide, dépôts à la banque")}
+      ${R('data-act="page" data-p="tresorerie"',"Banque mois par mois","Entrées, sorties et solde de chaque mois")}
+      ${R('data-act="page" data-p="resultat"',"Résultat de l'année","Chiffre d'affaires, charges, bénéfice")}
+      ${R('data-act="page" data-p="bilan"',"Bilan et ce qu'il faudra payer","Ce que la société possède, ce qu'elle doit, impôts et échéances à venir")}
+      ${R('data-act="page" data-p="dettes"',"Ce que la société doit","Avances des associés, à rembourser")}
+      ${R('data-act="filter" data-name="fraisFilter" data-val="abonnements"',"Abonnements","Pointer les prélèvements de chaque mois")}
+      ${R('data-act="page" data-p="justificatifs"',"Justificatifs","Toutes les factures et pièces",ju||"")}
+      ${R('data-act="page" data-p="tva"',"Franchise de TVA","Où tu en es par rapport aux seuils")}
+      ${R('data-act="export-xlsx"',"Exporter pour Excel","Un fichier pour le comptable")}
+    </div>`;
+  } else if(f==="entrees"){
+    const E=entreesMois(k);const tv=r2(E.filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0)),ta=r2(E.filter(x=>x.k==="apports").reduce((t,x)=>t+x.m,0));
+    body=`${monthBar()}<div class="band"><span><b class="num" style="color:var(--ok)">${eur(tv+ta)}</b>entré ce mois</span><span><b class="num">${eur(tv)}</b>ventes encaissées</span><span><b class="num">${eur(ta)}</b>apports</span></div>
+    <div class="list">${E.map(x=>x.html).join("")||`<div class="empty">Rien n'est entré ce mois-ci.</div>`}</div>
+    <p class="note">L'argent réellement reçu ce mois-ci : paiements des clientes (acomptes et soldes, à leur date d'encaissement) et apports des associés.</p>`;
+  } else if(f==="sorties"){
+    const X=sortiesMois(k);const G=(t,tt,rows,vide)=>`<h3 class="sec" style="display:flex;justify-content:space-between"><span>${t}</span><span>${eur(tt)}</span></h3><div class="list">${rows.map(x=>x.html).join("")||`<div class="empty">${vide}</div>`}</div>`;
+    body=`${monthBar()}<div class="band"><span><b class="num">${eur(X.total)}</b>sorti ce mois</span><span><b class="num">${X.achats.length+X.deps.length}</b>facture${X.achats.length+X.deps.length>1?"s":""}</span><span><b class="num${(X.achats.concat(X.deps)).some(x=>x.html.includes("facture manquante"))?" warnv":""}">${X.achats.concat(X.deps).filter(x=>x.html.includes("facture manquante")).length}</b>facture(s) manquante(s)</span></div>
+    ${G("Achats de marchandise",X.tAchats,X.achats,"Aucun achat ce mois-ci.")}
+    ${G("Abonnements",X.tAbos,X.abos,"Aucun abonnement ce mois-ci.")}
+    ${G("Dépenses",X.tDeps,X.deps,"Aucune dépense ce mois-ci.")}
+    ${X.remb.length?G("Remboursements",X.tRemb,X.remb,""):""}
+    <p class="note">Rangé par date de facture. Un achat ouvre la fiche du fournisseur, avec la commande et sa facture.</p>`;
+  } else {
+    const E=entreesMois(k);const tv=r2(E.filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0)),ta=r2(E.filter(x=>x.k==="apports").reduce((t,x)=>t+x.m,0));
+    const X=sortiesMois(k),m=moisStats(k),cur=k===ym(today()),ap=aPayer();
+    const mv=[...E,...X.achats,...X.abos,...X.deps,...X.remb].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+    const six=[5,4,3,2,1,0].map(i=>{const km=addMonths(k,-i);const e=r2(entreesMois(km).reduce((t,x)=>t+x.m,0)),o=r2(sortiesMois(km).total);return{km,e,o}});const mx=Math.max(1,...six.flatMap(x=>[x.e,x.o]));
+    const ent=r2(tv+ta),res=r2(ent-X.total);
+    body=`${monthBar()}
+    <div class="aks a3"><button class="ak" data-act="filter" data-name="fraisFilter" data-val="entrees"><span>Encaissé ce mois</span><b class="num">${eurC(ent)}</b><small>ventes ${eurC(tv)}${ta?" · apports "+eurC(ta):""}</small></button><button class="ak" data-act="filter" data-name="fraisFilter" data-val="sorties"><span>Sorties ce mois</span><b class="num">${eurC(X.total)}</b><small>achats, dépenses, abonnements</small></button><div class="ak" style="cursor:default"><span>Reste après sorties</span><b class="num" style="color:${res<0?"var(--bad)":"inherit"}">${eurC(res)}</b><small>résultat du mois : ${eurC(m.res)}</small></div></div>
+    <div class="acols">
+     <section class="asec"><h2 class="ah2">Mouvements du mois</h2><div class="list">${mv.map(x=>x.html).join("")||`<div class="empty">Aucun mouvement ce mois-ci.</div>`}</div>
+      ${ap.length?`<h2 class="ah2" style="margin-top:30px">À payer</h2><div class="list">${ap.map(x=>`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(x.k)}"><span class="t">${esc(x.nom)}</span><span class="v num">${eurC(x.m)}</span></button>`).join("")}</div>`:""}</section>
+     <div>
+      <section class="asec"><h2 class="ah2">En banque</h2><div class="money-big num">${eurC(cur?tresorerie():soldeFin(k))}</div><p class="note">${cur?"Estimé aujourd'hui":"Fin "+esc(monthName(k))} · doit correspondre au relevé Qonto.${caisse()?` + ${eurC(caisse())} en espèces (<button class="alnk" data-act="page" data-p="caisse">caisse</button>).`:""}</p></section>
+      <section class="asec"><h2 class="ah2">6 derniers mois</h2><div class="mleg"><span><i></i>Encaissé</span><span><i class="o"></i>Sorties</span></div>
+       <div class="mbars">${six.map(x=>`<div class="mr"><span class="note" style="text-transform:capitalize">${esc(new Date(x.km+"-15T12:00:00").toLocaleDateString("fr-FR",{month:"short"}))}</span><span class="tr"><i style="width:${x.e/mx*100}%"></i><i class="o" style="width:${x.o/mx*100}%"></i></span><span class="r num">${x.e-x.o>=0?"+":"−"} ${eurC(Math.abs(r2(x.e-x.o)))}</span></div>`).join("")}</div></section>
+     </div>
+    </div>`;
+  }
+  return`${banner()}${bar}${loadingOr("depenses",body)}`;
+}
+
+/* ---------- caisse : les espèces ---------- */
+function pCaisse(){
+  const L2=mouvementsArgent().filter(x=>x.c==="caisse"&&x.d).sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const ro=!(db&&canWrite);
+  const lib=x=>x.col==="ventes"?(x.o.client||"Vente"):x.col?(x.o.fournisseur||"Dépense"):(x.o.description||x.o.nature);
+  const sous=x=>x.col==="ventes"?"Vente payée en espèces":x.col==="depenses"?"Dépense payée en espèces"+(x.o.description?" · "+x.o.description:""):x.col==="achats"?"Achat payé en espèces":x.o.nature;
+  return`${pageHead("Caisse (espèces)","L'argent liquide : ventes payées en espèces, dépenses payées en liquide, dépôts à la banque. Il ne passe pas par Qonto.")}
+  <section class="hero"><p class="eyebrow">En caisse aujourd'hui</p><div class="money-big num">${eur(caisse())}</div><small>Compte l'argent liquide de temps en temps : il doit correspondre à ce chiffre.</small></section>
+  ${ro?"":`<div class="acts small"><button class="act main" data-act="new" data-col="financement" data-pre="depot"><b>Dépôt à la banque</b><span>Les espèces passent sur Qonto</span></button><button class="act" data-act="new" data-col="financement" data-pre="retrait"><b>Retrait pour la caisse</b><span>Retrait au distributeur pour la caisse</span></button></div>`}
+  <div class="list">${L2.map(x=>`<button class="row" data-act="edit" data-col="${x.col||"financement"}" data-id="${esc(x.o.id)}"><span class="t">${esc(lib(x))}</span><span class="v num" style="color:${x.m>0?"var(--ok)":"inherit"}">${x.m>0?"+":"−"} ${eur(Math.abs(x.m))}</span><span class="s">${dfr(x.d)} · ${esc(sous(x))}</span></button>`).join("")||`<div class="empty">Aucun mouvement en espèces. Une vente ou une dépense avec le moyen « Espèces » apparaît ici toute seule.</div>`}</div>
+  <p class="note">Une vente payée en espèces reste une vente normale, avec sa facture. Ne dépose pas les espèces de la société sur un compte personnel.</p>`}
+
+/* ---------- Carnet : clientes et fournisseurs ---------- */
+function vCarnet(){
+  const t=S.carnetTab==="fournisseurs"?"fournisseurs":"clientes";
+  return`${banner()}${filterBar("carnetTab",t,[["clientes","Clientes"],["fournisseurs","Fournisseurs"]])}${t==="clientes"?carnetClientes():carnetFournisseurs()}`}
+function carnetClientes(){
+  const q=nomSimple(S.cq||"");let L2=clientesListe();if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
+  return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">
+  ${sp(`${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eurC(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eurC(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`,"client",L2[0]&&L2[0].key)}`}
+/* même fournisseur même s'il est écrit un peu différemment (majuscules, accents, « Co., Ltd. »…) */
+function fournKey(s){return nomSimple(s).replace(/[.,()&'’\-]/g," ").replace(/\b(co|ltd|limited|company|sarl|sasu|sas|inc|llc|gmbh|eurl|sa)\b/g," ").replace(/\s+/g," ").trim()}
+function commandes(achats){
+  const M={};for(const a of achats){const k=a.numFacture||a.date||a.id;(M[k]=M[k]||[]).push(a)}
+  return Object.values(M).map(ls=>{ls.sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    return{date:ls[0].date,num:ls[0].numFacture||"",lignes:ls,total:r2(ls.reduce((t,x)=>t+achatTotal(x),0)),recu:ls.every(x=>x.dateReception),paye:ls.every(x=>x.datePaiement),path:(ls.find(x=>x.justificatif)||{}).justificatif||"",docId:(ls.find(x=>x.justificatif)||ls[0]).id}}).sort((a,b)=>(b.date||"").localeCompare(a.date||""))}
+function fournisseursListe(){
+  const M=new Map();const rank={achat:0,abo:1,dep:2};
+  const get=(nom,type)=>{nom=String(nom||"").trim();const k=fournKey(nom);if(!k)return null;let f=M.get(k);
+    if(!f){f={key:k,nom,type,achats:[],depenses:[],abos:[],pays:""};M.set(k,f)}
+    if(nom.length>f.nom.length)f.nom=nom;if(rank[type]<rank[f.type])f.type=type;return f};
+  for(const a of S.achats){const f=get(a.fournisseur,"achat");if(f){f.achats.push(a);if(a.pays)f.pays=a.pays}}
+  for(const a of S.abonnements){const f=get(a.fournisseur,"abo");if(f)f.abos.push(a)}
+  for(const d of S.depenses){const f=get(d.fournisseur,"dep");if(f)f.depenses.push(d)}
+  return[...M.values()].map(f=>{const cmds=commandes(f.achats);
+    const paye=r2(f.achats.filter(a=>a.datePaiement).reduce((t,a)=>t+achatTotal(a),0)+f.depenses.filter(d=>d.datePaiement).reduce((t,d)=>t+n(d.montant),0)+f.abos.reduce((t,a)=>t+aboPaid(a),0));
+    const apayer=r2(f.achats.filter(a=>!a.datePaiement).reduce((t,a)=>t+achatTotal(a),0)+f.depenses.filter(d=>!d.datePaiement).reduce((t,d)=>t+n(d.montant),0));
+    const enRoute=cmds.filter(c=>!c.recu).length;
+    const der=[...f.achats.map(a=>a.date),...f.depenses.map(d=>d.date),...f.abos.flatMap(a=>(a.mois||[]).map(m=>m+"-01"))].filter(Boolean).sort().pop()||"";
+    const abo=f.abos.find(a=>!a.fin||a.fin>=today());
+    const parts=[];if(f.pays)parts.push(f.pays);if(cmds.length)parts.push(cmds.length+" commande"+(cmds.length>1?"s":""));if(f.depenses.length)parts.push(f.depenses.length+" dépense"+(f.depenses.length>1?"s":""));if(abo)parts.push((abo.description||"abonnement")+" · "+eur(n(abo.montant))+" / mois");if(enRoute)parts.push(enRoute+" colis en route");
+    return{...f,cmds,paye,apayer,enRoute,der,resume:parts.join(" · ")}}).sort((a,b)=>(b.der||"").localeCompare(a.der||""))}
+function carnetFournisseurs(){
+  const q=nomSimple(S.fq||"");let L2=fournisseursListe();if(q)L2=L2.filter(f=>nomSimple(f.nom+" "+f.pays+" "+f.resume).includes(q));
+  const row=f=>`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(f.key)}"><span class="t">${esc(f.nom)}</span><span class="v num">${eur(f.paye+f.apayer)}</span><span class="s">${esc(f.resume)}${f.apayer?` <span class="chip warn">à payer ${eur(f.apayer)}</span>`:""}</span></button>`;
+  const G=(t,type)=>{const r=L2.filter(f=>f.type===type);return r.length?`<h3 class="sec">${t}</h3><div class="list">${r.map(row).join("")}</div>`:""};
+  return`<input class="search" id="fq" type="search" placeholder="Chercher un fournisseur : nom, pays" value="${esc(S.fq||"")}" autocomplete="off">
+  ${loadingOr("achats",(G("Marchandise","achat")+G("Abonnements","abo")+G("Dépenses et services","dep"))||`<div class="empty">${q?"Aucun fournisseur trouvé.":"Les fournisseurs apparaissent dès le premier achat, la première dépense ou le premier abonnement."}</div>`)}
+  <p class="note">Créés tout seuls à partir des achats, dépenses et abonnements. Un même fournisseur écrit un peu différemment (majuscules, accents, « Co., Ltd. ») est regroupé. Un clic : toutes ses commandes et toutes ses factures.</p>`}
+function pFournisseur(key){
+  const f=fournisseursListe().find(x=>x.key===key);
+  const back=`<div class="pagehead noprint"><button class="linkbtn back" data-act="goto" data-tab="carnet" data-filter="fournisseurs">‹ Retour</button></div>`;
+  if(!f)return`${back}<div class="empty">Fournisseur introuvable.</div>`;
+  const ro=!(db&&canWrite);
+  const items=[];
+  for(const c of f.cmds){const nb=c.lignes.reduce((t,x)=>t+n(x.quantite),0);const ids=c.lignes.map(x=>x.id).join(",");
+    const lignes=c.lignes.map(a=>{const p=prod(a.produitId);const pu=n(a.prixUnit);return`<button type="button" data-act="edit" data-col="achats" data-id="${esc(a.id)}">${n(a.quantite)} × ${esc(p?designation(p):"article ?")} · ${pu?(a.devise&&a.devise!=="EUR"?pu+" "+esc(a.devise):eur(pu))+" pièce":""}</button>`}).join("");
+    const dates=[];if(c.paye){const dp=c.lignes.map(x=>x.datePaiement).sort().pop();dates.push("payée le "+dfr(dp))}if(c.recu){const dr=c.lignes.map(x=>x.dateReception).sort().pop();dates.push("reçue le "+dfr(dr))}
+    items.push({d:c.date,html:`<div class="card"><span class="top"><b>${c.num?"Commande n° "+esc(c.num):"Commande du "+dfr(c.date)}</b><b class="num">${eur(c.total)}</b></span>
+      <span class="lines">${lignes}<span>${dfr(c.date)} · ${nb} pièce${nb>1?"s":""}${dates.length?" · "+dates.join(" · "):""}</span></span>
+      <span class="chips">${c.recu?`<span class="chip ok">reçue · en stock</span>`:`<span class="chip warn">en route · pas encore reçue</span>`}${c.paye?"":`<span class="chip warn">à payer</span>`} ${docCtl("achats",c.docId,c.path,"set")}
+      ${ro?"":`${c.recu?"":`<button type="button" class="sitebtn" data-act="recu-cmd" data-col="achats" data-ids="${esc(ids)}">Marquer reçue</button>`}${c.paye?"":`<button type="button" class="sitebtn" data-act="payer-cmd" data-col="achats" data-ids="${esc(c.lignes.filter(x=>!x.datePaiement).map(x=>x.id).join(","))}">Marquer payée</button>`}`}</span></div>`})}
+  for(const d of f.depenses)items.push({d:d.date,html:`<div class="card"><span class="top"><b>${esc(d.description||d.categorie||"Dépense")}</b><b class="num">${eur(n(d.montant))}</b></span>
+    <span class="lines"><button type="button" data-act="edit" data-col="depenses" data-id="${esc(d.id)}">${dfr(d.date)}${d.numFacture?" · n° "+esc(d.numFacture):""}${d.categorie?" · "+esc(d.categorie):""} · ouvrir</button></span>
+    <span class="chips">${d.datePaiement?`<span class="chip ok">payée</span>`:`<span class="chip warn">à payer</span>`} ${docCtl("depenses",d.id,d.justificatif,"set")}${ro||d.datePaiement?"":` <button type="button" class="sitebtn" data-act="payer-cmd" data-col="depenses" data-ids="${esc(d.id)}">Marquer payée</button>`}</span></div>`});
+  items.sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const byM={};for(const x of items){const m=ym(x.d)||"";(byM[m]=byM[m]||[]).push(x.html)}
+  const mois=Object.keys(byM).sort().reverse().map(m=>`<h3 class="sec">${m?esc(monthName(m)):"Sans date"}</h3><div class="cards">${byM[m].join("")}</div>`).join("");
+  const abos=f.abos.length?`<h3 class="sec">Abonnements</h3><div class="list">${f.abos.map(a=>`<button class="row" data-act="edit" data-col="abonnements" data-id="${esc(a.id)}"><span class="t">${esc(a.description||"Abonnement")}</span><span class="v num">${eur(n(a.montant))} / ${esc((a.frequence||"Mensuel").toLowerCase()==="mensuel"?"mois":a.frequence)}</span><span class="s">depuis le ${dfr(a.debut)}${a.fin?" · jusqu'au "+dfr(a.fin):""} · ${(a.mois||[]).length} prélèvement${(a.mois||[]).length>1?"s":""} pointé${(a.mois||[]).length>1?"s":""} · ${eur(aboPaid(a))} payés</span></button>`).join("")}</div>`:"";
+  /* ce que tu lui achètes : dernier prix de chaque article, comparé à la fourchette */
+  const P={};for(const a of [...f.achats].sort((x,y)=>(x.date||"").localeCompare(y.date||""))){if(!a.produitId)continue;const o=P[a.produitId]=P[a.produitId]||{q:0,a:null};o.q+=n(a.quantite);o.a=a}
+  const quoi=Object.entries(P).map(([id,o])=>{const p=prod(id);if(!p)return"";const a=o.a;const pu=n(a.prixUnit);const v=prixAchatEur(a);const c=catAchat(p);const F=c&&n(p.longueur)?fourchetteDe(c,p.longueur):null;
+    const rep=F&&!F.vide&&v>0?(v>F.max?`<span class="chip warn">⬆ au-dessus de la fourchette</span>`:v<F.min?`<span class="chip ok">⬇ bon prix</span>`:`<span class="chip">✓ dans la fourchette</span>`):"";
+    return`<button class="row" data-act="edit" data-col="produits" data-id="${esc(id)}"><span class="t">${esc(designation(p))}</span><span class="v num">${a.devise&&a.devise!=="EUR"?pu+" "+esc(a.devise):eur(pu)}</span><span class="s">${o.q} pièce${o.q>1?"s":""} achetée${o.q>1?"s":""} · dernier prix ${eur(v)} ${rep}</span></button>`}).join("");
+  return`${back}
+  <div><h2 class="ptitle">${esc(f.nom)}</h2><p class="note">${esc(f.resume)}</p></div>
+  ${ro?"":`<div class="acts small">${f.type!=="dep"?`<button class="act main" data-act="four-achat" data-id="${esc(f.key)}"><b>+ Achat chez lui</b><span>Fournisseur déjà rempli</span></button>`:""}<button class="act${f.type==="dep"?" main":""}" data-act="four-dep" data-id="${esc(f.key)}"><b>+ Dépense chez lui</b><span>Frais, service, matériel</span></button></div>`}
+  <div class="grid2 g4">
+    <div class="tile"><span>Commandes</span><b class="num">${f.cmds.length+f.depenses.length}</b><span>${f.cmds.length} achat${f.cmds.length>1?"s":""}, ${f.depenses.length} dépense${f.depenses.length>1?"s":""}</span></div>
+    <div class="tile"><span>Payé</span><b class="num">${eur(f.paye)}</b><span>depuis le début</span></div>
+    <div class="tile"><span>À payer</span><b class="num" style="color:${f.apayer?"var(--warn)":"inherit"}">${eur(f.apayer)}</b><span>${f.apayer?"pas encore réglé":"rien à régler"}</span></div>
+    <div class="tile"><span>En route</span><b class="num">${f.enRoute}</b><span>colis pas encore reçu${f.enRoute>1?"s":""}</span></div>
+  </div>
+  ${mois}${abos}
+  ${quoi?`<h3 class="sec">Ce que tu lui achètes</h3><div class="list">${quoi}</div>`:""}`}
+async function lotUpdate(b,champ){const ids=(b.dataset.ids||"").split(",").filter(Boolean);if(!ids.length)return;b.disabled=true;
+  try{for(const id of ids)await db.collection(b.dataset.col).doc(id).update({[champ]:today(),modifieLe:new Date().toISOString()});toast(champ==="dateReception"?"Reçue : ajoutée au stock":"Marquée payée")}catch(e){b.disabled=false;toast(dbErr(e))}}
+
