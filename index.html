@@ -74,6 +74,8 @@ header.top .wrap{display:flex;align-items:baseline;gap:12px;padding-block:12px 1
 header.top .reload{margin-left:auto;align-self:center;background:none;border:0;padding:4px;color:#bdbdbd;cursor:pointer;line-height:0}
 header.top .reload svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 header.top .reload:hover{color:#C4A046}
+header.top .notifb{position:relative}header.top .notifb+.reload{margin-left:6px}header.top .notifb i{position:absolute;top:-3px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#b3261e;color:#fff;font:600 10px/16px system-ui,sans-serif;font-style:normal;text-align:center}
+.nt{display:flex;flex-direction:column;gap:4px;padding:12px 4px;border-bottom:1px solid var(--hair)}.nt.nv{background:#fbf6ea;padding-left:10px;padding-right:10px;border-radius:8px}.nt b{font-size:14px}.nt span{font-size:12.5px;color:var(--muted)}.nt p{margin:2px 0;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}.nt .ac{display:flex;gap:10px;flex-wrap:wrap}
 .majbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:#111;color:#fff;padding:10px 14px;border-radius:999px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .majbar[hidden]{display:none}.majbar button{background:#C4A046;color:#111;border:0;border-radius:999px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
 .brand{font-family:var(--display);font-weight:600;letter-spacing:.32em;font-size:15px}
@@ -746,7 +748,7 @@ input.ocr,select.ocr{background:#fbf3dc!important;border-color:#C4A046!important
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ec" viewBox="29 39 42 25"><path fill="#C4A046" d="M45.1 62H30.62Q30.52 62 30.52 61.8Q30.52 61.59 30.62 61.59Q31.78 61.59 32.37 61.42Q32.97 61.25 33.17 60.74Q33.37 60.23 33.37 59.25V43.5Q33.37 42.52 33.17 42.02Q32.97 41.53 32.37 41.34Q31.78 41.16 30.62 41.16Q30.52 41.16 30.52 40.95Q30.52 40.75 30.62 40.75H44.49Q44.83 40.75 44.83 41.06L44.9 45.34Q44.9 45.44 44.71 45.46Q44.53 45.48 44.49 45.37Q44.25 43.5 43.17 42.53Q42.08 41.57 40.31 41.57H38.58Q37.56 41.57 37.01 41.74Q36.47 41.91 36.26 42.36Q36.06 42.82 36.06 43.64V59.11Q36.06 59.93 36.25 60.39Q36.43 60.84 36.94 61.03Q37.45 61.22 38.37 61.22H40.62Q42.55 61.22 43.81 60.08Q45.07 58.94 45.55 56.83Q45.55 56.73 45.75 56.76Q45.95 56.8 45.95 56.9Q45.82 57.82 45.72 59.11Q45.61 60.4 45.61 61.49Q45.61 62 45.1 62ZM43.2 54.18Q43.2 52.72 42.37 52.02Q41.53 51.32 39.7 51.32H34.77V50.54H39.8Q41.53 50.54 42.35 49.95Q43.17 49.35 43.17 48.09Q43.17 48.03 43.35 48.03Q43.54 48.03 43.54 48.09Q43.54 49.15 43.52 49.73Q43.51 50.3 43.51 50.95Q43.51 51.73 43.56 52.51Q43.61 53.3 43.61 54.18Q43.61 54.25 43.4 54.25Q43.2 54.25 43.2 54.18ZM61.73 40.38Q63.02 40.38 64.13 40.49Q65.23 40.61 66.2 40.89Q67.17 41.16 68.05 41.6Q68.33 41.7 68.38 41.82Q68.43 41.94 68.46 42.35L68.9 46.63Q68.9 46.7 68.72 46.75Q68.53 46.8 68.5 46.67Q67.65 43.84 65.91 42.4Q64.18 40.95 61.49 40.95Q58.77 40.95 56.73 42.21Q54.69 43.47 53.54 45.77Q52.38 48.06 52.38 51.19Q52.38 53.5 53.09 55.44Q53.81 57.38 55.08 58.82Q56.36 60.27 58.04 61.05Q59.72 61.83 61.66 61.83Q64.38 61.83 66.06 60.47Q67.75 59.11 68.77 56.32Q68.84 56.22 69.01 56.25Q69.18 56.29 69.18 56.39L68.8 60.27Q68.77 60.67 68.68 60.78Q68.6 60.88 68.36 61.01Q66.63 61.8 65.05 62.12Q63.46 62.44 61.66 62.44Q58.06 62.44 55.25 61.03Q52.45 59.62 50.85 57.12Q49.25 54.62 49.25 51.32Q49.25 48.88 50.19 46.87Q51.12 44.86 52.82 43.4Q54.52 41.94 56.78 41.16Q59.04 40.38 61.73 40.38Z"/></symbol></svg>
 <div class="intro" id="intro" aria-hidden="true"><svg><use href="#ec"/></svg><span>EUGCEO</span><small>Gestion</small></div>
-<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><div class="hs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Chercher une cliente, une vente, un devis…" autocomplete="off" aria-label="Rechercher"><div class="hres" id="hres" hidden></div></div><span class="status" id="status">Connexion…</span><button type="button" class="lkchip" id="lkChip" data-act="lk-fermer" title="Verrouiller maintenant" hidden></button><button type="button" class="btn hadd" data-act="plus-open">+ Ajouter</button><button type="button" class="hmenu" data-act="nav-more" aria-label="Menu">☰</button><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header><div class="lkban" id="lkBan" hidden></div>
+<header class="top"><div class="wrap"><svg class="hd-ec" aria-hidden="true"><use href="#ec"/></svg><span class="brand">EUGCEO</span><h1 id="screenTitle">Accueil</h1><div class="hs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hq" type="search" placeholder="Chercher une cliente, une vente, un devis…" autocomplete="off" aria-label="Rechercher"><div class="hres" id="hres" hidden></div></div><span class="status" id="status">Connexion…</span><button type="button" class="lkchip" id="lkChip" data-act="lk-fermer" title="Verrouiller maintenant" hidden></button><button type="button" class="btn hadd" data-act="plus-open">+ Ajouter</button><button type="button" class="hmenu" data-act="nav-more" aria-label="Menu">☰</button><button type="button" class="reload notifb" id="notifBtn" data-act="page" data-p="notifs" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i id="notifCnt" hidden></i></button><button type="button" class="reload" id="reloadBtn" title="Recharger l'app" aria-label="Recharger l'app"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="hdbtn gear" data-act="page" data-p="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" class="hdbtn plustop" id="plusTop" aria-label="Ajouter">+</button></div></header><div class="lkban" id="lkBan" hidden></div>
 <div class="majbar" id="majBar" hidden>Une nouvelle version de l'app est prête. <button type="button" id="majBtn">Mettre à jour</button></div>
 <main><div class="wrap" id="view"></div></main>
 <nav class="tabs" aria-label="Sections"><div class="wrap">
@@ -1105,7 +1107,8 @@ function autoSync(){if(!(db&&canWrite)||!navigator.onLine||typeof sb==="undefine
   go("verif",()=>sb.functions.invoke("qonto-webhook",{body:{verifier:true}}));
   if(ouvert()){go("qonto",()=>sb.functions.invoke("qonto-sync",{body:{}}));go("stripe",()=>sb.functions.invoke("stripe-sync",{body:{}}))}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")autoSync()});
-function doRender(){
+function notifCompte(){const c=$("#notifCnt");if(!c)return;const n=(S.demandes||[]).filter(d=>NOTIF_T.includes(d.type)&&(d.statut||"Nouvelle")==="Nouvelle").length;c.textContent=n>99?"99+":n||"";c.hidden=!n}
+function doRender(){notifCompte();
   {const k=(S.page||S.tab)+"|"+(S.pageId||"")+"|"+!!db+"|"+ouvert();if(k!==S._autoK){S._autoK=k;setTimeout(autoSync,0)}}
   if(S.page==="clientes"||S.page==="fournisseurs"){S.tab="carnet";S.carnetTab=S.page;S.page=null}
   if(!["accueil","ventes","carnet","stock","frais"].includes(S.tab))S.tab="accueil";
@@ -1119,8 +1122,8 @@ function doRender(){
   const v=$("#view");
   lkMaj();
   if(db&&sensible()&&!ouvert()){v.dataset.page="";$("#screenTitle").textContent="Espace protégé";v.innerHTML=pVerrou();setTimeout(()=>{const i=$("#lkCode");if(i&&!COFFRE.busy&&BUREAU())i.focus()},30);lkPrep();return}
-  if(S.page){const P={stripe:pStripe,bilan:pBilan,services:pServices,securite:pSecurite,resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
-    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={stripe:"Stripe",bilan:"Bilan",services:"Services",securite:"Sécurité",client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
+  if(S.page){const P={notifs:pNotifs,stripe:pStripe,bilan:pBilan,services:pServices,securite:pSecurite,resultat:pResultat,tresorerie:pTresorerie,tva:pTva,inventaire:pInventaire,controles:pControles,factures:pFactures,facture:()=>pFacture(S.pageId),expeditions:pExpeditions,banque:pBanque,encaisser:pEncaisser,expedition:()=>pExpedition(S.pageId),litige:()=>pLitige(S.pageId),societe:pSociete,referentiel:pReferentiel,justificatifs:pJustificatifs,dettes:pDettes,site:pSite,liste:pListe,demandes:pDemandes,devis:pDevisListe,devisv:()=>pDevis(S.pageId),ambassadrices:pAmbassadrices,clientes:pClientes,client:()=>pClient(S.pageId),prix:pPrix,fournisseur:()=>pFournisseur(S.pageId),reglages:pReglages,rdv:pRdv,rdvreglages:pRdvReglages,visuel:pVisuel,fichePrix:pVisuel,visuels:pVisuels,caisse:pCaisse}[S.page];
+    if(P){const keep=S.page==="inventaire"||S.page==="societe"||S.page==="referentiel"||S.page==="clientes";const pt={notifs:"Notifications",stripe:"Stripe",bilan:"Bilan",services:"Services",securite:"Sécurité",client:"Carnet",fournisseur:"Carnet",reglages:"Réglages",rdv:"Rendez-vous",rdvreglages:"Réglages",societe:"Réglages",referentiel:"Réglages",controles:"Réglages",site:"Le site",prix:"Les prix",visuel:"Visuel",fichePrix:"Fiche de prix",visuels:"Mes visuels",caisse:"Argent"}[S.page]||"Gestion";$("#screenTitle").textContent=pt;if((S.page==="visuel"||S.page==="fichePrix")&&v.dataset.page===S.page){visListe();$("#screenTitle").textContent=pt;return}if(v.dataset.page===S.page&&(v.querySelector("form[data-dirty]")||(keep&&v.querySelector("input:focus"))))return;v.dataset.page=S.page;v.innerHTML=P();$("#screenTitle").textContent=pt;return}}
   v.dataset.page="";
   const fn={accueil:vAccueil,ventes:vVentes,carnet:vCarnet,stock:()=>vStock()+stockMore(),frais:vFrais}[S.tab]||vAccueil;
   v.innerHTML=tabHead()+fn();
@@ -1146,7 +1149,7 @@ function aFaire(){
   const exp=S.ventes.filter(aExpedier).length;add(exp,"À expédier",exp+" commande"+(exp>1?"s":"")+" à préparer et envoyer",'data-act="page" data-p="expeditions"',"warn");
   const att=S.ventes.filter(v=>v.statut==="En attente de paiement");const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));add(att.length,"À encaisser",eur(reste)+" sur "+att.length+" vente"+(att.length>1?"s":""),'data-act="goto" data-tab="ventes" data-filter="attente"');
   const rc=rdvAConfirmer().length;add(rc,"Rendez-vous à confirmer",rc+" demande"+(rc>1?"s":"")+" depuis le site",'data-act="page" data-p="rdv" data-f="confirmer"',"warn");
-  const dem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;add(dem,"Demandes du site",dem+" nouvelle"+(dem>1?"s":"")+" à traiter",'data-act="page" data-p="demandes"',"warn");
+  const dem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;add(dem,"Demandes du site",dem+" nouvelle"+(dem>1?"s":"")+" à traiter",'data-act="page" data-p="demandes"',"warn");
   const dv=(S.devis||[]).filter(d=>d.statut==="Accepté"&&!d.venteId).length;add(dv,"Devis acceptés",dv+" à transformer en vente",'data-act="page" data-p="devis"',"ok");
   const ar=commandes(S.achats.filter(a=>!a.dateReception)).length;add(ar,"Colis attendus",ar+" commande"+(ar>1?"s":"")+" pas encore reçue"+(ar>1?"s":""),'data-act="goto" data-tab="stock" data-filter="attente"');
   const al=S.produits.filter(p=>!isPrestation(p)&&p.statut!=="Archivé").filter(p=>{const q=stockQty(p);return q<=0||q<=n(p.seuil)}).length;add(al,"Ruptures de stock",al+" référence"+(al>1?"s":"")+" à 0 ou sous le seuil",'data-act="goto" data-tab="stock" data-filter="alerte"');
@@ -1283,7 +1286,7 @@ function vVentes(){
   const row=v=>{const p=prod(v.produitId);const s2=venteStatut(v);
     const et=aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:"";
     return`<tr data-act="vfiche" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b> ${suiviLien(v)}<small>${esc(v.designation||(p?designation(p):"?"))}</small></td><td>${esc(v.numFacture||"")}</td><td style="white-space:nowrap">${dc(v.date)}</td><td class="r num">${eurC(venteTotal(v))}</td><td class="r num" data-m="reste">${venteReste(v)?eurC(venteReste(v)):""}</td><td><span class="chip ${s2[1]}">${s2[0]}</span> ${et}</td></tr>`};
-  const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
+  const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
   const rows=list.map(row).join("");
   return`${banner()}
   ${filterBar("ventesFilter",f,[["tout","Toutes"],["attente","À encaisser"],["payees","Payées"],["expedier","À expédier"]])}
@@ -2298,7 +2301,7 @@ async function visShare(){try{const f=await visFichier();if(!f)return;if(navigat
 /* ---------- Réglages (roue dentée) ---------- */
 function pReglages(){
   const R=(attrs,t,sub,badge)=>`<button class="row" ${attrs}><span class="t">${t}${badge?` <span class="chip warn">${badge}</span>`:""}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
-  const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
+  const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
   return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les autres rubriques.")}<div class="rgcols">
   <section class="rgs"><h2 class="ah2">Prix</h2><div class="list">
     ${R('data-act="reglages"',"Réglages des prix","Marges, transport, grille, options")}
@@ -2475,6 +2478,7 @@ function pServices(){setTimeout(()=>{svcCharger();qoaEtat()},0);const I=COFFRE.i
 async function qoaEtat(force){if(!ouvert()||(S.qoa&&!force&&Date.now()-S.qoaLe<60000))return;S.qoaLe=Date.now();try{const{data}=await sb.functions.invoke("qonto-oauth",{body:{action:"etat"}});if(data&&!data.error){S.qoa=data;render()}}catch(_){}}
 document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="qo-connect"]');if(!b)return;b.disabled=true;
   try{const{data}=await sb.functions.invoke("qonto-oauth",{body:{action:"debut"}});if(data&&data.url){location.href=data.url;return}toast(data&&data.error==="non_configure"?"Supabase ne trouve pas : "+(data.manque||[]).join(", ")+". Noms trouvés : "+((data.noms||[]).join(", ")||"aucun"):"Ça n'a pas marché. Réessayez.",12000)}catch(_){toast("Pas de réponse. Réessayez.")}b.disabled=false});
+(()=>{if(new URLSearchParams(location.search).has("notif")){history.replaceState(null,"",location.pathname);S.page="notifs";S.pageId=null}})();
 (()=>{const q=new URLSearchParams(location.search).get("qonto");if(!q)return;history.replaceState(null,"",location.pathname);
   setTimeout(()=>toast({ok:"✓ Qonto est connecté à l'app",refuse:"Connexion Qonto annulée",expire:"La demande a expiré : recommencez « Connecter Qonto »",echec:"Qonto a refusé la connexion : vérifiez l'identifiant et le secret dans Supabase"}[q]||"Qonto : "+q,7000),1500);
   if(q==="ok"){S.page="services";S.qoa=null}})();
@@ -3328,6 +3332,10 @@ document.addEventListener("click",e=>{
   if(a==="lots-edit"){openLots();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="suivi-ext")return;
+  if(a==="push-on"){pushOn(b);return}
+  if(a==="push-off"){pushOff();return}
+  if(a==="push-test"){sb.functions.invoke("notifier",{body:{action:"test"}}).then(r=>toast(r.data&&r.data.ko&&!r.data.ok?"La notification n'est pas partie":"Notification envoyée")).catch(()=>toast("Échec de l'envoi"));return}
+  if(a==="notif-lu"){const L2=(S.demandes||[]).filter(d=>NOTIF_T.includes(d.type)&&(d.statut||"Nouvelle")==="Nouvelle");Promise.all(L2.map(d=>db.collection("demandes").doc(d.id).update({statut:"Traitée",traiteLe:new Date().toISOString()}))).then(()=>toast("Notifications marquées comme lues")).catch(e=>toast(dbErr(e)));return}
   if(a==="scan-dep"){cvLoad().catch(()=>{});ocrWorker();const i=$("#attFile");if(i)i.click();return}
   if(a==="plus-open"){openChooser();return}
   if(a==="page"&&BUREAU()&&b.closest(".bl")&&["devisv","expedition","client"].includes(b.dataset.p)){S.sel=b.dataset.id;S.selP=b.dataset.p;render();return}
@@ -3915,8 +3923,37 @@ async function sendAnnonce(b){
 }
 
 /* demandes */
+const NOTIF_T=["paiement","devis"];
+function pushOk(){return"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window}
+function pushIosHorsEcran(){return/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches)}
+function b64k(s){const p="=".repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
+async function pushEtat(){const el=$("#pushBox");if(!el)return;
+  if(pushIosHorsEcran()){el.innerHTML=`<p class="note">Sur iPhone, les notifications ne marchent que depuis l'app installée : dans Safari, touchez Partager puis « Sur l'écran d'accueil », et ouvrez l'app depuis cette icône.</p>`;return}
+  if(!pushOk()){el.innerHTML=`<p class="note">Cet appareil ou ce navigateur ne permet pas les notifications.</p>`;return}
+  let sub=null;try{const r=await navigator.serviceWorker.ready;sub=await r.pushManager.getSubscription()}catch(_){}
+  const perm=Notification.permission;
+  el.innerHTML=perm==="denied"?`<p class="note">Les notifications sont bloquées pour cette app. Autorisez-les dans les réglages du téléphone (Réglages → Notifications → EUGCEO), puis revenez ici.</p>`
+   :sub&&perm==="granted"?`<p class="note">Notifications activées sur cet appareil : paiements en cours et reçus, réponses aux devis, nouvelles demandes.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn ghost small" data-act="push-test">Envoyer une notification de test</button><button type="button" class="linkbtn" data-act="push-off">Désactiver sur cet appareil</button></div>`
+   :`<p class="note">Recevez une notification sur cet appareil à chaque paiement (en cours ou reçu), réponse à un devis ou nouvelle demande.</p><button type="button" class="btn small" data-act="push-on">Activer les notifications</button>`}
+async function pushOn(b){b.disabled=true;try{const perm=await Notification.requestPermission();if(perm!=="granted"){toast("Notifications refusées");pushEtat();return}
+  const r=await navigator.serviceWorker.ready;const{data,error}=await sb.functions.invoke("notifier",{body:{action:"cle"}});if(error||!data||!data.publicKey)throw new Error("cle");
+  let sub=await r.pushManager.getSubscription();if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64k(data.publicKey)});
+  const a=await sb.functions.invoke("notifier",{body:{action:"abonner",sub:sub.toJSON(),appareil:navigator.userAgent}});if(a.error)throw a.error;
+  toast("Notifications activées");await sb.functions.invoke("notifier",{body:{action:"test"}})}
+  catch(e){console.warn("push",e);toast("L'activation n'a pas marché. Réessayez.")}finally{b.disabled=false;pushEtat()}}
+async function pushOff(){try{const r=await navigator.serviceWorker.ready;const sub=await r.pushManager.getSubscription();if(sub){await sb.functions.invoke("notifier",{body:{action:"desabonner",endpoint:sub.endpoint}});await sub.unsubscribe()}toast("Notifications désactivées sur cet appareil")}catch(_){}pushEtat()}
+function pNotifs(){
+  const L2=(S.demandes||[]).filter(d=>NOTIF_T.includes(d.type)).sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||"")).slice(0,80);
+  const nv=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle").length;setTimeout(pushEtat,0);
+  const vente=d=>d.paiementId&&S.ventes.find(v=>v.paiementId===d.paiementId||v.soldePaiementId===d.paiementId);
+  return`${pageHead("Notifications","Paiements et réponses aux devis : ce qui se passe sans vous.")}
+  <div id="pushBox" class="list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
+  ${nv&&db&&canWrite?`<button type="button" class="linkbtn" data-act="notif-lu">Tout marquer comme lu (${nv})</button>`:""}
+  <div>${L2.map(d=>{const v=vente(d);const titre=d.type==="devis"?({attente:"Devis en attente",refus:"Devis décliné",renouvellement:"Renouvellement demandé"}[d.action]||"Devis"):/en cours chez Qonto/i.test(d.message||"")?"Paiement en cours":"Paiement reçu";
+    return`<div class="nt${(d.statut||"Nouvelle")==="Nouvelle"?" nv":""}"><b>${esc(titre)} · ${esc(d.nom||"")}${n(d.montant)?" · "+eur(n(d.montant)):""}</b><span>${d.envoyeLe?new Date(d.envoyeLe).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</span>${d.message?`<p>${esc(d.message)}</p>`:""}
+     <div class="ac">${d.devisId?`<button type="button" class="linkbtn" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}${v?`<button type="button" class="linkbtn" data-act="vfact" data-id="${esc(v.id)}">Voir la vente</button>`:""}</div></div>`}).join("")||`<div class="empty">Aucune notification pour l'instant.</div>`}</div>`}
 function pDemandes(){
-  const f=S.demFilter||"nouvelles";let L2=(S.demandes||[]).filter(d=>d.type!=="liste"&&!(d.type==="rdv"&&d.date));
+  const f=S.demFilter||"nouvelles";let L2=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date));
   if(f==="nouvelles")L2=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle");
   if(f==="traitees")L2=L2.filter(d=>d.statut==="Traitée");
   L2.sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
