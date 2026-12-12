@@ -296,7 +296,7 @@ function fVente(d){
   </fieldset>
   <div class="two">${F("quantite","Quantité",inp("quantite",d.quantite||1,'inputmode="numeric"'))}${F("prixTTC","Prix unitaire (€)",money("prixTTC",d.prixTTC),"Prix de base de la fiche produit. Si tu vends moins cher, tape ton prix : la différence passe toute seule en remise.")}</div>
   <input type="hidden" name="remisePrixU" id="remisePrixU" value="${esc(d.remisePrixU??"")}"><input type="hidden" name="remisePrix" id="remisePrix" value="${esc(d.remisePrix??"")}">
-  ${F("supplements","Suppléments (€)",money("supplements",d.id&&psSomme(d)?r2(n(d.supplements)-psSomme(d))||"":d.supplements),`<span id="supHint">${esc(supTexte(d.supDetail))||"Coloration, coupe, matières… se calculent tout seuls depuis la fiche de création."}</span>`)}
+  <div class="adv">${F("supplements","Suppléments (€)",money("supplements",d.id&&psSomme(d)?r2(n(d.supplements)-psSomme(d))||"":d.supplements),`<span id="supHint">${esc(supTexte(d.supDetail))||"Coloration, coupe, matières… se calculent tout seuls depuis la fiche de création."}</span>`)}</div>
   <div class="two">${F("remise","Remise (€)",money("remise",d.remise))}${F("port",isPrestation(prod(d.produitId))?"Frais de déplacement (€)":"Frais de port (€)",money("port",d.port),`<span id="portHint">${isPrestation(prod(d.produitId))?portHintDep():""}</span>`)}</div>
   <div class="preview" id="pvVente"></div>
   <fieldset class="adv"><legend>Ambassadrice</legend>
@@ -448,7 +448,7 @@ function openForm(col,id,prefill){
   ${id?`<p class="note" id="byline"></p>`:""}
   </form></div>`;
   if(col==="produits")setTimeout(rpMaj,0);
-  {const fm=$("#form");if(fm)fm.classList.toggle("simple",col==="ventes"&&!id&&!BUREAU())}
+  {const fm=$("#form");if(fm)fm.classList.toggle("simple",col==="ventes"&&!id)}
   sh.hidden=false;document.body.style.overflow="hidden";sh.scrollTop=0;
   if(ro)sh.querySelectorAll("input,select,textarea").forEach(e=>e.disabled=true);
   livePreview();
@@ -846,6 +846,7 @@ document.addEventListener("click",e=>{
   else if(a==="line-rm"){const fm=b.closest("#refForm");if(fm)fm.dataset.dirty="1";b.closest(".line").remove();livePreview()}
   else if(a==="rp-cancel"){remisePrixSet(0);livePreview()}
   else if(a==="prix-apply"){prixApply(b)}
+  else if(a==="client-devis"){const c=clienteDe(b.dataset.id);if(c)openDevis(null,{client:c.nom,email:c.email,telephone:c.tel,adresse:c.adresse,complement:c.complement||"",ville:c.ville})}
   else if(a==="client-vente"){const c=clienteDe(b.dataset.id);if(c)openForm("ventes",null,{client:c.nom,email:c.email,telephone:c.tel,adresse:c.adresse,complement:c.complement||"",ville:c.ville,date:today()})}
   else if(a==="use-price"){const f=$("#prixTTC");if(f){f.value=String(b.dataset.v);livePreview()}}
   else if(a==="pw-toggle"){const f=$("#lgPw");if(f){const show=f.type==="password";f.type=show?"text":"password";b.textContent=show?"Masquer":"Afficher";b.setAttribute("aria-pressed",String(show))}}

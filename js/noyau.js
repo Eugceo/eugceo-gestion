@@ -349,7 +349,7 @@ function doRender(){notifCompte();
   v.innerHTML=tabHead()+fn();
 }
 function navActive(){const p=S.page;if(!p)return{accueil:"accueil",ventes:"ventes",carnet:"clientes",stock:"stock",frais:"argent"}[S.tab]||"accueil";
-  if(p==="rdv")return"agenda";if(p==="banque")return"banque";if(p==="stripe")return"stripe";if(p==="devis"||p==="devisv")return"devis";if(p==="encaisser")return"ventes";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
+  if(p==="rdv")return"agenda";if(p==="banque")return"banque";if(p==="stripe")return"banque";if(p==="devis"||p==="devisv")return"devis";if(p==="encaisser")return"ventes";if(p==="expeditions"||p==="expedition"||p==="litige")return"expeditions";if(["visuels","visuel","fichePrix"].includes(p))return"visuels";
   if(p==="factures"||p==="facture")return"factures";if(["demandes","ambassadrices"].includes(p))return"ventes";
   if(["client","clientes","fournisseur"].includes(p))return"clientes";
   if(["tresorerie","resultat","bilan","tva","justificatifs","dettes","caisse"].includes(p))return"argent";
