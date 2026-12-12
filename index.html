@@ -727,6 +727,16 @@ nav.tabs button>span.sh{display:none}
 fieldset.immo{border:1px solid var(--hair);border-radius:12px;padding:10px 14px}fieldset.immo legend{font-size:13px;color:var(--muted);padding:0 6px}.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:4px 0 8px}
 .jg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}.jg i{display:block;height:100%}
 .chip.bad{background:var(--bad-bg);color:var(--bad)}
+.scan{position:fixed;inset:0;z-index:9999;background:#111;color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+.scan-top{display:flex;flex-direction:column;gap:2px;padding:4px 4px 10px}.scan-top span{font-size:13px;color:#cfcfcf}
+.scan-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.scan-wrap{position:relative;max-width:100%;max-height:100%;touch-action:none;line-height:0}
+.scan-wrap img{max-width:100%;max-height:calc(100vh - 190px);display:block;user-select:none;-webkit-user-select:none;pointer-events:none}
+.scan-wrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.scan-wrap polygon{fill:rgba(196,160,70,.18);stroke:#C4A046;stroke-width:2}
+.scan-wrap i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #C4A046;background:rgba(255,255,255,.35);touch-action:none;cursor:grab}
+.scan-bar{display:flex;flex-direction:column;gap:10px;padding-top:12px}.scan-bar .seg{display:flex;gap:6px;justify-content:center}
+.scan-bar .seg button{background:#2a2a2a;color:#ddd;border:0;border-radius:20px;padding:7px 14px;font:inherit;font-size:13px}.scan-bar .seg button.on{background:#C4A046;color:#111}
+.scan-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.scan .btn.ghost{color:#fff;border-color:#555;background:transparent}.scan .btn:not(.ghost){background:#C4A046;color:#111;border-color:#C4A046}
 </style>
 </head>
 <body>
@@ -2717,9 +2727,78 @@ function produitDocs(p){
   </fieldset>`;
 }
 let docTarget=null;
-function pickDoc(b){docTarget={col:b.dataset.col,id:b.dataset.id,mode:b.dataset.mode,idx:b.dataset.idx===undefined?null:Number(b.dataset.idx)};let i=$("#docFile");if(!i){i=document.createElement("input");i.type="file";i.id="docFile";i.accept="image/*,application/pdf";i.hidden=true;document.body.appendChild(i)}i.value="";i.click()}
+/* ---------- Scan de justificatif : repère le document sur la photo, le redresse et en fait un PDF ---------- */
+let CV=null;
+async function cvLoad(){if(CV)return CV;
+  await loadLib("vendor/opencv.js",()=>!!window.cv);let c=window.cv;
+  for(let t=0;t<450&&!(window.cv&&window.cv.Mat);t++)await new Promise(r=>setTimeout(r,100));c=window.cv;
+  if(!c||!c.Mat)throw new Error("opencv");CV={cv:c};return CV} /* emballé : l'objet cv a une méthode then qui bloquerait un await */
+function scOrder(p){const s=[...p].sort((a,b)=>(a.x+a.y)-(b.x+b.y)),tl=s[0],br=s[3],r=[s[1],s[2]].sort((a,b)=>(a.y-a.x)-(b.y-b.x));return[tl,r[0],br,r[1]]}
+function scDetect(cv,cnv){
+  const W=cnv.width,H=cnv.height,A=W*H;const src=cv.imread(cnv),g=new cv.Mat();cv.cvtColor(src,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,g,new cv.Size(5,5),0);
+  const essais=[m=>{cv.Canny(g,m,40,140);cv.dilate(m,m,cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(5,5)))},
+                m=>{cv.threshold(g,m,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);cv.morphologyEx(m,m,cv.MORPH_CLOSE,cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(9,9)))}];
+  let best=null;
+  for(const f of essais){if(best)break;const m=new cv.Mat();f(m);const cs=new cv.MatVector(),h=new cv.Mat();cv.findContours(m,cs,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);let ba=0;
+    for(let i=0;i<cs.size();i++){const c=cs.get(i),a=cv.contourArea(c);if(a<A*0.12||a>A*0.995){c.delete();continue}const hull=new cv.Mat();cv.convexHull(c,hull);const peri=cv.arcLength(hull,true);
+      for(const eps of[0.02,0.04,0.06,0.08]){const ap=new cv.Mat();cv.approxPolyDP(hull,ap,eps*peri,true);
+        if(ap.rows===4){const aa=cv.contourArea(ap);if(aa>ba){ba=aa;best=[0,1,2,3].map(j=>({x:ap.data32S[j*2],y:ap.data32S[j*2+1]}))}ap.delete();break}ap.delete()}
+      hull.delete();c.delete()}
+    cs.delete();h.delete();m.delete()}
+  src.delete();g.delete();return best?scOrder(best):null}
+function scWarp(cv,full,pts,mode){
+  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let w=Math.max(d(pts[0],pts[1]),d(pts[3],pts[2])),h=Math.max(d(pts[0],pts[3]),d(pts[1],pts[2]));
+  const k=Math.min(1,2200/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  const src=cv.imread(full),out=new cv.Mat();
+  const a=cv.matFromArray(4,1,cv.CV_32FC2,pts.flatMap(p=>[p.x,p.y])),b=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,w,0,w,h,0,h]);
+  const M=cv.getPerspectiveTransform(a,b);cv.warpPerspective(src,out,M,new cv.Size(w,h),cv.INTER_LINEAR,cv.BORDER_REPLICATE);
+  // fond blanc : on divise chaque canal par une estimation du fond (papier), calculée en petit
+  const fond=(ch)=>{const s=new cv.Mat(),bg=new cv.Mat(),sz=new cv.Size(Math.max(8,Math.round(w/4)),Math.max(8,Math.round(h/4)));cv.resize(ch,s,sz,0,0,cv.INTER_AREA);
+    cv.dilate(s,s,cv.getStructuringElement(cv.MORPH_RECT,new cv.Size(7,7)));cv.medianBlur(s,s,15);cv.resize(s,bg,new cv.Size(w,h),0,0,cv.INTER_LINEAR);
+    const r=new cv.Mat();cv.divide(ch,bg,r,255);s.delete();bg.delete();return r};
+  let res=new cv.Mat();
+  if(mode==="nb"){const g=new cv.Mat();cv.cvtColor(out,g,cv.COLOR_RGBA2GRAY);const r=fond(g);r.convertTo(res,-1,1.25,-50);g.delete();r.delete()}
+  else{const rgb=new cv.Mat();cv.cvtColor(out,rgb,cv.COLOR_RGBA2RGB);const v=new cv.MatVector();cv.split(rgb,v);const o=new cv.MatVector();
+    for(let i=0;i<3;i++){const ch=v.get(i),r=fond(ch),r2=new cv.Mat();r.convertTo(r2,-1,1.12,-22);o.push_back(r2);ch.delete();r.delete();r2.delete()}
+    cv.merge(o,res);v.delete();o.delete();rgb.delete()}
+  const cnv=document.createElement("canvas");cv.imshow(cnv,res);[src,out,a,b,M,res].forEach(m=>m.delete());return cnv}
+async function scPdf(cnv){await loadLib("vendor/jspdf.umd.min.js",()=>window.jspdf);
+  const W=595.28,H=W*cnv.height/cnv.width;const pdf=new jspdf.jsPDF({unit:"pt",format:[W,H],orientation:H>=W?"portrait":"landscape"});
+  pdf.addImage(cnv.toDataURL("image/jpeg",0.85),"JPEG",0,0,W,H);const blob=pdf.output("blob");
+  return new File([blob],"scan-"+today()+".pdf",{type:"application/pdf"})}
+function scLoadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=rej;im.src=u})}
+/* renvoie un PDF scanné, la photo d'origine (si choisi ou en cas d'échec) ou null (annulé) */
+async function scanImage(file){
+  if(!file||!/^image\//.test(file.type||""))return file;
+  let im;try{im=await scLoadImg(file)}catch(e){return file}
+  const k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight));const full=document.createElement("canvas");full.width=Math.round(im.naturalWidth*k);full.height=Math.round(im.naturalHeight*k);full.getContext("2d").drawImage(im,0,0,full.width,full.height);
+  const FW=full.width,FH=full.height;let pts=[{x:FW*.08,y:FH*.08},{x:FW*.92,y:FH*.08},{x:FW*.92,y:FH*.92},{x:FW*.08,y:FH*.92}];let mode="couleur";
+  const box=document.createElement("div");box.className="scan";box.innerHTML=`<div class="scan-top"><b>Scanner le justificatif</b><span id="scMsg">Recherche du document…</span></div>
+    <div class="scan-stage"><div class="scan-wrap"><img alt=""><svg><polygon/></svg>${[0,1,2,3].map(i=>`<i data-i="${i}"></i>`).join("")}</div></div>
+    <div class="scan-bar"><div class="seg"><button type="button" data-m="couleur" class="on">Couleur</button><button type="button" data-m="nb">Noir et blanc</button></div>
+    <div class="scan-btns"><button type="button" class="btn ghost small" data-sc="annuler">Annuler</button><button type="button" class="btn ghost small" data-sc="photo">Garder la photo</button><button type="button" class="btn small" data-sc="ok" disabled>Valider en PDF</button></div></div>`;
+  document.body.appendChild(box);const img=box.querySelector("img"),wrap=box.querySelector(".scan-wrap"),poly=box.querySelector("polygon"),hs=[...box.querySelectorAll("i")],msg=box.querySelector("#scMsg"),okB=box.querySelector('[data-sc="ok"]');
+  img.src=full.toDataURL("image/jpeg",0.8);
+  const draw=()=>{const r=wrap.getBoundingClientRect(),sx=r.width/FW,sy=r.height/FH;hs.forEach((h,i)=>{h.style.left=pts[i].x*sx+"px";h.style.top=pts[i].y*sy+"px"});box.querySelector("svg").setAttribute("viewBox",`0 0 ${r.width} ${r.height}`);poly.setAttribute("points",pts.map(p=>p.x*sx+","+p.y*sy).join(" "))};
+  img.onload=draw;window.addEventListener("resize",draw);
+  let drag=-1;hs.forEach((h,i)=>h.addEventListener("pointerdown",e=>{drag=i;h.setPointerCapture(e.pointerId);e.preventDefault()}));
+  box.addEventListener("pointermove",e=>{if(drag<0)return;const r=wrap.getBoundingClientRect();pts[drag]={x:Math.max(0,Math.min(FW,(e.clientX-r.left)*FW/r.width)),y:Math.max(0,Math.min(FH,(e.clientY-r.top)*FH/r.height))};draw()});
+  box.addEventListener("pointerup",()=>{drag=-1});box.addEventListener("pointercancel",()=>{drag=-1});
+  box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;box.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("on",x===b))});
+  let cv=null;
+  cvLoad().then(o=>{const c=o.cv;cv=c;const s=Math.min(1,800/Math.max(FW,FH)),sm=document.createElement("canvas");sm.width=Math.round(FW*s);sm.height=Math.round(FH*s);sm.getContext("2d").drawImage(full,0,0,sm.width,sm.height);
+    let p=null;try{p=scDetect(c,sm)}catch(e){console.warn("scan",e)}
+    if(p){pts=p.map(q=>({x:q.x/s,y:q.y/s}));msg.textContent="Document repéré. Déplacez les coins si besoin."}else msg.textContent="Document non repéré : placez les 4 coins vous-même.";
+    okB.disabled=false;draw()}).catch(()=>{msg.textContent="Le scanner n'a pas pu se charger (connexion ?). Vous pouvez garder la photo.";});
+  return await new Promise(res=>{box.addEventListener("click",async e=>{const b=e.target.closest("[data-sc]");if(!b)return;const a=b.dataset.sc;
+    const fin=v=>{window.removeEventListener("resize",draw);box.remove();res(v)};
+    if(a==="annuler")return fin(null);if(a==="photo")return fin(file);
+    if(a==="ok"&&cv){okB.disabled=true;okB.textContent="Création du PDF…";await new Promise(r=>setTimeout(r,30));
+      try{const cnv=scWarp(cv,full,pts,mode);fin(await scPdf(cnv))}catch(err){console.warn("scan",err);msg.textContent="Le scan a échoué. Vous pouvez garder la photo.";okB.disabled=false;okB.textContent="Valider en PDF"}}})})}
+
+function pickDoc(b){cvLoad().catch(()=>{});docTarget={col:b.dataset.col,id:b.dataset.id,mode:b.dataset.mode,idx:b.dataset.idx===undefined?null:Number(b.dataset.idx)};let i=$("#docFile");if(!i){i=document.createElement("input");i.type="file";i.id="docFile";i.accept="image/*,application/pdf";i.hidden=true;document.body.appendChild(i)}i.value="";i.click()}
 async function docUploaded(file){
-  const t=docTarget;docTarget=null;if(!t||!file)return;toast("Envoi du fichier…");
+  const t=docTarget;docTarget=null;if(!t||!file)return;file=await scanImage(file);if(!file)return;toast("Envoi du fichier…");
   try{
     let type=file.type;if(!type&&/\.pdf$/i.test(file.name))type="application/pdf";
     const r=await assets.upload(file,type?{type}:undefined);
@@ -3150,7 +3229,7 @@ async function saveReglages(){
   catch(e){const eb=$("#formErr");eb.textContent=dbErr(e);eb.hidden=false}
 }
 async function uploadFile(file){
-  const box=$("#attBox");if(!assets||!file)return;
+  if(!assets||!file)return;file=await scanImage(file);const box=$("#attBox");if(!file||!box)return;
   box.innerHTML=`<span class="hint">Envoi en cours…</span>`;
   let type=file.type;if(!type&&/\.pdf$/i.test(file.name))type="application/pdf";
   try{const r=await assets.upload(file,type?{type}:undefined);$("#justificatif").value=r.id;box.innerHTML=attView(r.id)}
