@@ -260,13 +260,15 @@ Deno.serve(async (req: Request) => {
         promo = { type: "lot", lots: Math.floor(nbB / lotT), taille: lotT, ...(lotP > 0 ? { pct: lotP } : {}) };
       }
       // remise sur les lots déjà composés (ex. Pixie Curly 18″ + 18″ + 20″) : seulement pour un lot complet
-      const lotsR = num(R?.lotsRemise);
-      const lotsC: any[] = Array.isArray(R?.lotsCompo) ? R.lotsCompo : [];
-      if (lotsR > 0 && lotsC.length) {
+      // chaque lot a sa propre remise (rem, en euros), déjà filtrée par dates côté base
+      const lotsC: any[] = (Array.isArray(R?.lotsCompo) ? R.lotsCompo : []).filter((L: any) => num(L?.rem) > 0);
+      let lotsNom = "";
+      if (lotsC.length) {
         const dispo = base.map((x) => (isB(x.p) ? x.qte : 0));
         const part = base.map(() => 0);
         let nLots = 0;
         for (const L of lotsC) {
+          const lotsR = num(L.rem);
           const lgs = (Array.isArray(L?.lg) ? L.lg : []).map(num).filter((v: number) => v > 0);
           if (!lgs.length) continue;
           for (let garde = 0; garde < 20; garde++) {
@@ -282,12 +284,13 @@ Deno.serve(async (req: Request) => {
             if (!ok) break;
             pris.forEach((q, j) => { dispo[j] -= q; part[j] += q * lotsR / lgs.length; });
             nLots++;
+            if (!lotsNom && L.nom) lotsNom = String(L.nom);
           }
         }
         const lotsLigne = base.map((_, i) => Math.min(r2(part[i]), room[i]));
         if (nLots > 0 && somme(lotsLigne) > somme(remiseLigne)) {
           lotsLigne.forEach((v, i) => remiseLigne[i] = v);
-          promo = { type: "lot", lots: nLots, taille: lotT, compo: true, ...(R?.lotsNom ? { nom: String(R.lotsNom) } : {}) };
+          promo = { type: "lot", lots: nLots, taille: lotT, compo: true, ...((lotsNom || R?.lotsNom) ? { nom: String(lotsNom || R.lotsNom) } : {}) };
         }
       }
       // 3) lignes Stripe

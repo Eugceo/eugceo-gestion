@@ -25,10 +25,10 @@ function pVisuel(){
     <div class="field"><span class="lbl">Ce que je mets sur l'affiche</span>
      <label class="chk"><input type="checkbox" id="fpStock"> Seulement ce qui est en stock</label>${promoCase()}
      <div class="fp-list" id="fpList">${fpListe()}</div>
-     <button type="button" class="sitebtn" data-act="lots-edit">Modifier les lots de bundles</button>
+     <button type="button" class="sitebtn" data-act="lots-edit">Gérer les lots et promotions</button>
      <span class="hint">Coche les articles et les prestations à montrer. Les prix plus bas se remplissent tout seuls à chaque coche ; tu peux les retoucher ensuite (une nouvelle coche les recalcule).</span></div>`:""}
     ${fp?"":F("visProd","Article",`<select id="visProd" name="visProd" data-k="${esc(visKey())}">${visOptions(lotV?S.pageId:p?p.id:"")}</select>`,"Choisis un article pour remplir les textes tout seuls, ou « Autre » pour tout écrire toi-même. Dans les deux cas, chaque texte plus bas se modifie librement.")}
-    ${fp?"":`<button type="button" class="sitebtn" data-act="lots-edit" style="margin:-6px 0 12px">Modifier les lots de bundles</button>${lotV?promoCase():""}`}
+    ${fp?"":`<button type="button" class="sitebtn" data-act="lots-edit" style="margin:-6px 0 12px">Gérer les lots et promotions</button>${lotV?promoCase():""}`}
     <div class="field"><span class="lbl">Photo ou vidéo</span><div class="vis-ph">${md.map((x,i)=>`<button type="button" class="vis-th${i===0?" on":""}" data-act="vis-media" data-u="${esc(x.u)}" data-t="${x.t}">${x.t==="video"?`<video src="${esc(x.u)}#t=0.5" muted playsinline preload="metadata"></video><i>▶</i>`:`<img src="${esc(x.u)}" alt="">`}</button>`).join("")}
       <label class="vis-th vis-up"><input type="file" id="visFile" accept="image/*,video/*" hidden>+ Photo<br>ou vidéo</label></div>
       <span class="hint">${md.length?"Celles de la fiche « Sur le site », ou une du téléphone.":"Rien sur la fiche : prends une photo ou une vidéo du téléphone avec « + »."}</span></div>
@@ -71,17 +71,20 @@ function pVisuel(){
 /* ---------- lots de bundles composés (modifiables dans « Modifier les lots ») ---------- */
 function lotsDef(){const R=S.reglages||{};return Array.isArray(R.lotsCompo)?R.lotsCompo.filter(L=>L&&L.m&&Array.isArray(L.lg)&&L.lg.length):[]}
 function eurLot(v){return v>0?(Math.abs(v-Math.round(v))<0.005?String(Math.round(v)):v.toFixed(2).replace(".",","))+" €":"—"}
-function lotInfo(L,i){const R=S.reglages||{};const lg=[...L.lg].map(n).filter(x=>x>0).sort((a,b)=>a-b);
+function lotInfo(L,i){const lg=[...L.lg].map(n).filter(x=>x>0).sort((a,b)=>a-b);
   const ps=lg.map(x=>S.produits.find(p=>isBundle(p)&&p.statut!=="Archivé"&&(p.modele||"")===L.m&&n(p.longueur)===x)||null);const ok=ps.every(Boolean);
-  const tot=ps.reduce((a,p)=>a+(p?prixBaseDe(p):0),0);const rl=lotsRemiseActive()||promoForcee()?n(R.lotsRemise):0;let px=Math.round(Math.max(0,tot-(ok?rl:0))*100)/100;
+  const tot=ps.reduce((a,p)=>a+(p?prixBaseDe(p):0),0);const et=lotEtat(L);const o=lotPar(L);const rl=et==="on"||(et==="futur"&&promoForcee())?o.rem:0;let px=Math.round(Math.max(0,tot-(ok?rl:0))*100)/100;
   const need={};ps.forEach(p=>{if(p)need[p.id]=(need[p.id]||0)+1});const poss=ok&&lg.length?Math.min(...Object.entries(need).map(([id,k])=>Math.floor(Math.max(0,stockQty(prod(id)))/k))):0;
-  return{i,m:L.m,lg,ps,ok,tot,px,poss,lab:lg.map(x=>x+"″").join(" + ")}}
-/* remise sur les lots déjà composés : active quand la case est cochée, et entre les dates si elles sont remplies */
-function lotsRemiseActive(j){const R=S.reglages||{};j=j||today();if(!R.lotsActif||!(n(R.lotsRemise)>0))return 0;if(R.lotsDebut&&j<R.lotsDebut)return 0;if(R.lotsFin&&j>R.lotsFin)return 0;return n(R.lotsRemise)}
-function lotsDates(){const R=S.reglages||{};return R.lotsDebut||R.lotsFin?(R.lotsDebut?" du "+dfr(R.lotsDebut).slice(0,5):"")+(R.lotsFin?" au "+dfr(R.lotsFin).slice(0,5):""):""}
-function promoProchaine(){const R=S.reglages||{};return!!R.lotsActif&&n(R.lotsRemise)>0&&(!R.lotsFin||R.lotsFin>=today())&&!lotsRemiseActive()}
+  return{i,m:L.m,lg,ps,ok,tot,px,poss,et,rem:o.rem,nom:o.nom,debut:o.debut,fin:o.fin,lab:lg.map(x=>x+"″").join(" + ")}}
+/* chaque lot a sa remise (rem, en €), son nom et ses dates ; les anciens lots suivent la remise commune */
+function lotPar(L){const R=S.reglages||{};return L&&("rem" in L)?{rem:n(L.rem),debut:L.debut||"",fin:L.fin||"",nom:L.nom||""}:{rem:R.lotsActif?n(R.lotsRemise):0,debut:R.lotsDebut||"",fin:R.lotsFin||"",nom:R.lotsNom||""}}
+function lotEtat(L,j){j=j||today();const o=lotPar(L);if(!(o.rem>0))return"off";if(o.fin&&j>o.fin)return"fini";if(o.debut&&j<o.debut)return"futur";return"on"}
+function lotsRemiseActive(j){return lotsDef().some(L=>lotEtat(L,j)==="on")?1:0}
+function lotOffre(){const L=lotsDef().find(L=>lotEtat(L)==="on")||lotsDef().find(L=>lotEtat(L)==="futur");return L?lotPar(L):null}
+function lotsDates(){const o=lotOffre();return o&&(o.debut||o.fin)?(o.debut?" du "+dfr(o.debut).slice(0,5):"")+(o.fin?" au "+dfr(o.fin).slice(0,5):""):""}
+function promoProchaine(){return lotsDef().some(L=>lotEtat(L)==="futur")}
 function promoForcee(){return!!(VIS.promo&&promoProchaine())}
-function promoCase(){const R=S.reglages||{};if(!promoProchaine())return"";return`<label class="chk"><input type="checkbox" id="fpPromo"> Afficher les prix des lots ${esc(R.lotsNom?R.lotsNom+" ":"")}(−${eurLot(n(R.lotsRemise))}${esc(lotsDates())})</label>`}
+function promoCase(){if(!promoProchaine())return"";const o=lotOffre()||{};return`<label class="chk"><input type="checkbox" id="fpPromo"> Afficher les prix des lots à venir${o.nom?" ("+esc(o.nom)+")":""}${esc(lotsDates())}</label>`}
 function lotsInfos(){return lotsDef().map(lotInfo)}
 function lotParId(id){const m=/^lot:(\d+)$/.exec(id||"");if(!m)return null;const L=lotsDef()[+m[1]];return L?lotInfo(L,+m[1]):null}
 function visTextesLot(x){const p=x.ps.find(Boolean)||{};return{titre:"Lot "+x.m,l1:[x.lab,p.cheveux].filter(Boolean).join(" · "),l2:[x.px<x.tot?"Au lieu de "+eurLot(x.tot):"",p.couleur].filter(Boolean).join(" · "),prix:eurLot(x.px),sur:x.poss>0?"Disponible":"Sur commande"}}
@@ -143,7 +146,7 @@ function fpCompose(){
        const tx=prochaine?((R.lotPctNom?R.lotPctNom+" : ":"")+"−"+n(R.lotBundlePct)+" % dès "+(n(R.lotBundleTaille)||3)+" bundles"+(R.lotPctDebut?" du "+dfr(R.lotPctDebut).slice(0,5)+" au "+dfr(R.lotPctFin).slice(0,5):"")):(lotPctActif()&&R.lotPctNom?R.lotPctNom+" : ":"")+lotTexte();
        if(tx&&!notes.includes(tx))notes.push(tx)}}
     else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:"Lots "+m,c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
-      {const R=S.reglages||{};const tx=(lotsRemiseActive()||promoForcee())&&(R.lotsNom||lotsDates())?((R.lotsNom||"Offre")+lotsDates()):"";if(tx&&!notes.includes(tx))notes.push(tx)}}
+      {const o=lotOffre();const tx=o&&(lotsRemiseActive()||promoForcee())&&(o.nom||lotsDates())?((o.nom||"Offre")+lotsDates()):"";if(tx&&!notes.includes(tx))notes.push(tx)}}
     else if(g.opt)sections.push({t:g.t,cols:["Perruque","Bundle"],rows:its.map(i=>[i.l,i.a?e(i.a):"—",i.b?e(i.b):"—"])});
     else if(g.prest){sections.push({t:"Prestations",cols:[],rows:its.map(i=>[i.l,i.txt])});notes.push("À Cesson-Sévigné ou chez vous, sur rendez-vous")}
     else sections.push({t:g.t,cols:[],rows:its.map(i=>[i.l,e(i.px)])})}

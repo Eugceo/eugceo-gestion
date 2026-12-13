@@ -753,7 +753,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.nm)closeSheet(true);
   if(!a&&b.dataset.tab){S.tab=b.dataset.tab;S.page=null;S.q="";window.scrollTo(0,0);render();return}
   if(a==="vis-open"){closeSheet(true);VIS.gal=null;S.page="visuel";S.pageId=b.dataset.id;$("#view").dataset.page="";window.scrollTo(0,0);render();return}
-  if(a==="lots-edit"){openLots();return}
+  if(a==="lots-edit"){S.tab="stock";S.page=null;S.stockFilter="lots";window.scrollTo(0,0);render();return}
   if(b.closest("#hres")){$("#hres").hidden=true;$("#hq").value=""}
   if(a==="suivi-ext")return;
   if(a==="compta-dl"){exportCompta(b);return}
@@ -840,7 +840,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
-  if(["lot-add","lot-offre-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
+  if(["lot-offre-del","promo-off","pr-add","pr-rm","pr-type","pr-save","pr-edit-lot","pr-edit-p","pr-annuler"].includes(a)){lotAction(a,b);return}
   if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
   if(a==="four-fiche-save"){fourFicheSave();return}
