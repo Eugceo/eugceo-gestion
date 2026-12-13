@@ -864,3 +864,10 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 @media (min-width:1024px){nav.tabs [data-nav="factures"]{display:none!important}}
 .plusout{margin-top:18px}.plusout summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none}.plusout summary::after{content:" ›"}.plusout[open] summary{margin-bottom:8px}
 @media (min-width:1024px){nav.tabs .wrap button span{text-align:left}}
+.adbtn{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:64px;padding:14px 18px;margin:18px 0 6px;border:1px solid var(--hair);border-radius:14px;background:var(--surface);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.adbtn:hover{border-color:var(--muted)}.adbtn b{display:block;font-family:var(--display);font-size:22px;font-weight:600}.adbtn small{color:var(--muted)}
+.adcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}.adcols h2{display:flex;align-items:center;gap:8px}
+@media (max-width:760px){.adcols{grid-template-columns:1fr}}
+.abc{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 16px}
+.abc button{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--hair);border-radius:9px;background:var(--surface);font:inherit;font-size:13px;color:inherit;cursor:pointer}
+.abc button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.abc button:disabled{opacity:.3;cursor:default}

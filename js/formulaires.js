@@ -839,6 +839,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
   if(["lot-add","lot-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
+  if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
   if(a==="four-fiche-save"){fourFicheSave();return}
   if(a==="four-doc"){fourDoc(b.dataset.id);return}

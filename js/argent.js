@@ -383,8 +383,9 @@ function vCarnet(){
   const pole=(k,ti,sub)=>`<button type="button" class="pole${t===k?" on":""}" data-act="filter" data-name="carnetTab" data-val="${k}" aria-pressed="${t===k}"><b>${ti}</b><span>${sub}</span></button>`;
   return`${banner()}<div class="poles">${pole("clientes","Clients",nC+" cliente"+(nC>1?"s":"")+" · dossiers, ventes, devis, factures, colis")}${pole("fournisseurs","Fournisseurs",nF+" fournisseur"+(nF>1?"s":"")+" · contacts, commandes, factures, documents")}</div>${t==="clientes"?carnetClientes()+`<p style="margin-top:22px"><button class="alnk" style="color:var(--muted);font-size:13px" data-act="page" data-p="factures">Voir toutes les factures ›</button></p>`:carnetFournisseurs()}`}
 function carnetClientes(){
-  const q=nomSimple(S.cq||"");let L2=clientesListe();if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
-  return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">
+  const q=nomSimple(S.cq||"");let L2=clientesListe().sort((a,b)=>sansAcc(nomFamille(a.nom)).localeCompare(sansAcc(nomFamille(b.nom)),"fr"));if(q)L2=L2.filter(c=>nomSimple(c.nom+" "+c.email+" "+c.tel+" "+c.ville).includes(q));
+  const dispo=new Set(L2.map(c=>lettreDe(nomFamille(c.nom))));const lt=S.cLettre||"";if(lt&&!q)L2=L2.filter(c=>lettreDe(nomFamille(c.nom))===lt);
+  return`<input class="search" id="cq" type="search" placeholder="Chercher une cliente : nom, téléphone, e-mail, ville" value="${esc(S.cq||"")}" autocomplete="off">${barreLettres("cLettre",q?"":lt,dispo)}
   ${sp(`${loadingOr("ventes",`<div class="cgrid">${L2.map(c=>{const amb=ambDe(c.nom,c.email,c.tel);const du=r2(c.ventes.reduce((t,v)=>t+venteReste(v),0));const ini=c.nom.split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase();return`<button class="ccard" data-act="page" data-p="client" data-id="${esc(c.key)}"><span class="cc1"><span class="cav">${esc(ini)}</span><span><b>${esc(c.nom)}</b><small>${esc(c.ville||"")}${c.ville?" · ":""}dernier achat le ${dfr(c.der)}</small></span></span><span class="cc2"><span class="note">${c.nb} achat${c.nb>1?"s":""} · ${eurC(c.total)}</span>${amb?`<span class="chip amb">Ambassadrice</span>`:""}${du?`<span class="chip bad">Doit ${eurC(du)}</span>`:""}</span></button>`}).join("")||`<div class="empty">${q?"Aucune cliente trouvée.":"Pas encore de cliente : elles apparaissent dès la première vente."}</div>`}</div>`)}`,"client",L2[0]&&L2[0].key)}`}
 /* même fournisseur même s'il est écrit un peu différemment (majuscules, accents, « Co., Ltd. »…) */
 function fournKey(s){return nomSimple(s).replace(/[.,()&'’\-]/g," ").replace(/\b(co|ltd|limited|company|sarl|sasu|sas|inc|llc|gmbh|eurl|sa)\b/g," ").replace(/\s+/g," ").trim()}
@@ -409,10 +410,11 @@ function fournisseursListe(){
     const parts=[];if(f.pays)parts.push(f.pays);if(cmds.length)parts.push(cmds.length+" commande"+(cmds.length>1?"s":""));if(f.depenses.length)parts.push(f.depenses.length+" dépense"+(f.depenses.length>1?"s":""));if(abo)parts.push((abo.description||"abonnement")+" · "+eur(n(abo.montant))+" / mois");if(enRoute)parts.push(enRoute+" colis en route");
     return{...f,cmds,paye,apayer,enRoute,der,resume:parts.join(" · ")}}).sort((a,b)=>(b.der||"").localeCompare(a.der||""))}
 function carnetFournisseurs(){
-  const q=nomSimple(S.fq||"");let L2=fournisseursListe();if(q)L2=L2.filter(f=>nomSimple(f.nom+" "+f.pays+" "+f.resume).includes(q));
+  const q=nomSimple(S.fq||"");let L2=fournisseursListe().sort((a,b)=>sansAcc(a.nom).localeCompare(sansAcc(b.nom),"fr"));if(q)L2=L2.filter(f=>nomSimple(f.nom+" "+f.pays+" "+f.resume).includes(q));
+  const dispo=new Set(L2.map(f=>lettreDe(f.nom)));const lt=S.fLettre||"";if(lt&&!q)L2=L2.filter(f=>lettreDe(f.nom)===lt);
   const row=f=>`<button class="row" data-act="page" data-p="fournisseur" data-id="${esc(f.key)}"><span class="t">${esc(f.nom)}</span><span class="v num">${eur(f.paye+f.apayer)}</span><span class="s">${esc(f.resume)}${f.apayer?` <span class="chip warn">à payer ${eur(f.apayer)}</span>`:""}</span></button>`;
   const G=(t,type)=>{const r=L2.filter(f=>f.type===type);return r.length?`<h3 class="sec">${t}</h3><div class="list">${r.map(row).join("")}</div>`:""};
-  return`<input class="search" id="fq" type="search" placeholder="Chercher un fournisseur : nom, pays" value="${esc(S.fq||"")}" autocomplete="off">
+  return`<input class="search" id="fq" type="search" placeholder="Chercher un fournisseur : nom, pays" value="${esc(S.fq||"")}" autocomplete="off">${barreLettres("fLettre",q?"":lt,dispo)}
   ${loadingOr("achats",(G("Marchandise","achat")+G("Abonnements","abo")+G("Dépenses et services","dep"))||`<div class="empty">${q?"Aucun fournisseur trouvé.":"Les fournisseurs apparaissent dès le premier achat, la première dépense ou le premier abonnement."}</div>`)}
   <p class="note">Créés tout seuls à partir des achats, dépenses et abonnements. Un même fournisseur écrit un peu différemment (majuscules, accents, « Co., Ltd. ») est regroupé. Un clic : toutes ses commandes et toutes ses factures.</p>`}
 function pFournisseur(key){
