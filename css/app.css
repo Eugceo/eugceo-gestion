@@ -855,3 +855,12 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .apayer{font-family:var(--display);font-size:30px;font-weight:600;line-height:1.2}
 .tap-m{font-family:var(--display);font-size:64px;font-weight:600;line-height:1}
 .rupt{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13px}
+.poles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.pole{display:flex;flex-direction:column;gap:4px;text-align:left;padding:20px 24px;border:1px solid var(--hair);border-radius:18px;background:var(--surface);font:inherit;color:inherit;cursor:pointer}
+.pole b{font-family:var(--display);font-size:clamp(24px,2.6vw,30px);font-weight:600}.pole span{font-size:13px;color:var(--muted)}
+.pole.on{background:#111111;border-color:#111111;color:#f2eee8}.pole.on span{color:#a89d92}
+.ffg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px;margin-top:6px}.ffg>div{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.poles{grid-template-columns:1fr}.ffg{grid-template-columns:1fr}}
+@media (min-width:1024px){nav.tabs [data-nav="factures"]{display:none!important}}
+.plusout{margin-top:18px}.plusout summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none}.plusout summary::after{content:" ›"}.plusout[open] summary{margin-bottom:8px}
+@media (min-width:1024px){nav.tabs .wrap button span{text-align:left}}

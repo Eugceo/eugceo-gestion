@@ -6,26 +6,20 @@ function pReglages(){
   return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les autres rubriques.")}<div class="rgcols">
   <section class="rgs"><h2 class="ah2">Prix</h2><div class="list">
     ${R('data-act="reglages"',"Réglages des prix","Marges, transport, grille, options")}
-    ${R('data-act="page" data-p="prix"',"Contrôle des prix","Tes prix, le calcul, les planchers",prixAlertes().length||"")}
-    ${R('data-act="page" data-p="referentiel"',"Référentiel","Listes, codes, fourchettes d'achat")}
+    ${R('data-act="page" data-p="referentiel"',"Référentiel","Modèles et couleurs ; autres listes repliées")}
   </div></section>
   <section class="rgs"><h2 class="ah2">Site eugceo.fr</h2><div class="list">
     ${R('data-act="page" data-p="site"',"Le site","Textes, photos, créations en ligne")}
     ${R('data-act="page" data-p="rdvreglages"',"Rendez-vous en ligne","Jours, heures, prestations, déplacement")}
-    ${R('data-act="page" data-p="demandes"',"Demandes reçues","Commandes et messages",nDem||"")}
   </div></section>
   <section class="rgs"><h2 class="ah2">Société</h2><div class="list">
     ${R('data-act="page" data-p="societe"',"Société","SIREN, adresse, mentions des factures")}
-    ${R('data-act="page" data-p="controles"',"Contrôles","Ce qui manque ou paraît anormal")}
+    ${R('data-act="page" data-p="controles"',"Vérifications","Ce qui manque ou paraît anormal")}
   </div></section>
-  <section class="rgs"><h2 class="ah2">Accès et sécurité</h2><div class="list">
+  <section class="rgs"><h2 class="ah2">Accès et données</h2><div class="list">
     ${R('data-act="page" data-p="services"',"Services et raccourcis","Qonto, Stripe, Supabase, GitHub, e-mails, domaine…")}
     ${R('data-act="page" data-p="securite"',"Sécurité","Code, Face ID / empreinte, ce qui est protégé")}
-  </div></section>
-  <section class="rgs"><h2 class="ah2">Données et compte</h2><div class="list">
-    ${R('data-act="page" data-p="compta"',"Export pour le comptable","Un mois : tableau Excel et justificatifs")}
     ${R('data-act="sauvegarde-mail"',"Envoyer une sauvegarde maintenant","Automatique le 1er de chaque mois sur contact@eugceo.fr"+(S.reglages&&S.reglagesSauvegarde?"":""))}
-    ${R('data-act="export-xlsx"',"Tout exporter dans Excel","Toutes les données, tous les mois")}
     ${R('data-act="logout"',"Se déconnecter",esc(myId||""))}
   </div></section></div>`}
 

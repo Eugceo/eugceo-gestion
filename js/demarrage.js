@@ -112,6 +112,7 @@ async function startData(session){
   db.collection("demandes").onSnapshot(snap=>{S.demandes=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("codes_promo").onSnapshot(snap=>{S.codes=S.codes_promo=snap.docs.map(d=>({id:d.id,...d.data()}));S.codesOk=true;render()},()=>{});
   db.doc("reglages/rdv").onSnapshot(x=>{S.rdvPrive=x.exists?x.data():null;render()},()=>{});
+  db.doc("reglages/fournisseurs").onSnapshot(x=>{S.fourFiches=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/echeances").onSnapshot(x=>{S.echeances=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/raccourcis").onSnapshot(x=>{S.raccourcis=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/societe").onSnapshot(x=>{S.societe=x.exists?x.data():null;render()},()=>{});
