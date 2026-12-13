@@ -117,7 +117,7 @@ function pFacture(id){
   const des=(v.designation||designation(p)||"");
   const perso=(Array.isArray(v.travaux)?v.travaux:[]).map(t=>t.nom).filter(x=>x&&x!=="Préparation de base"&&x!=="Pose");
   const persoTxt=[v.couleurSpe&&v.couleurSpe!=="Naturelle"?"couleur "+v.couleurSpe:"",...perso.map(x=>x.toLowerCase())].filter(Boolean);
-  const nature=!v.produitId||p&&isPrestation(p)?"Prestation de services":(v.supDetail||[]).some(x=>x.presta)?"Vente de biens et prestations":"Vente de biens";
+  const nature=!v.produitId||p&&isPrestation(p)?"Prestation de services":(v.supDetail||[]).some(x=>x.presta&&!x.article)?"Vente de biens et prestations":"Vente de biens";
   const poseH=isPose(p)?((Array.isArray(v.travaux)?v.travaux:[]).filter(t=>/pose/i.test(t.nom||"")).reduce((a,t)=>a+n(t.heures),0)||n(v.heures)):0;
   const poseTxt=poseH?`Durée de la pose : ${hTxt(poseH)}.`:"";
   const tvaLine=s.tva==="Oui"?"":"TVA non applicable, article 293 B du CGI";

@@ -155,7 +155,7 @@ function stockQty(p){
   if(isPrestation(p))return null;
   let q=n(p.stockDepart);
   for(const a of S.achats)if(a.produitId===p.id&&a.dateReception)q+=n(a.quantite);
-  for(const v of S.ventes){if(v.statut==="Annulée")continue;if(Array.isArray(v.lotItems)){for(const it of v.lotItems)if(it.produitId===p.id)q-=n(it.qte)*Math.max(1,n(v.quantite)||1)}else if(v.produitId===p.id)q-=Math.max(1,n(v.quantite)||1)}
+  for(const v of S.ventes){if(v.statut==="Annulée")continue;if(Array.isArray(v.lotItems)){for(const it of v.lotItems)if(it.produitId===p.id)q-=n(it.qte)*Math.max(1,n(v.quantite)||1)}else if(v.produitId===p.id)q-=Math.max(1,n(v.quantite)||1);if(Array.isArray(v.articles))for(const it of v.articles)if(it.produitId===p.id)q-=Math.max(1,n(it.qte)||1)}
   for(const m of S.mouvements)if(m.produitId===p.id)q+=n(m.quantite)*(L.motifs[m.motif]||-1);
   return q;
 }

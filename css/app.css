@@ -918,3 +918,5 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 
 .sup3 input{width:100%;min-width:0}.sup3 td{vertical-align:middle}.sup3 td:first-child{font-weight:500}
 .lxd+.lxd,.lxd+details,fieldset+details.more,details.more+details.more{margin-top:10px}
+
+.arl{display:grid;grid-template-columns:minmax(0,1fr) 56px 90px auto;gap:6px;align-items:center}.arl select{min-width:0}
