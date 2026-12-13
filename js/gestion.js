@@ -225,7 +225,13 @@ async function saveReferentiel(form){
 /* ville automatique à partir du code postal (base officielle geo.api.gouv.fr) */
 let villeT=null;
 function villeAuto(el){
-  clearTimeout(villeT);const m=el.value.match(/^\s*(\d{5})\s*$/);if(!m)return;
+  clearTimeout(villeT);const v0=el.value.trim();
+  /* dans l'autre sens : on tape la ville, l'app propose « 95200 Sarcelles » */
+  if(!/\d/.test(v0)&&v0.length>=3){villeT=setTimeout(async()=>{try{const r=await fetch("https://geo.api.gouv.fr/communes?nom="+encodeURIComponent(v0)+"&fields=nom,codesPostaux&boost=population&limit=6&format=json");const L=await r.json();if(el.value.trim()!==v0||!Array.isArray(L)||!L.length)return;
+    const opts=[];L.forEach(c=>(c.codesPostaux||[]).slice(0,3).forEach(cp=>opts.push(cp+" "+c.nom)));
+    let dl=document.getElementById("dlVilles");if(!dl){dl=document.createElement("datalist");dl.id="dlVilles";document.body.appendChild(dl)}
+    dl.innerHTML=opts.slice(0,10).map(x=>`<option value="${esc(x)}">`).join("");el.setAttribute("list","dlVilles")}catch(_){}},350);return}
+  const m=el.value.match(/^\s*(\d{5})\s*$/);if(!m)return;
   villeT=setTimeout(async()=>{
     try{const r=await fetch("https://geo.api.gouv.fr/communes?codePostal="+m[1]+"&fields=nom&format=json");const L=await r.json();
       if(el.value.trim()!==m[1]||!Array.isArray(L)||!L.length)return;

@@ -32,7 +32,7 @@ function pReglages(){
 /* ---------- espace protégé (code à 6 chiffres + Face ID / empreinte, se referme après 30 min sans utilisation) ---------- */
 const COFFRE={jusqua:0,charge:false,code:null,cles:0,bloque:null,appareils:[],err:"",busy:false,opts:null,optsLe:0,proposer:false,modal:null,infos:null,infosLe:0};
 const SENS_PAGES=new Set(["compta","banque","stripe","tresorerie","resultat","bilan","tva","dettes","caisse","reglages","societe","referentiel","prix","site","rdvreglages","controles","justificatifs","services","securite"]);
-const SENS_ACTS=new Set(["export","export-xlsx","del","reglages","sauvegarde-mail","compta-dl"]);
+const SENS_ACTS=new Set(["lot-defaire","export","export-xlsx","del","reglages","sauvegarde-mail","compta-dl"]);
 const WA=!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.get);
 function ouvert(){return COFFRE.jusqua>Date.now()}
 function sensible(){return S.page?SENS_PAGES.has(S.page):S.tab==="frais"}
@@ -114,6 +114,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
   if(a==="lk-plustard"){localStorage.setItem("eug_cle_non","1");COFFRE.proposer=false;lkMaj();return}
   if(a==="cle-retirer"){coffre("cle-supprimer",{id:b.dataset.id}).then(r=>{if(r.ok){toast("Appareil retiré");coffreEtat()}else toast(lkErr(r),4000)});return}
   if(a==="code-changer"){S.codeChg=true;render();return}
+  /* facture payée : la modifier demande le code (une copie de l'ancienne version est gardée) */
+  if(a==="edit"&&b.dataset.col==="ventes"&&db&&!ouvert()){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v&&v.statut==="Payée"&&v.numFacture){e.preventDefault();e.stopImmediatePropagation();COFFRE.modal=b;COFFRE.err="";lkModal();lkPrep();return}}
   if(!db||ouvert()||!SENS_ACTS.has(a))return;
   if(a==="del"&&!b.classList.contains("armed"))return;
   e.preventDefault();e.stopImmediatePropagation();COFFRE.modal=b;COFFRE.err="";lkModal();lkPrep()},true);

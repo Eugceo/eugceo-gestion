@@ -202,7 +202,8 @@ function vLots(){
   const rl=lotsRemiseActive();const prochaine=promoProchaine();
   const cartes=LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code)+" ("+Math.max(0,stockQty(p))+")":"article manquant").join(" + ")}</small></span>
     <span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span>
-    ${ro?"":`<button type="button" class="linkbtn" data-act="lot-del" data-i="${x.i}" style="align-self:flex-start">Défaire ce lot</button>`}</div>`).join("");
+    ${ro?"":`<span style="display:flex;gap:14px;flex-wrap:wrap">${x.poss?`<button type="button" class="btn small" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="lot-del" data-i="${x.i}">Retirer l'offre</button></span>`}</div>`).join("");
+  const formes=lotsFormes().filter(p=>(stockQty(p)||0)>0);
   const sel=(cls,opts,v)=>`<select class="${cls}">${opts}</select>`;
   const creer=ro?"":`<div class="lotnew"><b>Créer un lot</b>
     <div class="lotrow" style="--n:${t}"><select id="lnM" aria-label="Modèle">${ms.map(m=>`<option>${esc(m)}</option>`).join("")}</select>${Array.from({length:t},(_,j)=>`<select class="lnL" aria-label="Longueur ${j+1}"><option value="">—</option>${lgs.map(x=>`<option value="${x}">${x}″</option>`).join("")}</select>`).join("")}</div>
@@ -220,6 +221,7 @@ function vLots(){
     <p class="calcout" id="calcOut">Remplissez le prix normal, puis la remise <b>ou</b> le prix voulu : l'autre se calcule tout seul.</p>
     <div id="calcAct"></div>
   </div>
+  ${formes.length?`<h2 class="ah2" style="margin-top:26px">Lots formés en stock</h2><div class="list">${formes.map(p=>`<div class="row" style="cursor:default"><span class="t">${esc(designation(p))}</span><span class="v num">${stockQty(p)} en stock</span><span class="s"><span class="code">${esc(p.code)}</span> · ${prixAff(p)}${ro?"":` · <button type="button" class="linkbtn" data-act="lot-defaire" data-id="${esc(p.id)}">Défaire (code)</button>`}</span></div>`).join("")}</div>`:""}
   <h2 class="ah2" style="margin-top:26px">Lots</h2>
   <div class="cgrid">${cartes||`<div class="empty">Aucun lot pour l'instant.</div>`}</div>
   ${creer}
@@ -441,3 +443,24 @@ function pFournisseur(key){
 async function lotUpdate(b,champ){const ids=(b.dataset.ids||"").split(",").filter(Boolean);if(!ids.length)return;b.disabled=true;
   try{for(const id of ids)await db.collection(b.dataset.col).doc(id).update({[champ]:today(),modifieLe:new Date().toISOString()});toast(champ==="dateReception"?"Reçue : ajoutée au stock":"Marquée payée")}catch(e){b.disabled=false;toast(dbErr(e))}}
 
+
+/* ---------- lots formés : les bundles sortent du stock, le lot y entre ; « défaire » fait l'inverse ---------- */
+function lotCle(L){return L.m+"|"+[...L.lg].map(n).sort((a,b)=>a-b).join("-")}
+function lotsFormes(){return S.produits.filter(p=>p.lotDef&&p.statut!=="Archivé")}
+async function lotFormer(i,b){const L=lotsDef()[i];if(!L)return;const x=lotInfo(L,i);if(!x.ok||x.poss<1){toast("Il manque un bundle en stock pour former ce lot");return}
+  b.disabled=true;const now=new Date().toISOString(),date=today(),cle=lotCle(L);
+  try{let lp=S.produits.find(p=>p.lotDef===cle);const cout=r2(x.ps.reduce((t,p)=>t+coutMoyen(p),0));
+    if(!lp){const body={type:"Marchandise",construction:"Lot "+x.lab,modele:L.m,lotDef:cle,lotItems:x.ps.map(p=>({produitId:p.id,qte:1})),prixBase:x.px,prixAchat:cout,seuil:0,stockDepart:0,statut:"Actif",couleur:(x.ps[0]||{}).couleur||"",cheveux:(x.ps[0]||{}).cheveux||"",code:uniqueCode("LOT-"+String(L.m).replace(/[^A-Za-z]/g,"").slice(0,4).toUpperCase()+"-"+x.lg.join("-")),creeLe:now,modifieLe:now,excel:"nouveau"};
+      const ref=db.collection("produits").doc();await ref.set(body);lp={id:ref.id,...body};S.produits.push(lp)}
+    const lien=crypto.randomUUID();
+    for(const p of x.ps)await db.collection("mouvements").doc().set({date,produitId:p.id,motif:"Transformation (sortie)",quantite:1,commentaire:"Formation du lot "+lp.code,lienTransfo:lien,versProduitId:lp.id,creeLe:now,modifieLe:now,par:myId||"",sansJustif:true,excel:"nouveau"});
+    await db.collection("mouvements").doc().set({date,produitId:lp.id,motif:"Transformation (entrée)",quantite:1,commentaire:"Lot formé : "+x.ps.map(p=>p.code).join(" + "),lienTransfo:lien,coutUnitaire:cout,creeLe:now,modifieLe:now,par:myId||"",sansJustif:true,excel:"nouveau"});
+    toast("Lot formé : "+lp.code)}catch(e){toast(dbErr(e))}finally{b.disabled=false}}
+async function lotDefaire(id,b){const lp=prod(id);if(!lp||!Array.isArray(lp.lotItems))return;if((stockQty(lp)||0)<1){toast("Aucun lot de ce type en stock");return}
+  if(b)b.disabled=true;const now=new Date().toISOString(),date=today(),lien=crypto.randomUUID();
+  try{await db.collection("mouvements").doc().set({date,produitId:lp.id,motif:"Transformation (sortie)",quantite:1,commentaire:"Lot défait",lienTransfo:lien,creeLe:now,modifieLe:now,par:myId||"",sansJustif:true,excel:"nouveau"});
+    for(const it of lp.lotItems)await db.collection("mouvements").doc().set({date,produitId:it.produitId,motif:"Transformation (entrée)",quantite:n(it.qte)||1,commentaire:"Lot "+lp.code+" défait",lienTransfo:lien,deProduitId:lp.id,creeLe:now,modifieLe:now,par:myId||"",sansJustif:true,excel:"nouveau"});
+    toast("Lot défait : les bundles sont de nouveau en stock");if(current&&current.col==="ventes"){const sel=$("#produitId");if(sel)sel.dispatchEvent(new Event("change",{bubbles:true}))}}catch(e){toast(dbErr(e))}finally{if(b)b.disabled=false}}
+/* dans une vente : bundle en rupture, mais contenu dans un lot formé */
+function ruptureLot(pid){const p=prod(pid);if(!p||!isBundle(p)||(stockQty(p)||0)>0)return"";const lp=lotsFormes().find(x=>(stockQty(x)||0)>0&&(x.lotItems||[]).some(it=>it.produitId===pid));
+  return`<div class="rupt" role="alert"><span>Plus de ${esc(designation(p))} seul en stock.${lp?" Le "+esc(designation(lp))+" le contient.":""}</span>${lp&&db&&canWrite?`<button type="button" class="btn ghost small" data-act="lot-defaire" data-id="${esc(lp.id)}">Défaire le lot (code)</button>`:""}</div>`}

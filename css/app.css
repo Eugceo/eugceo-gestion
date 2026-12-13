@@ -849,3 +849,9 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
   :root:not([data-theme="dark"]) nav.tabs .wrap [data-nav][aria-current="page"]{background:#f2eee8;color:#111111}
   :root:not([data-theme="dark"]) nav.tabs .wrap [data-nav][aria-current="page"] svg{stroke:#5e4c42}
 }
+.vgo{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--hair);border-radius:16px;background:var(--surface)}
+.vgo-tap{min-height:52px}.vgo-ou{font-size:12.5px;color:var(--muted);text-align:center}
+.vgo-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.apayer{font-family:var(--display);font-size:30px;font-weight:600;line-height:1.2}
+.tap-m{font-family:var(--display);font-size:64px;font-weight:600;line-height:1}
+.rupt{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13px}

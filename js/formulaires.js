@@ -342,8 +342,8 @@ function portHintDep(){const k=rdvCfg().km;return`Chez la cliente : <input id="k
 function fVente(d){
   const paid=d.statut||"Payée";
   return`${F("date","Date de la vente",dateI("date",d.date||today()))}
-  ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required'))}
-  ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}
+  ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required list="dlClientes"')+`<datalist id="dlClientes">${(()=>{try{return clientesConnues().map(c=>`<option value="${esc(c.nom)}">${esc([c.tel,c.adresse].filter(Boolean).join(" · "))}</option>`).join("")}catch(_){return""}})()}</datalist>`,d.id?"":"Cliente déjà venue : choisissez-la, ses coordonnées se remplissent toutes seules.")}
+  ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}<div id="ruptBox">${d.id?"":ruptureLot(d.produitId)}</div>
   <div class="field"><span class="lbl">Prestations</span><div class="lines" id="psLines">${(Array.isArray(d.prestas)?d.prestas:[]).map(psLine).join("")}</div><button type="button" class="linkbtn addline" data-act="ps-add">+ Ajouter une prestation</button><span class="hint">Customisation, plucking, coloration, pose… le prix se met tout seul et reste modifiable. Chaque prestation apparaît sur la facture avec son prix.</span></div>
   ${d.id?"":`<button type="button" class="linkbtn advt" data-act="adv-toggle">Afficher tous les détails</button>`}
   <fieldset class="adv"><legend>Fiche de création</legend>
@@ -363,7 +363,8 @@ function fVente(d){
     <input type="hidden" name="cagnotteCode" id="cagnotteCode" value="${esc(d.cagnotteCode||"")}"><input type="hidden" name="cagnotteLe" id="cagnotteLe" value="${esc(d.cagnotteLe||"")}">
     <div class="preview" id="pvCode"></div>
   </fieldset>
-  <fieldset><legend>Paiement</legend>
+  ${d.id?"":`<div class="two">${F("acompteDemande","Acompte demandé (€)",money("acompteDemande",d.acompteDemande),"Pour un acompte payé en ligne, générez plutôt un devis : la cliente paiera l'acompte depuis le devis.")}<div class="field"><span class="lbl">À payer</span><b class="apayer" id="aPayer">—</b></div></div>`}
+  <fieldset${d.id?"":' class="adv"'}><legend>Paiement</legend>
     <div class="two">${F("statut","Statut",sel("statut",L.statutsVente,paid))}${F("paiement","Moyen",sel("paiement",L.paiements,d.paiement||"Carte bancaire"))}</div>
     ${F("dateEncaissement","Date d'encaissement",dateI("dateEncaissement",d.dateEncaissement||(d.id?"":today())),"Le jour où l'argent est arrivé (vente payée).")}
   </fieldset>
@@ -373,7 +374,7 @@ function fVente(d){
     ${d.mailExpeditionLe?`<p class="note">E-mail d'expédition envoyé le ${dfr(String(d.mailExpeditionLe).slice(0,10))}.</p>`:""}
     ${d.numeroSuivi&&suiviUrl(d.transporteur,d.numeroSuivi)?`<p class="note"><a href="${esc(suiviUrl(d.transporteur,d.numeroSuivi))}" target="_blank" rel="noopener">Voir le suivi du colis</a></p>`:""}
   </fieldset>
-  <fieldset><legend>Avance versée</legend>
+  <fieldset${d.id?"":' class="adv"'}><legend>Avance versée</legend>
     ${F("avanceType","Type d'avance",sel("avanceType",["Aucune","Acompte","Arrhes"],d.avanceType||"Aucune"),"Acompte : la vente est ferme, la cliente doit tout payer. Arrhes : elle peut annuler en les perdant (statut « Annulée »).")}
     <div class="two">${F("avanceMontant","Montant (€)",money("avanceMontant",d.avanceMontant))}${F("avanceDate","Date du versement",dateI("avanceDate",d.avanceDate))}</div>
     <div class="field"><span class="lbl">Payée comment ?</span><span class="hint">Si l'avance a été payée en plusieurs fois ou de plusieurs façons (ex. 35 € en espèces + 65 € par virement), détaille ici : le montant se calcule tout seul. Date vide = date du versement. Le dernier paiement qui solde la vente ne se met pas ici : passe la vente en « Payée » avec sa date et son moyen de paiement.</span><div class="lines" id="avLines">${(Array.isArray(d.avanceDetail)?d.avanceDetail:[]).map(avLine).join("")}</div><button type="button" class="linkbtn addline" data-act="av-add">+ Ajouter un moyen de paiement</button></div>
@@ -382,7 +383,13 @@ function fVente(d){
     <div class="two">${F("email","E-mail",inp("email",d.email,'type="email" autocomplete="off"'))}${F("telephone","Téléphone",inp("telephone",d.telephone,'type="tel"'))}</div>
     ${F("adresse","Adresse",inp("adresse",d.adresse))}${F("complement","Complément d'adresse",inp("complement",d.complement,'placeholder="Bâtiment, appartement, résidence, lieu-dit…"'))}${F("ville","Code postal et ville",inp("ville",d.ville))}${F("destination","Destination",sel("destination",L.destinations,d.destination||"France métropolitaine"))}
   </div></details>
-  ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}`;
+  ${d.id?"":`<button type="button" class="btn ghost small" data-act="vente-devis" style="align-self:flex-start">Générer un devis</button>`}
+  ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}
+  ${d.id||!(db&&canWrite)?"":`<div class="vgo"><span class="lbl">Enregistrer et encaisser</span>
+    <button type="button" class="btn vgo-tap" data-act="vente-go" data-m="tap">Payer maintenant · Tap to Pay</button>
+    <span class="vgo-ou">ou envoyer la facture pour paiement</span>
+    <div class="vgo-3"><button type="button" class="btn ghost" data-act="vente-go" data-m="mail">E-mail</button><button type="button" class="btn ghost" data-act="vente-go" data-m="sms">SMS</button><button type="button" class="btn ghost" data-act="vente-go" data-m="wa">WhatsApp</button></div>
+    <span class="hint">« Enregistrer » plus bas garde la vente sans rien envoyer.</span></div>`}`;
 }
 function fAchat(d){
   return`${F("date","Date de la facture",dateI("date",d.date||today()))}
@@ -470,7 +477,7 @@ function fAbo(d){
   <div class="field"><span class="lbl">Mois avec un montant différent</span><span class="hint">Par exemple le premier mois facturé au prorata. Les autres mois gardent le montant habituel.</span><div class="lines" id="abLines">${Object.entries(d.montantsMois||{}).sort().map(([k,v])=>abLine(k,v)).join("")}</div><button type="button" class="linkbtn addline" data-act="ab-add">+ Ajouter un mois</button></div>`;
 }
 function abLine(k,v){return`<div class="line av"><input type="month" class="abK" value="${esc(k||ym(today()))}" aria-label="Mois"><input class="abV" inputmode="decimal" placeholder="€" value="${v===undefined||v===""?"":String(v).replace(".",",")}" aria-label="Montant"><button type="button" class="linkbtn rm" data-act="line-rm" aria-label="Retirer">✕</button></div>`}
-const NUMERIC=new Set(["duree","remisePct","remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
+const NUMERIC=new Set(["acompteDemande","duree","remisePct","remisePrixU","remisePrix","supplements","prixBase","prixCond","contenance","prix","quantite","prixTTC","remise","port","heures","avanceMontant","prixUnit","taux","frais","montant","prixAchat","seuil","stockDepart","coutDepart","jour","longueur","densite","poidsAnnonce","poidsReel"]);
 let current=null;
 function openChooser(){
   const sh=$("#sheet");
@@ -619,10 +626,12 @@ async function save(){
   body.modifieLe=new Date().toISOString();if(!orig.id){body.creeLe=body.modifieLe;if(myId)body.par=myId}
   const btns=document.querySelectorAll('[data-act="save"],#form .btn[type="submit"]');btns.forEach(b=>b.disabled=true);
   try{
+    if(col==="ventes"&&id&&orig&&orig.statut==="Payée"&&orig.numFacture){const avant={...orig};delete avant.versions;delete avant.id;body.versions=[...(Array.isArray(orig.versions)?orig.versions:[]),{le:new Date().toISOString(),par:myId||"",avant}].slice(-20)}
     const ref=id?db.collection(col).doc(id):col==="codes_promo"?db.collection(col).doc(d.code):db.collection(col).doc();
     await ref.set(body);
     if(demId){try{await db.collection("demandes").doc(demId).update({statut:"Traitée",traiteLe:new Date().toISOString()})}catch(_){}}
     if(devisId){try{await db.collection("devis").doc(devisId).update({venteId:ref.id})}catch(_){}}
+    if(col==="ventes"&&!id&&current&&current.apres){const m=current.apres;setTimeout(()=>venteApres(ref.id,m),500)}
     if(col==="ventes"&&body.etape==="Expédiée"&&!orig.mailExpeditionLe&&body.email&&body.numeroSuivi){
       try{await mailExpedition(body);await db.collection("ventes").doc(ref.id).update({mailExpeditionLe:new Date().toISOString()});setTimeout(()=>toast("E-mail de suivi envoyé à "+body.email,5000),300)}
       catch(e){setTimeout(()=>toast("Expédition enregistrée, mais l'e-mail n'est pas parti ("+String(e&&(e.code||e.message)||e).slice(0,50)+")"),300)}}
@@ -766,6 +775,15 @@ document.addEventListener("click",e=>{
   if(a==="bq-auto"){bqAuto(false);return}
   if(a==="bq-pasbesoin"){const t=(S.banque||[]).find(x=>x.id===b.dataset.id);if(t)bqMaj(t,{sansJustif:b.dataset.v!=="0"},b.dataset.v!=="0"?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé");return}
   if(a==="vfiche"){vFiche(b.dataset.id);return}
+  if(a==="vente-go"){if(!current||current.col!=="ventes")return;const m=b.dataset.m;const st=$("#statut");if(st)st.value="En attente de paiement";const de=$("#dateEncaissement");if(de)de.value="";
+    if(m!=="tap"&&m!=="mail"){const t=($("#telephone")||{}).value||"";if(!t.trim()){const det=$("#telephone")&&$("#telephone").closest("details");if(det)det.open=true;toast("Ajoutez le téléphone de la cliente");$("#telephone")&&$("#telephone").focus();return}}
+    if(m==="mail"){const e=($("#email")||{}).value||"";if(!e.trim()){const det=$("#email")&&$("#email").closest("details");if(det)det.open=true;toast("Ajoutez l'e-mail de la cliente");$("#email")&&$("#email").focus();return}}
+    current.apres=m;save();return}
+  if(a==="vente-devis"){if(!current||current.col!=="ventes")return;const d=formData();const p=prod(d.produitId);const q=Math.max(1,n(d.quantite)||1);
+    const lignes=[];if(d.produitId)lignes.push({libelle:d.designation||(p?designation(p):""),qte:q,prix:n(d.prixTTC),produitId:/^lot:/.test(d.produitId)?"":d.produitId});
+    (d.prestas||[]).forEach(x=>lignes.push({libelle:x.libelle||x.nom||"Prestation",qte:n(x.qte)||1,prix:n(x.prix)}));
+    closeSheet();openDevis(null,{client:d.client,email:d.email,telephone:d.telephone,objet:lignes[0]?lignes[0].libelle:"",lignes:lignes.length?lignes:[{libelle:"",qte:1,prix:""}],remise:n(d.remise)||"",port:n(d.port)||""});toast("Devis prêt : vérifiez puis envoyez-le");return}
+  if(a==="tap-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const up={statut:"Payée",paiement:"Carte bancaire",tapToPay:true,dateEncaissement:today(),modifieLe:new Date().toISOString()};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);closeSheet();toast("Paiement enregistré : vente payée");render()}).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="bqmois"){const k=S.bqMois||today().slice(0,7);S.bqMois=addMonths(k,Number(b.dataset.d));render();return}
   if(a==="xmois"){const k=S.xMois||today().slice(0,7);S.xMois=addMonths(k,Number(b.dataset.d));render();return}
   if(a==="exp-livre"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const up={etape:"Livrée",livreLe:new Date().toISOString(),colisStatut:"Livré"};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);toast("Colis marqué livré");render()}).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
@@ -821,6 +839,8 @@ document.addEventListener("click",e=>{
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
   if(["lot-add","lot-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
+  if(a==="lot-former"){lotFormer(+b.dataset.i,b);return}
+  if(a==="lot-defaire"){lotDefaire(b.dataset.id,b);return}
   if(a==="justif-opt"){const v=b.dataset.v==="1";b.disabled=true;db.collection(b.dataset.col).doc(b.dataset.id).update({sansJustif:v,modifieLe:new Date().toISOString()}).then(()=>toast(v?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé")).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="recu"){marquerRecu(b);return}
   if(a==="payer"){marquerPaye(b);return}
@@ -947,6 +967,11 @@ window.addEventListener("popstate",e=>{const st=e.state;if(!st)return;
 try{if(!history.state)history.replaceState({...navSnap(),d:0,y:0},"")}catch(_){}
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#sheet form"))$("#sheet").dataset.dirty="1"},true);$("#plusTop").addEventListener("click",openChooser);
 document.addEventListener("submit",e=>{e.preventDefault();if(current&&["annonce","ouverture"].includes(current.col))return;if(current&&current.col==="reglages")saveReglages();else if(current&&current.col==="lots")saveLots();else if(current&&current.col==="rdvNew")saveRdvNouveau();else save()});
+document.addEventListener("change",e=>{if(e.target.id==="produitId"&&current&&current.col==="ventes"){const r=$("#ruptBox");if(r)r.innerHTML=current.id?"":ruptureLot(e.target.value)}});
+document.addEventListener("change",e=>{if(e.target.id!=="client"||!current||current.col!=="ventes"||current.id)return;let c=null;try{c=clientesConnues().find(x=>nomSimple(x.nom)===nomSimple(e.target.value))}catch(_){}if(!c)return;
+  const set=(id,v)=>{const el=$("#"+id);if(el&&v&&!el.value){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}))}};set("email",c.email);set("telephone",c.tel);
+  const v=String(c.adresse||"");const m=v.match(/^(.*?),?\s*(\d{5}\s+.+)$/);if(m){set("adresse",m[1]);set("ville",m[2])}else set("adresse",v);toast("Coordonnées de "+c.nom+" reprises")});
+document.addEventListener("input",e=>{if(current&&current.col==="ventes"&&e.target.closest&&e.target.closest("#form")){const el=$("#aPayer");if(el)try{el.textContent=eurC(venteTotal(formData()))}catch(_){}}});
 document.addEventListener("input",e=>{
   if(e.target.matches&&e.target.matches('input[name="ville"],input[name="cpVille"],#dv_ville'))villeAuto(e.target);
   if(e.target.id==="cliente"&&current&&current.col==="codes_promo"&&!current.id){const c=$("#code");if(c&&(!c.value||c.value===current.autoCode)){current.autoCode=e.target.value.trim()?codeAuto(e.target.value):"";c.value=current.autoCode}}
@@ -1139,3 +1164,17 @@ function pAmbassadrices(){
 }
 function nextFacture(date){const y=(date||today()).slice(0,4);return nextRef("ventes","EC-"+y+"-",3)}
 
+
+/* après une nouvelle vente : Tap to Pay, ou facture envoyée par e-mail, SMS, WhatsApp */
+async function venteApres(id,m){const v=S.ventes.find(x=>x.id===id);if(!v){setTimeout(()=>venteApres(id,m),500);return}
+  const tot=venteTotal(v);
+  if(m==="tap"){current={col:"tap"};const sh=$("#sheet");sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Plus tard</button><h2>Tap to Pay</h2></div></div>
+    <div class="wrap" style="display:flex;flex-direction:column;gap:16px;padding-top:20px"><span class="dk-l">À encaisser · ${esc(v.client||"")}</span><b class="tap-m">${eurC(tot)}</b>
+    <ol class="note" style="margin:0;padding-left:20px;line-height:1.9"><li>Ouvrez l'app Qonto, puis <b>Tap to Pay</b>.</li><li>Tapez ce montant.</li><li>La cliente pose sa carte ou son téléphone.</li><li>Quand Qonto affiche ✓, touchez le bouton ci-dessous.</li></ol>
+    <button class="btn" data-act="tap-ok" data-id="${esc(v.id)}">Paiement accepté</button><p class="note">« Plus tard » : la vente reste à encaisser.</p></div>`;sh.hidden=false;document.body.style.overflow="hidden";return}
+  if(m==="mail"){S.page="facture";S.pageId=v.id;window.scrollTo(0,0);render();toast("Facture prête : touchez « Envoyer par e-mail »",6000);return}
+  const t=await assurerJeton(v);const url=t?PAY_SITE+t:"";const prenom=String(v.client||"").split(/\s+/).find(x=>x&&x!==x.toUpperCase())||"";
+  const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numFacture||""} d'un montant de ${eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;
+  const tel=String(v.telephone||"").replace(/[^\d+]/g,"").replace(/^0(\d{9})$/,"+33$1");
+  const lien=m==="wa"?"https://wa.me/"+tel.replace(/^\+/,"")+"?text="+encodeURIComponent(txt):"sms:"+tel+"?&body="+encodeURIComponent(txt);
+  window.open(lien,"_blank");toast(m==="wa"?"WhatsApp s'ouvre avec le message prêt":"Le SMS s'ouvre avec le message prêt",5000)}
