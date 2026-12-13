@@ -215,7 +215,7 @@ function vFrais(){
       <span class="s" style="flex-direction:column;align-items:flex-start"><span>Mois payés (touche pour pointer) :</span><span class="months">${occ.map(m=>`<button data-act="pointer" data-id="${esc(a.id)}" data-k="${m}" aria-pressed="${(a.mois||[]).includes(m)}" ${canWrite&&db?"":"disabled"}>${esc(monthName(m))}${m===cur?" •":""}${a.montantsMois&&a.montantsMois[m]!==undefined?" · "+eur(aboMontant(a,m)):""}</button>`).join("")||"<span>début à venir</span>"}</span></span></div>`}).join("");
     body=`<h3 class="sec">Abonnements</h3><div class="list">${rows||`<div class="empty">Aucun abonnement. Touche « + » puis « Abonnement ».</div>`}</div><p class="note">Pointe un mois quand le prélèvement est passé sur le relevé : il compte alors dans la banque et les frais du mois.</p>`;
   } else if(f==="comptes"){
-    const ju=S.achats.filter(manqueJustif).length+S.depenses.filter(manqueJustif).length;
+    const ju=S.achats.filter(manqueJustif).length+S.depenses.filter(manqueJustif).length+S.financement.filter(manqueJustif).length;
     const R=(attrs,t,sub,badge)=>`<button class="row" ${attrs}><span class="t">${t}${badge?` <span class="chip warn">${badge}</span>`:""}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
     body=`<div class="list">
       ${R('data-act="page" data-p="caisse"',"Caisse (espèces) : "+eur(caisse()),"Ventes et dépenses en liquide, dépôts à la banque")}

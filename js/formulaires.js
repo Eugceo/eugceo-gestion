@@ -82,8 +82,9 @@ function docCtl(col,id,path,mode,idx){
   const ro=!(db&&canWrite)||!assets;
   const up=(lbl,m)=>ro?"":`<button type="button" class="linkbtn" data-act="doc-pick" data-col="${col}" data-id="${esc(id)}" data-mode="${m}"${idx!==undefined?` data-idx="${idx}"`:""}>${lbl}</button>`;
   if(path){setTimeout(hydrateAtt,0);return`<span class="docctl"><span class="attlink hint" data-att="${esc(path)}">…</span>${up("Remplacer",mode==="add"?"replace":"set")}${mode==="add"&&!ro?`<button type="button" class="linkbtn rmdoc" data-act="doc-rm" data-col="${col}" data-id="${esc(id)}" data-idx="${idx}">Retirer</button>`:""}</span>`}
-  const rec=Array.isArray(S[col])?S[col].find(x=>x.id===id):null;
-  return`<span class="docctl">${rec&&rec.sansJustif?`<span class="chip">justificatif facultatif</span>`:`<span class="chip warn">aucun justificatif</span>`}${up("Ajouter","set")}</span>`;
+  const rec=Array.isArray(S[col])?S[col].find(x=>x.id===id):null;const opt=rec&&(rec.sansJustif||col==="mouvements");
+  const bo=ro||!rec||col==="mouvements"||col==="produits"?"":`<button type="button" class="linkbtn" data-act="justif-opt" data-col="${col}" data-id="${esc(id)}" data-v="${rec.sansJustif?"0":"1"}">${rec.sansJustif?"Le rendre obligatoire":"Pas besoin"}</button>`;
+  return`<span class="docctl">${opt?`<span class="chip">${col==="mouvements"?"pas nécessaire":"facultatif"}</span>`:`<span class="chip warn">aucun justificatif</span>`}${up("Ajouter","set")}${bo}</span>`;
 }
 function produitDocs(p){
   const docs=Array.isArray(p.docs)?p.docs:[];
@@ -307,10 +308,10 @@ function pJustificatifs(){
   for(const x of S.financement)items.push({d:x.date,t:x.nature,s:(x.description||"")+" · "+eur(n(x.montant)),col:"financement",id:x.id,path:x.justificatif,opt:x.sansJustif});
   for(const m of S.mouvements){const p=prod(m.produitId);items.push({d:m.date,t:"Correction",s:m.motif+" · "+(p?p.code:""),col:"mouvements",id:m.id,path:m.justificatif,opt:m.sansJustif})}
   for(const p of S.produits)(p.docs||[]).forEach((d,i)=>items.push({d:"",t:"Fiche "+p.code,s:d.nom||"Document",col:"produits",id:p.id,path:d.path,idx:i}));
-  let L2=items;if(f==="manquants")L2=items.filter(x=>!x.path&&!x.opt&&x.col!=="produits");
+  let L2=items;if(f==="manquants")L2=items.filter(x=>!x.path&&!x.opt&&x.col!=="produits"&&x.col!=="mouvements");
   const q=(S.q||"").trim().toLowerCase();if(q)L2=L2.filter(x=>(x.t+" "+x.s).toLowerCase().includes(q));
   L2.sort((a,b)=>(b.d||"").localeCompare(a.d||""));
-  return`${pageHead("Justificatifs","Tous les documents, au même endroit. Touche « Ajouter » ou « Remplacer » pour envoyer une photo ou un PDF.")}
+  return`${pageHead("Justificatifs","Tous les documents, au même endroit. « Ajouter » pour envoyer une photo ou un PDF ; « Pas besoin » si cette ligne n'a pas de justificatif (elle ne sera plus comptée comme manquante).")}
   ${filterBar("docFilter",f,[["tout","Tout"],["manquants","Manquants"]])}
   <input class="search" id="q" type="search" placeholder="Chercher un fournisseur, un code, un numéro" value="${esc(S.q||"")}">
   <div class="list">${L2.map(x=>`<div class="docrow row" style="cursor:default"><div class="docinfo"><b>${esc(x.t)}</b><span>${x.d?dfr(x.d)+" · ":""}${esc(x.s)}</span></div>${docCtl(x.col,x.id,x.path,x.col==="produits"?"add":"set",x.idx)}</div>`).join("")||`<div class="empty">Rien ici.</div>`}</div>
@@ -808,6 +809,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
+  if(a==="justif-opt"){const v=b.dataset.v==="1";b.disabled=true;db.collection(b.dataset.col).doc(b.dataset.id).update({sansJustif:v,modifieLe:new Date().toISOString()}).then(()=>toast(v?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé")).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="recu"){marquerRecu(b);return}
   if(a==="payer"){marquerPaye(b);return}
   if(a==="rembourser"){openForm("financement",null,{nature:"Remboursement d'emprunt",personne:b.dataset.p,montant:n(b.dataset.m),description:"Remboursement d'avance"});return}

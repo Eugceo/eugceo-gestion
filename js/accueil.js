@@ -14,7 +14,7 @@ function aFaire(){
   const ar=commandes(S.achats.filter(a=>!a.dateReception)).length;add(ar,"Colis attendus",ar+" commande"+(ar>1?"s":"")+" pas encore reçue"+(ar>1?"s":""),'data-act="goto" data-tab="stock" data-filter="attente"');
   const al=S.produits.filter(p=>!isPrestation(p)&&p.statut!=="Archivé").filter(p=>{const q=stockQty(p);return q<=0||q<=n(p.seuil)}).length;add(al,"Ruptures de stock",al+" référence"+(al>1?"s":"")+" à 0 ou sous le seuil",'data-act="goto" data-tab="stock" data-filter="alerte"');
   const ab=S.abonnements.filter(a=>!a.fin||a.fin>=today()).filter(a=>aboOccurrences(a).includes(ym(today()))&&!(a.mois||[]).includes(ym(today()))&&Number(today().slice(8))>=n(a.jour)).length;add(ab,"Abonnements à pointer",ab+" prélèvement"+(ab>1?"s":"")+" de ce mois",'data-act="goto" data-tab="frais" data-filter="abonnements"');
-  const ju=S.achats.filter(manqueJustif).length+S.depenses.filter(manqueJustif).length;add(ju,"Justificatifs manquants",ju+" facture"+(ju>1?"s":"")+" à ajouter",'data-act="page" data-p="justificatifs"');
+  const ju=S.achats.filter(manqueJustif).length+S.depenses.filter(manqueJustif).length+S.financement.filter(manqueJustif).length;add(ju,"Justificatifs manquants",ju+" facture"+(ju>1?"s":"")+" à ajouter",'data-act="page" data-p="justificatifs"');
   const px=prixAlertes().length;add(px,"Prix à vérifier",px+" article"+(px>1?"s":"")+" (plancher, site, calcul)",'data-act="page" data-p="prix"',"warn");
   return L2}
 function vAccueil(){
