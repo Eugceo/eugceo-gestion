@@ -208,7 +208,7 @@ function vLots(){
   const rl=lotsRemiseActive();const prochaine=promoProchaine();
   const cartes=LT.map(x=>`<div class="ccard" style="cursor:default"><span><b style="font-weight:500">Lot ${esc(x.m)} ${esc(x.lab)}</b><small class="note" style="display:block;margin-top:4px">${x.ps.map(p=>p?esc(p.code)+" ("+Math.max(0,stockQty(p))+")":"article manquant").join(" + ")}</small></span>
     <span class="cc2"><span><b style="font-family:var(--display);font-size:28px;font-weight:600">${eurLot(x.px)}</b>${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span><span class="chip ${x.poss?"ok":"bad"}">${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":""):"Manque un bundle"):"Article manquant"}</span></span>
-    ${ro?"":`<span style="display:flex;gap:14px;flex-wrap:wrap">${x.poss?`<button type="button" class="btn small" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="lot-del" data-i="${x.i}">Retirer l'offre</button></span>`}</div>`).join("");
+    ${ro?"":`<span style="display:flex;gap:14px;flex-wrap:wrap">${x.poss?`<button type="button" class="btn small" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="lot-offre-del" data-i="${x.i}">Retirer l'offre</button></span>`}</div>`).join("");
   const formes=lotsFormes().filter(p=>(stockQty(p)||0)>0);
   const sel=(cls,opts,v)=>`<select class="${cls}">${opts}</select>`;
   const creer=ro?"":`<div class="lotnew"><b>Créer un lot</b>
@@ -266,7 +266,7 @@ async function lotAction(a,b){
   try{
     if(a==="lot-add"){const L=lnLu();if(!L.m||L.lg.length<2){toast("Choisissez au moins 2 longueurs");return}const x=lotInfo(L,-1);if(!x.ok){toast("Une longueur n'existe pas pour ce modèle");return}
       if(lotsDef().some(y=>y.m===L.m&&y.lg.join()===L.lg.join())){toast("Ce lot existe déjà");return}b.disabled=true;await lotsSet({lotsCompo:[...lotsDef(),L]},"Lot créé")}
-    else if(a==="lot-del"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour défaire";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="Défaire ce lot"}},4000);return}
+    else if(a==="lot-offre-del"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour retirer";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="Retirer l'offre"}},4000);return}
       const L=lotsDef();L.splice(+b.dataset.i,1);b.disabled=true;await lotsSet({lotsCompo:L},"Lot défait (les bundles restent en stock)")}
     else if(a==="lr-save"){const o={lotsActif:!!$("#lrActif").checked,lotsRemise:n($("#lrRemise").value),lotsNom:$("#lrNom").value.trim(),lotsDebut:$("#lrDebut").value,lotsFin:$("#lrFin").value};
       if(o.lotsDebut&&o.lotsFin&&o.lotsFin<o.lotsDebut){toast("La date de fin est avant la date de début");return}b.disabled=true;await lotsSet(o,"Remise enregistrée")}

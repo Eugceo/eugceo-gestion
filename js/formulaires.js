@@ -430,24 +430,26 @@ function fProduit(d){
   return`${F("modele","Modèle",inp("modele",d.modele,'list="dlMod" autocomplete="off" required'),"Choisis dans la liste ou écris un nouveau modèle.")}
   <datalist id="dlMod">${models.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   ${F("construction","Construction",sel("construction",L.constructions,d.construction,"—"))}
-  <div class="two">${F("laceTaille","Taille de lace",sel("laceTaille",L.laceTailles,d.laceTaille,"Pas de lace"))}${F("laceQualite","Qualité de lace",sel("laceQualite",L.laceQualites,d.laceQualite,"—"))}</div>
   <div class="two">${F("longueur","Longueur (pouces)",inp("longueur",d.longueur,'inputmode="numeric"'))}${F("densite","Densité (%)",money("densite",d.densite?(n(d.densite)<10?n(d.densite)*100:n(d.densite)):""),"ex. 250")}</div>
-  ${F("cheveux","Qualité de cheveux",sel("cheveux",L.cheveux,d.cheveux,"—"))}
-  ${F("typeBundle","Type de bundle",sel("typeBundle",L.typesBundle,d.typeBundle,"—"),"Pour les bundles seulement.")}
-  <div class="two">${F("poidsAnnonce","Poids annoncé (g)",inp("poidsAnnonce",d.poidsAnnonce,'inputmode="numeric"'))}${F("poidsReel","Poids réel pesé (g)",inp("poidsReel",d.poidsReel,'inputmode="numeric"'),"Un poids sous l'annonce baisse le prix conseillé.")}</div>
   ${F("couleur","Couleur",inp("couleur",d.couleur,'list="dlCol" autocomplete="off"'))}
   <datalist id="dlCol">${colors.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   <div class="two">${F("prixAchat","Prix d'achat (€)",money("prixAchat",d.prixAchat),d.id&&achatInfo(d).reel?"Pour le prix, l'app utilise le coût moyen de tes achats : "+eur(achatInfo(d).v)+" par pièce. Ce champ sert pour les articles sans achat. 0 pour une prestation.":"0 pour une prestation. Dès qu'un achat est saisi, l'app utilise le coût moyen des achats.")}${F("seuil","Seuil d'alerte",inp("seuil",d.seuil,'inputmode="numeric"'),"Alerte quand le stock descend à ce nombre.")}</div>
   ${F("prixBase","Prix de base, customisation comprise (€)",money("prixBase",d.prixBase),`Le prix de vente normal de cet article, préparation de base comprise. Dans une vente, il s'affiche tout seul et les suppléments (coloration, coupe…) s'ajoutent.${d.modele&&!isPrestation(d)?" Prix conseillé : "+eur(prixBaseConseille(d))+".":""}`)}
   ${isPrestation(d)?"":`<div class="two">${F("remisePct","Remise (%)",inp("remisePct",d.remisePct?String(d.remisePct):"",'inputmode="decimal" placeholder="ex. 30"'),"Vide ou 0 = pas de remise.")}<div class="field"><span class="lbl">Prix après remise</span><b class="num" id="rpOut" style="font-size:20px;padding-top:8px">—</b></div></div>`}
   <div class="preview" id="pvProd"></div>
+  <details class="more"><summary>Plus de détails : lace, cheveux, bundle, poids</summary><div>
+  <div class="two">${F("laceTaille","Taille de lace",sel("laceTaille",L.laceTailles,d.laceTaille,"Pas de lace"))}${F("laceQualite","Qualité de lace",sel("laceQualite",L.laceQualites,d.laceQualite,"—"))}</div>
+  ${F("cheveux","Qualité de cheveux",sel("cheveux",L.cheveux,d.cheveux,"—"))}
+  ${F("typeBundle","Type de bundle",sel("typeBundle",L.typesBundle,d.typeBundle,"—"),"Pour les bundles seulement.")}
+  <div class="two">${F("poidsAnnonce","Poids annoncé (g)",inp("poidsAnnonce",d.poidsAnnonce,'inputmode="numeric"'))}${F("poidsReel","Poids réel pesé (g)",inp("poidsReel",d.poidsReel,'inputmode="numeric"'),"Un poids sous l'annonce baisse le prix conseillé.")}</div>
+  </div></details>
   <details class="more"${n(d.stockDepart)?" open":""}><summary>Déjà en stock au départ</summary><div>
     <div class="two">${F("stockDepart","Quantité au départ",inp("stockDepart",d.stockDepart||0,'inputmode="numeric"'))}${F("coutDepart","Coût unitaire (€)",money("coutDepart",d.coutDepart))}</div>
     <p class="note">Seulement pour les pièces déjà là au début de l'exercice (apport, stock existant). Une pièce achetée se saisit dans « Achat ».</p>
   </div></details>
-  ${d.id?`<div id="prodDocs">${produitDocs(d)}</div>`:""}
-  ${d.id?transfoBloc(d):""}
-  ${siteFields(d)}
+  ${d.id?`<details class="more"><summary>Justificatifs</summary><div><div id="prodDocs">${produitDocs(d)}</div></div></details>`:""}
+  ${d.id?`<details class="more"><summary>Transformations</summary><div>${transfoBloc(d)}</div></details>`:""}
+  <details class="more"><summary>Sur le site eugceo.fr</summary><div>${siteFields(d)}</div></details>
   ${F("statut","Statut",sel("statut",["Actif","Archivé"],d.statut||"Actif"),"Archivé : ne se vend plus, disparaît des listes.")}`;
 }
 function fFin(d){
@@ -838,7 +840,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
-  if(["lot-add","lot-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
+  if(["lot-add","lot-offre-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
   if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
   if(a==="four-fiche-save"){fourFicheSave();return}

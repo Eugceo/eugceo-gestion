@@ -378,6 +378,7 @@ function pDevis(id){
     </div>
     ${S.dvShare&&S.dvShare.id===d.id?S.dvShare.html:""}
     ${w&&["Envoyé","En attente"].includes(d.statut)&&!devisClos(d)?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Refusé">La cliente refuse</button><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
+    ${w&&!d.venteId&&!(["Envoyé","En attente"].includes(d.statut)&&!devisClos(d))?`<button class="linkbtn" style="color:var(--bad);align-self:flex-start" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Supprimer le devis</button>`:""}
     ${w&&d.statut==="Accepté"&&!devisPaye(d)&&!d.venteId?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Envoyé">Annuler l'acceptation (remettre « Envoyé »)</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
     ${d.notes?`<p class="note">Notes internes : ${esc(d.notes)}</p>`:""}
   </div>
