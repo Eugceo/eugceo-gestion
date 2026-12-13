@@ -176,31 +176,33 @@ function venteStatut(v){if(v.statut==="Payée")return["Payée","ok"];if(v.statut
 const BUREAU=()=>window.matchMedia("(min-width:1024px)").matches;
 {let was=null;window.addEventListener("resize",()=>{const b=BUREAU();if(was!==null&&b!==was&&typeof render==="function")render();was=b});window.addEventListener("load",()=>{was=BUREAU()})}
 function vVentesBureau(){
-  const ms=[...new Set(S.ventes.map(v=>ym(v.date)).filter(Boolean))].sort().reverse();
-  let per=S.vPer||"tout";let f=S.ventesFilter;if(!["tout","attente","payees","expedier"].includes(f))f="tout";
-  const q=(S.q||"").trim().toLowerCase();
-  let L=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||""));
-  if(per!=="tout")L=L.filter(v=>ym(v.date)===per);
-  if(f==="attente")L=L.filter(v=>v.statut==="En attente de paiement");else if(f==="payees")L=L.filter(v=>v.statut==="Payée");else if(f==="expedier")L=L.filter(aExpedier);
-  if(q)L=L.filter(v=>(v.client+" "+(v.designation||"")+" "+(v.numFacture||"")+" "+(v.ville||"")).toLowerCase().includes(q));
-  const k=S.vSort||"date",dir=S.vDir||-1;const key={date:v=>(v.date||"")+(v.creeLe||""),client:v=>(v.client||"").toLowerCase(),num:v=>v.numFacture||"",tot:v=>venteTotal(v),enc:v=>venteEncaisse(v),reste:v=>venteReste(v),ville:v=>(v.ville||"").toLowerCase()}[k]||(v=>v.date||"");
-  L.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*dir});
-  const base=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||"")&&dansCA(v)&&(per==="tout"||ym(v.date)===per));
-  const ca=r2(base.reduce((t,v)=>t+venteTotal(v),0));let cout=0;base.forEach(v=>{const p=prod(v.produitId);if(p&&!isPrestation(p))cout+=Math.max(1,n(v.quantite)||1)*coutMoyen(p)});
-  const enc=per==="tout"?r2(S.ventes.reduce((t,v)=>t+venteEncaisse(v),0)):r2(entreesMois(per).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
-  const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
-  const sel=L.find(v=>v.id===S.vSel)||L[0];
-  const th=(k2,t,r)=>`<th${r?' class="r"':""} data-act="vsort" data-k="${k2}" style="cursor:pointer">${t}${k===k2?(dir>0?" ↑":" ↓"):""}</th>`;
-  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"}):"";
-  const KP=(l,v,s2,c)=>`<div class="bk"><span>${l}</span><b class="num"${c?` style="color:${c}"`:""}>${v}</b><small>${s2}</small></div>`;
+  const k=S.vMois||today().slice(0,7);const f=S.ventesFilter==="attente"?"attente":"mois";
+  const q=(S.q||"").trim().toLowerCase();const tous=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||""));
+  /* la recherche cherche dans tous les mois ; « reste à encaisser » montre tous les mois */
+  let L=q?tous.filter(v=>(v.client+" "+(v.designation||"")+" "+(v.numFacture||"")+" "+(v.ville||"")+" "+(v.numeroSuivi||"")+" "+(prod(v.produitId)?.code||"")).toLowerCase().includes(q)):f==="attente"?tous.filter(v=>v.statut==="En attente de paiement"):tous.filter(v=>ym(v.date)===k);
+  L.sort((a,b)=>((b.date||"")+(b.creeLe||"")).localeCompare((a.date||"")+(a.creeLe||"")));
+  const base=tous.filter(v=>dansCA(v)&&ym(v.date)===k);const ca=r2(base.reduce((t,v)=>t+venteTotal(v),0));
+  const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
+  const att=tous.filter(v=>v.statut==="En attente de paiement");const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
+  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}):"";
+  const colis=v=>{const p=prod(v.produitId);if(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p))return`<span class="note">—</span>`;
+    if(v.colisStatut)return`<span class="chip ${/livr/i.test(v.colisStatut)?"ok":/relais|attente|retour|probl/i.test(v.colisStatut)?"warn":""}">${esc(v.colisStatut)}</span>`;
+    const e=etapeVente(v);return e==="Livrée"?`<span class="chip ok">Livré</span>`:e==="Expédiée"?`<span class="chip">En cours</span>`:e==="Retirée en main propre"?`<span class="chip">Retrait en main propre</span>`:`<span class="chip warn">${esc(e)}</span>`};
+  const suivi=v=>{if(!v.numeroSuivi)return`<span class="note">—</span>`;const u=suiviUrl(v.transporteur,v.numeroSuivi);return u?`<a class="mono" data-act="suivi-ext" href="${esc(u)}" target="_blank" rel="noopener">${esc(v.numeroSuivi)}</a>`:`<span class="mono">${esc(v.numeroSuivi)}</span>`};
+  const sel=S.vSel?S.ventes.find(v=>v.id===S.vSel):null;
+  const KP=(l,v,s2,c,attrs)=>`<${attrs?'button type="button" '+attrs:"div"} class="dk"><span class="dk-l">${l}</span><b class="dk-v"${c?` style="color:${c}"`:""}>${v}</b><small>${s2}</small></${attrs?"button":"div"}>`;
+  const titre=q?"Résultats dans tous les mois":f==="attente"?"Tout ce qui reste à encaisser":"Ventes de "+monthName(k);
+  const dv=sel?(S.devis||[]).filter(d=>d.venteId===sel.id):[];
   return`${banner()}
-  <div class="btool"><input class="search" id="q" type="search" placeholder="Filtrer : cliente, article, n°, ville…" value="${esc(S.q||"")}" aria-label="Filtrer">
-   <select data-sel="vPer" aria-label="Période"><option value="tout"${per==="tout"?" selected":""}>Toute la période</option>${ms.map(m=>`<option value="${m}"${m===per?" selected":""}>${esc(monthName(m).replace(/^./,c=>c.toUpperCase()))}</option>`).join("")}</select>
-   <select data-sel="ventesFilter" aria-label="Statut">${[["tout","Tous les statuts"],["attente","À encaisser"],["payees","Payées"],["expedier","À expédier"]].map(([v,t])=>`<option value="${v}"${v===f?" selected":""}>${t}</option>`).join("")}</select>
-   <button class="btn ghost small" data-act="export-xlsx">Exporter Excel</button><button class="btn ghost small" data-act="page" data-p="factures">Factures</button></div>
-  <div class="bks">${KP("Ventes"+(per==="tout"?"":" du mois"),eurC(ca),base.length+" vente"+(base.length>1?"s":""))}${KP("Encaissé",eurC(enc),per==="tout"?"depuis le début":"sur le mois")}${KP("Reste à encaisser",eurC(reste),att.length+" vente"+(att.length>1?"s":""),reste?"var(--bad)":"")}${KP("Marge brute",ca?Math.round((ca-cout)/ca*100)+" %":"—","après coût d'achat")}${KP("Panier moyen",base.length?eurC(ca/base.length):"—",base.length+" vente"+(base.length>1?"s":""))}</div>
-  <div class="bwk"><div class="btbl">${loadingOr("ventes",L.length?`<table class="bt2"><thead><tr>${th("num","N°")}${th("client","Cliente")}${th("date","Date")}<th>Article</th>${th("ville","Ville")}${th("tot","Total",1)}${th("enc","Encaissé",1)}${th("reste","Reste",1)}<th>Paiement</th><th>Expédition</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const s2=venteStatut(v);const p=prod(v.produitId);return`<tr class="${sel&&v.id===sel.id?"sel":""}" data-act="vsel" data-id="${esc(v.id)}" tabindex="0"><td>${esc(v.numFacture||"")}</td><td>${esc(v.client||"")}${v.numeroSuivi?" "+suiviLien(v).replace("Suivre le colis ›","Suivre ›"):""}</td><td>${dc(v.date)}</td><td class="ell">${esc(v.designation||(p?designation(p):""))}</td><td>${esc(v.ville||"")}</td><td class="r num">${eurC(venteTotal(v))}</td><td class="r num">${eurC(venteEncaisse(v))}</td><td class="r num">${venteReste(v)?eurC(venteReste(v)):"—"}</td><td>${esc(v.paiement||"")}</td><td>${!v.produitId||p&&isPrestation(p)?"—":expPoints(v)}</td><td><span class="chip ${s2[1]}">${s2[0]}</span></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">Aucune vente ne correspond.</div>`)}</div>
-  <aside class="bdt">${sel?`<div class="bdh"><b>${esc(sel.client||"")}</b><span class="note">${esc(sel.numFacture||"")}</span></div>${ficheHtml(sel.id)}`:`<div class="empty">Sélectionnez une vente.</div>`}</aside></div>`}
+  <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="vmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="vmois" data-d="1" aria-label="Mois suivant">›</button>${k!==today().slice(0,7)?`<button type="button" class="alnk" data-act="vmois" data-d="0">Ce mois-ci</button>`:""}</div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap">${db&&canWrite?`<button class="btn" data-act="new" data-col="ventes">+ Nouvelle vente</button>`:""}</div></div>
+  <div class="dks">${KP("Ventes de "+monthName(k),eurC(ca),base.length+" vente"+(base.length>1?"s":""))}${KP("Encaissé ce mois",eurC(enc),"acomptes et soldes")}${KP("Reste à encaisser · tous mois",eurC(reste),att.length+" vente"+(att.length>1?"s":"")+" · voir le détail ›",reste?"var(--bad)":"",`data-act="filter" data-name="ventesFilter" data-val="${f==="attente"?"tout":"attente"}"${f==="attente"?' aria-pressed="true"':""}`)}</div>
+  <div class="vh" style="margin:6px 0 12px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de facture, article, n° de suivi…" value="${esc(S.q||"")}" aria-label="Rechercher dans toutes les ventes" style="max-width:460px"><span class="note">${esc(titre)}${f==="attente"&&!q?` · <button class="alnk" data-act="filter" data-name="ventesFilter" data-val="tout">revenir au mois</button>`:""}</span></div>
+  ${loadingOr("ventes",L.length?`<div class="tbx"><table class="bt2 vt3"><thead><tr><th>N°</th><th>Date</th><th>Cliente</th><th>Articles</th><th class="r">Total</th><th>Paiement</th><th>N° de suivi</th><th>Statut du colis</th></tr></thead><tbody>${L.map(v=>{const s2=venteStatut(v);const p=prod(v.produitId);const r=venteReste(v);
+    return`<tr class="${sel&&v.id===sel.id?"sel":""}" data-act="vsel" data-id="${esc(v.id)}" tabindex="0"><td class="mono">${esc(v.numFacture||"")}</td><td>${dc(v.date)}</td><td><b>${esc(v.client||"")}</b>${v.ville?`<small class="note" style="display:block">${esc(v.ville)}</small>`:""}</td><td class="ell">${esc(v.designation||(p?designation(p):""))}</td><td class="r num">${eurC(venteTotal(v))}${r&&r<venteTotal(v)?`<small class="note" style="display:block">reste ${eurC(r)}</small>`:""}</td><td><span class="chip ${s2[1]}">${s2[0]}</span></td><td>${suivi(v)}</td><td>${colis(v)}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">${q?"Aucune vente ne correspond.":f==="attente"?"Rien à encaisser.":"Aucune vente ce mois-ci."}</div>`)}
+  ${sel?`<aside class="vdr" aria-label="Vente ${esc(sel.numFacture||"")}"><div class="vdr-h"><div><span class="dk-l">${esc(sel.numFacture||"Vente")} · ${dfr(sel.date)}</span><h2>${esc(sel.client||"")}</h2></div><button type="button" class="iconbtn" data-act="vsel-off" aria-label="Fermer">✕</button></div>
+    <div class="vdr-docs">${dv.map(d=>`<button type="button" class="vdoc" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span>Devis ${esc(d.numero||"")}</span>${devisChip(d)}</button>`).join("")}${sel.numFacture?`<button type="button" class="vdoc" data-act="page" data-p="facture" data-id="${esc(sel.id)}"><span>Facture ${esc(sel.numFacture)}</span><span class="note">voir ›</span></button>`:""}</div>
+    ${ficheHtml(sel.id)}</aside>`:""}`}
 function vAccueilTel(){
   const k=S.month;const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
   const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));

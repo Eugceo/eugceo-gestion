@@ -271,27 +271,37 @@ function suiviUrl(t,num){const c=encodeURIComponent(String(num||"").replace(/\s/
 const EXPE=[["prepa","Prêt à emballer","Les articles et la facture, avant de fermer le colis."],["emballe","Colis emballé","Le colis fermé, avec son étiquette."],["depot","Déposé","La preuve de dépôt ou l'étiquette : le numéro de suivi est lu tout seul."]];
 const EXP_URL={};
 function expDe(v){return v.exp&&typeof v.exp==="object"?v.exp:{}}
-function expEtapes(v){const e=expDe(v);return EXPE.filter(([k])=>e[k]&&e[k].p).length+(etapeVente(v)==="Expédiée"||etapeVente(v)==="Livrée"?1:0)}
+function expPhotos(v,k){const x=expDe(v)[k]||{};return Array.isArray(x.ps)&&x.ps.length?x.ps:x.p?[x.p]:[]}
+function expEtapes(v){if(etapeVente(v)==="Livrée")return 4;return EXPE.filter(([k])=>expPhotos(v,k).length).length+(etapeVente(v)==="Expédiée"?1:0)}
 function expAFaire(v){const p=prod(v.produitId);return v.statut!=="Annulée"&&!!v.produitId&&!(p&&isPrestation(p))&&!/^\s*\[test\]/i.test(v.client||"")&&["À préparer","Préparée"].includes(etapeVente(v))}
 function suiviLien(v){if(!v.numeroSuivi)return"";const u=suiviUrl(v.transporteur,v.numeroSuivi);return u?`<a class="suivi" data-act="suivi-ext" href="${esc(u)}" target="_blank" rel="noopener" title="${esc((v.transporteur||"")+" "+v.numeroSuivi)}">Suivre le colis ›</a>`:`<span class="suivi">${esc(v.numeroSuivi)}</span>`}
-function expPoints(v){const n0=expEtapes(v);return`<span class="xdots">${[0,1,2,3].map(i=>`<i class="${i<n0?"on":""}"></i>`).join("")}</span>`}
+function expPoints(v){const liv=etapeVente(v)==="Livrée",fait=liv||etapeVente(v)==="Expédiée";
+  return`<span class="xdots">${EXPE.map(([k],i)=>{const n0=expPhotos(v,k).length;const c=liv||n0?"on":fait||(i===0&&etapeVente(v)==="Préparée")?"warn":"";return`<i class="${c}" title="${n0?n0+" photo"+(n0>1?"s":""):"photo conseillée"}"></i>`}).join("")}<i class="${fait?"on":""}"></i></span>`}
 function pExpeditions(){
-  let f=S.expFilter||"afaire";const L0=S.ventes.filter(v=>v.statut!=="Annulée"&&!/^\s*\[test\]/i.test(v.client||"")&&!(prod(v.produitId)&&isPrestation(prod(v.produitId))));
-  let L=f==="litiges"?L0.filter(litDe):f==="afaire"?L0.filter(expAFaire):f==="parties"?L0.filter(v=>["Expédiée","Livrée"].includes(etapeVente(v))):L0.filter(v=>etapeVente(v)!=="Retirée en main propre");
-  L.sort((a,b)=>f==="afaire"?(a.date||"").localeCompare(b.date||""):((b.expedieLe||b.date||"")).localeCompare(a.expedieLe||a.date||""));
+  const k=S.xMois||today().slice(0,7);let f=S.expFilter==="litiges"?"litiges":"mois";const q=(S.q||"").trim().toLowerCase();
+  const L0=S.ventes.filter(v=>v.statut!=="Annulée"&&!/^\s*\[test\]/i.test(v.client||"")&&!(prod(v.produitId)&&isPrestation(prod(v.produitId)))&&(v.produitId||(v.lignes||[]).length));
+  const aF=L0.filter(expAFaire).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  const parties=q?L0.filter(v=>((v.client||"")+" "+(v.numeroSuivi||"")+" "+(v.numFacture||"")+" "+(v.designation||"")).toLowerCase().includes(q)):f==="litiges"?L0.filter(litDe):L0.filter(v=>["Expédiée","Livrée"].includes(etapeVente(v))&&ym(String(v.expedieLe||v.date).slice(0,10))===k);
+  parties.sort((a,b)=>((b.expedieLe||b.date||"")).localeCompare(a.expedieLe||a.date||""));
   const dc=d=>d?new Date(String(d).slice(0,10)+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):"";
-  return`${pageHead("Expéditions","Chaque colis en 4 étapes : prêt à emballer, emballé, déposé, confirmé. Les photos restent attachées à la facture.")}
-  ${filterBar("expFilter",f,[["afaire","À expédier · "+L0.filter(expAFaire).length],["parties","Expédiées"],["litiges","Litiges"+(L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length?" · "+L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length:"")],["toutes","Toutes"]])}
-  ${sp(`${loadingOr("ventes",L.length?`<table class="vt xt"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);return`<tr data-act="page" data-p="${f==="litiges"?"litige":"expedition"}" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b>${v.numeroSuivi?" "+suiviLien(v).replace("Suivre le colis ›","Suivre ›"):""}<small>${esc(v.designation||"")}</small></td><td>${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}${litDe(v)?` <span class="chip ${litDe(v).statut==="Résolu"?"ok":"bad"}">litige</span>`:""}</td><td class="r num" data-m="reste">${r?eurC(r):""}</td><td><span class="chip ${et==="Expédiée"||et==="Livrée"?"ok":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et.toLowerCase())}</span></td></tr>`}).join("")}</tbody></table>`:`<div class="empty">${f==="afaire"?"Aucun colis à préparer. Tout est parti.":"Rien ici."}</div>`)}`,"expedition",L[0]&&L[0].id)}`}
+  const nLit=L0.filter(v=>litDe(v)&&litDe(v).statut!=="Résolu").length;
+  const tb=L=>`<div class="tbx"><table class="bt2 vt3"><thead><tr><th>Cliente</th><th>Facture</th><th>Date</th><th>Étapes</th><th>N° de suivi</th><th>Statut</th></tr></thead><tbody>${L.map(v=>{const r=venteReste(v);const et=etapeVente(v);const manque=EXPE.filter(([kk])=>!expPhotos(v,kk).length).length&&et!=="Livrée";
+    return`<tr data-act="page" data-p="${f==="litiges"?"litige":"expedition"}" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b><small class="note" style="display:block">${esc(v.designation||"")}</small></td><td class="mono">${esc(v.numFacture||"")}</td><td>${dc(v.expedieLe||v.date)}</td><td>${expPoints(v)}${manque&&et!=="À préparer"?` <small style="color:var(--warn)">photo conseillée</small>`:""}${litDe(v)?` <span class="chip ${litDe(v).statut==="Résolu"?"ok":"bad"}">litige</span>`:""}</td><td>${v.numeroSuivi?(suiviUrl(v.transporteur,v.numeroSuivi)?`<a class="mono" data-act="suivi-ext" href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">${esc(v.numeroSuivi)}</a>`:`<span class="mono">${esc(v.numeroSuivi)}</span>`):`<span class="note">—</span>`}</td><td><span class="chip ${et==="Livrée"?"ok":et==="Expédiée"?"":r?"bad":"warn"}">${esc(et==="À préparer"&&r?"Solde à régler":et==="Livrée"?"Livré":et==="Expédiée"?(v.colisStatut||"En cours"):et)}</span></td></tr>`}).join("")}</tbody></table></div>`;
+  return`${pageHead("Expéditions","Le protocole photo protège en cas de litige : avant emballage, après emballage, preuve de dépôt.")}
+  <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="xmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="xmois" data-d="1" aria-label="Mois suivant">›</button></div>${nLit||f==="litiges"?`<button class="btn ghost small" data-act="filter" data-name="expFilter" data-val="${f==="litiges"?"mois":"litiges"}">${f==="litiges"?"‹ Retour aux colis":"Litiges · "+nLit}</button>`:""}</div>
+  <div class="vh" style="margin:0 0 16px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de suivi, n° de facture…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les colis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":""}</span></div>
+  ${loadingOr("ventes",`${!q&&f!=="litiges"?`<p class="dk-l" style="margin:0 0 10px">À expédier · toujours en haut ${aF.length?`<span class="chip warn">${aF.length}</span>`:""}</p>${aF.length?tb(aF):`<div class="empty" style="margin-bottom:8px">Rien à expédier.</div>`}<p class="dk-l" style="margin:26px 0 10px">Partis en ${esc(monthName(k))}</p>`:""}${parties.length?tb(parties):`<div class="empty">${q?"Aucun colis ne correspond.":"Aucun colis parti ce mois-ci."}</div>`}`)}`;
+}
 function pExpedition(id){
   const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Expédition")+`<div class="empty">Vente introuvable.</div>`;
   const e=expDe(v),r=venteReste(v),et=etapeVente(v),fait=et==="Expédiée"||et==="Livrée",ro=!(db&&canWrite)||fait;
   const p=prod(v.produitId);const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+(pp?designation(pp):"")}).join(" + "):"";
   const dh=s=>s?new Date(s).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):"";
   setTimeout(expVignettes,0);
-  const step=(k,t,sub,i)=>{const x=e[k]||{};return`<section class="xstep${x.p?" ok":""}"><div class="xn">${x.p?"✓":i}</div><div class="xb"><b>${t}</b><small>${x.p?"Photo du "+dh(x.le):sub}</small>
-    ${x.p?`<img class="xph" data-xp="${esc(x.p)}" alt="${esc(t)}">`:""}
-    ${ro?"":`<label class="btn ${x.p?"ghost":""} small xup"><input type="file" accept="image/*" capture="environment" data-xstep="${k}" data-id="${esc(v.id)}" hidden>${x.p?"Reprendre la photo":"Prendre la photo"}</label>`}
+  const liv=et==="Livrée";
+  const step=(k,t,sub,i)=>{const x=e[k]||{};const ps=expPhotos(v,k);const ok=ps.length||liv;return`<section class="xstep${ok?" ok":""}"><div class="xn">${ok?"✓":i}</div><div class="xb"><b>${t}</b><small>${ps.length?ps.length+" / 4 · "+dh(x.le):liv?"livré · sans photo":sub+(fait||k!=="prepa"?"":"")}</small>${!ps.length&&!liv?`<span class="chip warn" style="margin-left:6px">photo conseillée</span>`:""}
+    ${ps.length?`<div class="xphs">${ps.map(pp=>/\.pdf$/i.test(pp)?`<span class="chip">PDF</span>`:`<img class="xph" data-xp="${esc(pp)}" alt="${esc(t)}">`).join("")}</div>`:""}
+    ${ro||ps.length>=4?"":`<label class="btn ${ps.length?"ghost":""} small xup"><input type="file" accept="${k==="depot"?"image/*,application/pdf":"image/*"}" ${k==="depot"?"":"multiple"} capture="environment" data-xstep="${k}" data-id="${esc(v.id)}" hidden>${ps.length?"Ajouter une photo ("+ps.length+"/4)":k==="depot"?"Photo ou PDF de la preuve de dépôt":"Prendre les photos (jusqu'à 4)"}</label>`}
     ${k==="depot"?`<div class="two" style="margin-top:12px">${F("x_trans","Transporteur",ro?sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo").replace("<select","<select disabled"):sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo"))}${F("x_num","Numéro de suivi",`<input id="x_num" value="${esc(v.numeroSuivi||"")}" autocomplete="off" ${ro?"disabled":""} style="font-family:var(--mono,monospace);letter-spacing:.04em">`,`<span id="x_lu">${v.numeroSuivi?"":"Lu automatiquement sur la photo, sinon tapez-le."}</span>`)}</div>`:""}
   </div></section>`};
   return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
@@ -300,10 +310,11 @@ function pExpedition(id){
   <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Livrer à</dt><dd>${esc(v.client||"")}${v.adresse?"<br>"+esc(v.adresse):""}${v.complement?"<br>"+esc(v.complement):""}${v.ville?"<br>"+esc(v.ville):""}${!v.adresse&&!v.ville?` <span class="chip warn">adresse manquante</span>`:""}</dd><dt>E-mail</dt><dd>${v.email?esc(v.email):`<span class="chip warn">manquant : pas d'e-mail de suivi</span>`}</dd></dl>
   ${EXPE.map(([k,t,s],i)=>step(k,t,s,i+1)).join("")}
   <section class="xstep${fait?" ok":""}"><div class="xn">${fait?"✓":4}</div><div class="xb"><b>Expédition confirmée</b>
-   ${fait?`<small>Expédiée le ${dh(v.expedieLe)||dfr(v.date)}${v.mailExpeditionLe?" · e-mail envoyé à la cliente le "+dh(v.mailExpeditionLe):""}</small>${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<p><a href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Voir le suivi du colis ›</a></p>`:""}${db&&canWrite?`<button class="linkbtn" data-act="exp-annuler" data-id="${esc(v.id)}">Annuler la confirmation</button>`:""}`
+   ${fait?`<small>${liv?"Livré"+(v.livreLe?" le "+dh(v.livreLe):"")+" · ":""}Expédiée le ${dh(v.expedieLe)||dfr(v.date)}${v.mailExpeditionLe?" · e-mail envoyé à la cliente le "+dh(v.mailExpeditionLe):""}</small>${v.numeroSuivi&&suiviUrl(v.transporteur,v.numeroSuivi)?`<p><a href="${esc(suiviUrl(v.transporteur,v.numeroSuivi))}" target="_blank" rel="noopener">Voir le suivi du colis ›</a></p>`:""}${db&&canWrite?`<button class="linkbtn" data-act="exp-annuler" data-id="${esc(v.id)}">Annuler la confirmation</button>`:""}`
    :`<small>La vente passe en « Expédiée » et la cliente reçoit un e-mail récapitulatif avec le lien de suivi. Les photos restent dans le dossier, elles ne sont pas envoyées.</small>
    ${ro?"":`
    <button class="btn" data-act="exp-ok" data-id="${esc(v.id)}">${r?"Confirmer malgré le solde non réglé":"Confirmer l'expédition"}</button>`}`}
+  ${fait&&!liv&&db&&canWrite?`<button class="btn ghost small" style="margin-top:10px" data-act="exp-livre" data-id="${esc(v.id)}">Marquer livré</button>`:""}
   </div></section>`}
 async function expVignettes(){const im=[...document.querySelectorAll("img[data-xp]")];const need=im.map(i=>i.dataset.xp).filter(p=>!EXP_URL[p]);
   if(need.length){try{const{data}=await sb.storage.from("expeditions").createSignedUrls(need,3600*6);(data||[]).forEach(x=>{if(x.signedUrl)EXP_URL[x.path]=x.signedUrl})}catch(_){}}
@@ -319,13 +330,18 @@ async function expLire(f){
     const rot=ang=>{const s=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));const w=img.naturalWidth*s,h=img.naturalHeight*s,r=ang*Math.PI/180;const W=Math.abs(w*Math.cos(r))+Math.abs(h*Math.sin(r)),H=Math.abs(w*Math.sin(r))+Math.abs(h*Math.cos(r));const c=document.createElement("canvas");c.width=Math.round(W);c.height=Math.round(H);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.translate(W/2,H/2);g.rotate(r);g.drawImage(img,-w/2,-h/2,w,h);return c};
     for(const ang of [0,-3,3,-6,6,-10,10,90,-90,87,93,-87,-93,180]){try{const res=rd.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(rot(ang)))));if(res){out.push(res.getText());break}}catch(_){}}
   }finally{URL.revokeObjectURL(url)}return out}
-document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.xstep)return;const f=t.files&&t.files[0];if(!f)return;
-  const v=S.ventes.find(x=>x.id===t.dataset.id);if(!v)return;const k=t.dataset.xstep;const lab=t.closest("label");if(lab)lab.classList.add("busy");toast("Envoi de la photo…");
-  try{const bl=await expReduire(f);const path=`${v.id}/${k}-${Date.now()}.jpg`;const{error}=await sb.storage.from("expeditions").upload(path,bl,{contentType:"image/jpeg"});if(error)throw error;
-    const exp={...expDe(v),[k]:{p:path,le:new Date().toISOString()}};const up={exp};if(k==="emballe"&&etapeVente(v)==="À préparer")up.etape="Préparée";
-    let lu=null;if(k==="depot"){try{const L=await expLire(f);if(L.length){lu=expExtraire(L[0]);up.numeroSuivi=lu;const tr=expTransp(lu);if(tr)up.transporteur=tr}}catch(err){console.warn("lecture",err)}}
-    await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);EXP_URL[path]=URL.createObjectURL(bl);render();
-    toast(k==="depot"?(lu?"Numéro lu : "+lu+" — vérifiez-le":"Numéro non lu sur la photo : tapez-le"):"Photo enregistrée",5000);
+document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.xstep)return;const fs=[...(t.files||[])];if(!fs.length)return;
+  const v=S.ventes.find(x=>x.id===t.dataset.id);if(!v)return;const k=t.dataset.xstep;const lab=t.closest("label");if(lab)lab.classList.add("busy");toast(fs.length>1?"Envoi des photos…":"Envoi…");
+  try{const deja=expPhotos(v,k);const place=Math.max(0,4-deja.length);const nouv=[];let lu=null;const up={};
+    for(const f of fs.slice(0,place)){const pdf=/pdf/i.test(f.type||"")||/\.pdf$/i.test(f.name||"");const bl=pdf?f:await expReduire(f);const path=`${v.id}/${k}-${Date.now()}-${nouv.length}.${pdf?"pdf":"jpg"}`;
+      const{error}=await sb.storage.from("expeditions").upload(path,bl,{contentType:pdf?"application/pdf":"image/jpeg"});if(error)throw error;nouv.push(path);if(!pdf)EXP_URL[path]=URL.createObjectURL(bl);
+      if(k==="depot"&&!lu){try{if(pdf){const{p}=await pdfjsLoad();const doc=await p.getDocument({data:await f.arrayBuffer()}).promise;let tx="";for(let i=1;i<=Math.min(doc.numPages,2);i++){const pg=await doc.getPage(i);tx+=(await pg.getTextContent()).items.map(x=>x.str).join(" ")+" "}
+          const m=tx.replace(/\s+/g," ").match(/\b([0-9][A-Z][0-9]{11}|[A-Z]{2}[0-9]{9}[A-Z]{2}|[0-9]{13,15}|[A-Z]{2}[0-9]{11})\b/);if(m)lu=expExtraire(m[1])}
+        else{const L=await expLire(f);if(L.length)lu=expExtraire(L[0])}}catch(err){console.warn("lecture",err)}}}
+    const all=[...deja,...nouv];up.exp={...expDe(v),[k]:{p:all[0],ps:all,le:new Date().toISOString()}};if(k==="emballe"&&etapeVente(v)==="À préparer")up.etape="Préparée";
+    if(lu){up.numeroSuivi=lu;const tr=expTransp(lu);if(tr)up.transporteur=tr}
+    await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);render();
+    toast(k==="depot"?(lu?"Numéro lu : "+lu+" — vérifiez-le":"Numéro non lu : tapez-le"):(fs.length>place?"Photos enregistrées (4 au maximum)":"Photo"+(nouv.length>1?"s":"")+" enregistrée"+(nouv.length>1?"s":"")),5000);
   }catch(err){console.error(err);toast("La photo n'a pas pu être enregistrée. Réessayez.",5000)}finally{if(lab)lab.classList.remove("busy")}});
 async function expConfirmer(v,b){
   const num=($("#x_num")||{}).value.trim().replace(/\s/g,"").toUpperCase(),tr=($("#x_trans")||{}).value||"Colissimo";

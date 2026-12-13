@@ -333,16 +333,28 @@ async function saveDevis(){
     closeSheet(true);S.page="devisv";S.pageId=ref.id;if(!S.devis.some(x=>x.id===ref.id))S.devis.push({id:ref.id,...o});render();toast("Devis enregistré")}
   catch(e){eb.textContent=dbErr(e);eb.hidden=false}
 }
+/* état simple d'un devis : À envoyer, Envoyé, En attente, Accepté, Annulé (+ motif) */
+function devisEtat(d){const st=d.statut||"Brouillon";
+  if(st==="Brouillon")return["À envoyer","","n"];
+  if(st==="Accepté"){const pa=devisPaye(d),t=devisTotal(d);return["Accepté",!d.venteId?"vente à créer"+(pa>0?" · acompte "+eurC(pa)+" reçu":""):pa>0&&pa>=t-0.009?"payé":pa>0?"acompte "+eurC(pa)+" reçu":"","ok"]}
+  if(devisRenouv(d))return["En attente","renouvellement demandé","warn"];
+  if(devisExpire(d))return["Annulé","sans réponse après 48 h","bad"];
+  if(st==="En attente")return["En attente","la cliente réfléchit"+(d.limite?" · "+Math.max(0,Math.round((Date.parse(d.limite)-Date.now())/36e5))+" h":""),"warn"];
+  if(st==="Envoyé")return["Envoyé",d.limite?"expire dans "+Math.max(0,Math.round((Date.parse(d.limite)-Date.now())/36e5))+" h":"","ink"];
+  if(st==="Refusé"&&d.refusPar==="cliente")return["Annulé","refusé par la cliente"+(d.refusRaison?" · "+d.refusRaison:""),"bad"];
+  return["Annulé","annulé par nous"+(d.refusRaison?" · "+d.refusRaison:""),"bad"]}
 function pDevisListe(){
-  const f=S.dvFilter||"cours";let L2=[...(S.devis||[])];
-  if(f==="cours")L2=L2.filter(d=>(["Brouillon","Envoyé","En attente"].includes(d.statut||"Brouillon")&&!devisExpire(d))||devisRenouv(d)||(d.statut==="Accepté"&&!d.venteId));
-  if(f==="acceptes")L2=L2.filter(d=>d.statut==="Accepté");
-  if(f==="archives")L2=L2.filter(d=>(devisExpire(d)&&!devisRenouv(d))||["Refusé","Annulé"].includes(d.statut));
-  L2.sort((a,b)=>(b.numero||"").localeCompare(a.numero||""));
-  return`${pageHead("Devis","Envoyez le lien : la cliente accepte et paie (acompte ou totalité), met en attente 48 h ou décline. Sans réponse, le devis se clôt seul au bout de 48 h.")}
-  ${db&&canWrite?`<button class="btn" data-act="dv-new">+ Nouveau devis</button>`:""}
-  ${filterBar("dvFilter",f,[["cours","En cours"],["acceptes","Acceptés"],["archives","Archivés"],["tous","Tous"]])}
-  ${sp(`<div class="list">${L2.map(d=>`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · ${devisChip(d)}${d.statut==="Accepté"&&!d.venteId?' <span class="chip warn">vente à créer</span>':""}${d.objet?" · "+esc(d.objet):""}</span></button>`).join("")||`<div class="empty">Aucun devis ${f==="tous"?"":"ici"}.</div>`}</div>`,"devisv",L2[0]&&L2[0].id)}`;
+  const k=S.dvMois||today().slice(0,7);const f=S.dvFilter&&["tous","À envoyer","Envoyé","En attente","Accepté","Annulé"].includes(S.dvFilter)?S.dvFilter:"tous";
+  const q=(S.q||"").trim().toLowerCase();const tous=[...(S.devis||[])];
+  let L2=q?tous.filter(d=>((d.numero||"")+" "+(d.client||"")+" "+(d.objet||"")+" "+(d.lignes||[]).map(l=>l.libelle||"").join(" ")).toLowerCase().includes(q)):tous.filter(d=>ym(d.date||"")===k||(devisEtat(d)[0]==="À envoyer")||(devisEtat(d)[0]==="Accepté"&&!d.venteId));
+  const cnt=e=>L2.filter(d=>devisEtat(d)[0]===e).length;
+  const L3=f==="tous"?L2:L2.filter(d=>devisEtat(d)[0]===f);
+  L3.sort((a,b)=>(b.numero||"").localeCompare(a.numero||""));
+  return`${pageHead("Devis","Les devis du mois choisi. Sans réponse, un devis se clôt tout seul au bout de 48 h.")}
+  <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="dvmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="dvmois" data-d="1" aria-label="Mois suivant">›</button></div>${db&&canWrite?`<button class="btn" data-act="dv-new">+ Nouveau devis</button>`:""}</div>
+  <div class="vh" style="margin:0 0 12px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de devis, création…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les devis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":"Les devis à envoyer et les ventes à créer restent toujours visibles"}</span></div>
+  ${filterBar("dvFilter",f,[["tous","Tous · "+L2.length],["À envoyer","À envoyer"+(cnt("À envoyer")?" · "+cnt("À envoyer"):"")],["Envoyé","Envoyé"+(cnt("Envoyé")?" · "+cnt("Envoyé"):"")],["En attente","En attente"+(cnt("En attente")?" · "+cnt("En attente"):"")],["Accepté","Accepté"+(cnt("Accepté")?" · "+cnt("Accepté"):"")],["Annulé","Annulé"+(cnt("Annulé")?" · "+cnt("Annulé"):"")]])}
+  ${sp(`<div class="list">${L3.map(d=>{const e=devisEtat(d);return`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · <span class="chip ${e[2]}">${e[0]}</span>${e[1]?" · "+esc(e[1]):""}${d.objet?" · "+esc(d.objet):""}</span></button>`}).join("")||`<div class="empty">Aucun devis ici.</div>`}</div>`,"devisv",L3[0]&&L3[0].id)}`;
 }
 function pDevis(id){
   const d=(S.devis||[]).find(x=>x.id===id);if(!d)return pageHead("Devis")+`<div class="empty">Devis introuvable.</div>`;
