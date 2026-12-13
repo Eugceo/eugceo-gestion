@@ -809,6 +809,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
+  if(["lot-add","lot-del","lr-save","promo-set","promo-off"].includes(a)){lotAction(a,b);return}
   if(a==="justif-opt"){const v=b.dataset.v==="1";b.disabled=true;db.collection(b.dataset.col).doc(b.dataset.id).update({sansJustif:v,modifieLe:new Date().toISOString()}).then(()=>toast(v?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé")).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="recu"){marquerRecu(b);return}
   if(a==="payer"){marquerPaye(b);return}

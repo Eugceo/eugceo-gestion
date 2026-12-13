@@ -724,3 +724,33 @@ input.ocr,select.ocr{background:#fbf3dc!important;border-color:#C4A046!important
 
 #form.simple .adv{display:none}
 .advt{margin:-4px 0 4px}
+/* stock en tuiles, regroupé par modèle */
+.skg{margin:18px 0 6px}
+.skh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px;font-family:var(--display);font-size:24px;font-weight:600}
+.skh small{font-family:var(--body);font-size:13px;font-weight:400;color:var(--muted)}
+.skl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.skt{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.skt:hover{border-color:var(--muted)}
+.skp{width:56px;height:56px;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.skp img{width:100%;height:100%;object-fit:cover}
+.skp b{font-family:var(--display);font-size:22px;font-weight:600}
+.ski{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ski b{font-weight:500}
+.ski small{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skx{font-size:13px}
+.skq{display:flex;flex-direction:column;align-items:center;min-width:54px;padding:6px 8px;border-radius:10px;background:var(--surface)}
+.skq b{font-family:var(--display);font-size:28px;font-weight:600;line-height:1}
+.skq small{font-size:11px;color:var(--muted)}
+.skq.ok{background:var(--ok-bg)}.skq.ok b{color:var(--ok)}
+.skq.warn{background:var(--warn-bg)}.skq.warn b{color:var(--warn)}
+.skq.bad{background:var(--bad-bg)}.skq.bad b{color:var(--bad)}
+@media (max-width:640px){.skl{grid-template-columns:1fr}}
+/* calculatrice de promotion, création de lot */
+.calc,.lotnew{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+.lotnew{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.calcout{margin:12px 0 0;line-height:1.6}
+.calc .btn,.lotnew .btn{align-self:flex-start;margin-top:10px}
+.lotnew .lotrow{grid-template-columns:1.5fr repeat(var(--n,3),1fr);margin:0}
+.calc3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+@media (max-width:640px){.calc3{grid-template-columns:1fr 1fr}.calc3>:first-child{grid-column:1/-1}
+  .lotnew .lotrow{grid-template-columns:repeat(var(--n,3),1fr)}.lotnew .lotrow>#lnM{grid-column:1/-1}}
