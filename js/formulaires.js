@@ -510,7 +510,8 @@ function openForm(col,id,prefill){
   ${id&&col==="ventes"&&!ro&&livPossible(d)?`<button class="btn ghost" type="button" data-act="liv-add" data-id="${esc(id)}">Ajouter des frais de livraison</button><p class="note">Si la cliente avait choisi le retrait mais veut finalement être livrée : les frais s'ajoutent à la vente et un lien de paiement est créé.</p><div id="livBox"></div>`:""}
   ${id&&col==="ventes"&&!ro&&venteReste(d)>0?slAskHtml({...d,id})+`<button class="linkbtn" type="button" data-act="solde-link" data-id="${esc(id)}">Lien à partager (WhatsApp, SMS…)</button><div id="soldeBox"></div>`:""}
   ${id&&col==="ventes"&&d.origine==="site"?`<p class="note">Vente créée automatiquement par un paiement sur eugceo.fr${d.email?" · "+esc(d.email):""}${d.telephone?" · "+esc(d.telephone):""}.</p>`:""}
-  ${id&&!ro&&(col!=="codes_promo"||!S.ventes.some(v=>v.codePromo===id||v.cagnotteCode===id))?`<button class="btn danger" type="button" data-act="del">Supprimer</button>`:""}
+  ${id&&!ro&&!estPaye(col,d)&&(col!=="codes_promo"||!S.ventes.some(v=>v.codePromo===id||v.cagnotteCode===id))?`<button class="btn danger" type="button" data-act="del">Supprimer</button>`:""}
+  ${id&&!ro&&estPaye(col,d)?`<p class="note">${col==="ventes"?"Achat payé : il ne peut plus être supprimé. S'il faut l'annuler, passez-le en « Annulée » ou « Remboursée ».":"Payé : ne peut plus être supprimé, il apparaît dans la banque."}</p>`:""}
   ${id&&col==="codes_promo"&&S.ventes.some(v=>v.codePromo===id||v.cagnotteCode===id)?`<p class="note">Ce code a déjà servi à des ventes : il ne peut pas être supprimé (sa cagnotte et l'historique en dépendent). Pour qu'il ne marche plus, mets « Code actif » sur Non.</p>`:""}
   ${id?`<p class="note" id="byline"></p>`:""}
   </form></div>`;
@@ -649,8 +650,10 @@ function afterProduct(pid,body){
   if(body&&!S.produits.some(x=>x.id===pid))S.produits.push({id:pid,...body});
   if(S.returnTo){const r=S.returnTo;S.returnTo=null;openForm(r.col,r.id,{...r.draft,produitId:pid,prixUnit:r.draft.prixUnit||(body&&body.prixAchat)||""})}else closeSheet(true);
 }
+/* un achat payé (vente encaissée, achat ou dépense réglé) ne se supprime pas */
+function estPaye(col,d){if(!d)return false;if(col==="ventes")return d.statut==="Payée"||d.statut==="Remboursée"||encaissements(d).length>0;if(col==="achats"||col==="depenses")return!!d.datePaiement;return false}
 async function del(btn){
-  if(!current||!db)return;
+  if(!current||!db)return;if(current.orig&&estPaye(current.col,current.orig)){toast("Payé : ne peut pas être supprimé");return}
   if(!btn.classList.contains("armed")){btn.classList.add("armed");btn.textContent="Confirmer la suppression";return}
   const {col,id,orig}=current;
   try{
