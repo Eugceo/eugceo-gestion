@@ -3,7 +3,7 @@
 function bqLien(t){return t.lien&&t.lien.col?t.lien:null}
 function bqCandidats(t){const m=n(t.montant),d=t.date||"";const dd=x=>x?Math.abs((new Date(x+"T12:00:00")-new Date(d+"T12:00:00"))/864e5):999;const out=[];
   const pris=new Set();S.banque.filter(x=>x.id!==t.id&&bqLien(x)).forEach(x=>{const li=x.lien;(li.col==="multi"?li.items||[]:[li]).forEach(i=>pris.add(i.col+"/"+i.id+"/"+(i.part||"")))});
-  if(m>0){for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;const E=encaissements(v).filter(x=>x.m>0);E.forEach((x,i)=>{const k="ventes/"+v.id+"/"+i;if(pris.has(k)||estEsp(x.moyen))return;const ec=Math.abs(x.m-m);const stripe=/stripe/i.test(t.libelle)&&x.m>m&&x.m-m<=x.m*0.035+0.3;if((ec<0.01||stripe)&&dd(x.d)<=12)out.push({col:"ventes",id:v.id,part:String(i),label:(v.numFacture||"Vente")+" · "+(v.client||"")+(x.av?" · acompte":" · règlement"),m:x.m,ecart:dd(x.d)+(stripe?5:0)})})}
+  if(m>0){for(const v of S.ventes){if(/^\s*\[test\]/i.test(v.client||""))continue;const E=encaissements(v).filter(x=>x.m>0);E.forEach((x,i)=>{const k="ventes/"+v.id+"/"+i;if(pris.has(k)||estEsp(x.moyen))return;const ec=Math.abs(x.m-m);const stripe=/stripe/i.test(t.libelle)&&x.m>m&&x.m-m<=x.m*0.035+0.3;if((ec<0.01||stripe)&&dd(x.d)<=12)out.push({col:"ventes",id:v.id,part:String(i),label:(v.numero||"Vente")+" · "+(v.client||"")+(x.av?" · acompte":" · règlement"),m:x.m,ecart:dd(x.d)+(stripe?5:0)})})}
     for(const f of S.financement){if(pris.has("financement/"+f.id+"/"))continue;if(Math.abs(n(f.montant)-m)<0.01&&dd(f.date)<=12)out.push({col:"financement",id:f.id,label:(f.nature==="Dépôt d'espèces à la banque"?"Dépôt d'espèces":f.nature==="Capital social versé"?"Capital":f.nature==="Emprunt reçu"?"Avance":"Apport")+" · "+(f.description||f.personne||""),m:n(f.montant),ecart:dd(f.date)})}}
   else{const a=-m;for(const x of S.depenses){if(pris.has("depenses/"+x.id+"/"))continue;if(Math.abs(n(x.montant)-a)<0.01&&dd(x.datePaiement||x.date)<=12)out.push({col:"depenses",id:x.id,label:(x.ref||"Dépense")+" · "+(x.fournisseur||"")+" · "+(x.categorie||""),m:n(x.montant),ecart:dd(x.datePaiement||x.date)})}
     for(const f of S.financement){if(pris.has("financement/"+f.id+"/"))continue;const sg=f.nature==="Retrait d'espèces pour la caisse"?-1:(L.natures[f.nature]||1);if(sg<0&&Math.abs(n(f.montant)-a)<0.01&&dd(f.date)<=12)out.push({col:"financement",id:f.id,label:(f.nature==="Retrait d'espèces pour la caisse"?"Retrait pour la caisse":f.nature||"Sortie")+(f.description?" · "+f.description:""),m:n(f.montant),ecart:dd(f.date)})}
@@ -110,7 +110,7 @@ function ficheHtml(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const p=
   </div>`}
 function vFiche(id){const v=S.ventes.find(x=>x.id===id);if(!v)return;const s2=venteStatut(v);
   const sh=$("#sheet");current=null;
-  sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Vente${v.numFacture?" "+esc(v.numFacture):""}</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div>
+  sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Vente${v.numero?" "+esc(v.numero):""}</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div>
   ${ficheHtml(id)}`;
   sh.hidden=false;sh.scrollTop=0;document.body.style.overflow="hidden"}
 function exChip(d){return""}

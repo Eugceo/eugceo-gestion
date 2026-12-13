@@ -352,7 +352,7 @@ function detailAv(v){return Array.isArray(v.avanceDetail)&&v.avanceDetail.length
 function portHintDep(){const k=rdvCfg().km;return`Chez la cliente : <input id="kmDep" inputmode="decimal" placeholder="km" aria-label="Distance en km" style="width:5em;padding:4px 6px;font-size:14px;display:inline-block"> km → ${n(k.forfait)>0?"forfait "+eur(n(k.forfait)):eur(n(k.prix))+" par tranche de "+esc(k.tranche)+" km"+(k.allerRetour?" (aller-retour)":"")}. Vide si c'est à Cesson.`}
 function fVente(d){
   const paid=d.statut||"Payée";
-  return`${F("date","Date de la vente",dateI("date",d.date||today()))}
+  return`${d.id&&d.statut==="Payée"&&d.numero?`<p class="note" style="margin:0 0 6px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px">Facture ${esc(d.numero)} payée. Si vous changez ce qui figure dessus (cliente, articles, prix, remise, port, date), elle sera annulée par un avoir et remplacée par une nouvelle facture avec un nouveau numéro. L'ancienne reste consultable.</p>`:""}${F("date","Date de la vente",dateI("date",d.date||today()))}
   ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required list="dlClientes"')+`<datalist id="dlClientes">${(()=>{try{return clientesConnues().map(c=>`<option value="${esc(c.nom)}">${esc([c.tel,c.adresse].filter(Boolean).join(" · "))}</option>`).join("")}catch(_){return""}})()}</datalist>`,d.id?"":"Cliente déjà venue : choisissez-la, ses coordonnées se remplissent toutes seules.")}
   ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}<div id="ruptBox">${d.id?"":ruptureLot(d.produitId)}</div>
   <div class="field"><span class="lbl">Autres articles</span><div class="lines" id="arLines">${(Array.isArray(d.articles)?d.articles:[]).map(arLine).join("")}</div><button type="button" class="linkbtn addline" data-act="ar-add">+ Ajouter un autre article</button><span class="hint">Article ou lot. Pour vendre plusieurs choses ensemble : chacun sort du stock et a sa ligne sur la facture. Le prix se met tout seul et reste modifiable.</span></div>
@@ -641,7 +641,13 @@ async function save(){
   body.modifieLe=new Date().toISOString();if(!orig.id){body.creeLe=body.modifieLe;if(myId)body.par=myId}
   const btns=document.querySelectorAll('[data-act="save"],#form .btn[type="submit"]');btns.forEach(b=>b.disabled=true);
   try{
-    if(col==="ventes"&&id&&orig&&orig.statut==="Payée"&&orig.numFacture){const avant={...orig};delete avant.versions;delete avant.id;body.versions=[...(Array.isArray(orig.versions)?orig.versions:[]),{le:new Date().toISOString(),par:myId||"",avant}].slice(-20)}
+    if(col==="ventes"&&id&&orig&&orig.statut==="Payée"&&orig.numero){const avant={...orig};delete avant.versions;delete avant.id;delete avant.anciennes;delete avant.avoirs;body.versions=[...(Array.isArray(orig.versions)?orig.versions:[]),{le:new Date().toISOString(),par:myId||"",avant}].slice(-20);
+      /* la facture payée a changé : un avoir annule l'ancienne, une nouvelle facture prend un nouveau numéro ; l'ancienne reste consultable */
+      if(factChange(orig,body)){const t0=today();const av=nextAvoir(t0);const m0=venteTotal(orig);
+        body.avoirs=[...(Array.isArray(orig.avoirs)?orig.avoirs:[]),{numero:av,date:t0,facture:orig.numero,montant:m0}];
+        body.anciennes=[...(Array.isArray(orig.anciennes)?orig.anciennes:[]),{numero:orig.numero,date:orig.dateFacture||orig.date,avoir:av,avoirDate:t0,montant:m0,avant}];
+        body.numero=nextFacture(t0);body.dateFacture=t0;body.factureEnvoyeeLe="";body.factureEnvoyeeA="";
+        setTimeout(()=>toast("Facture "+orig.numero+" annulée par l'avoir "+av+" · nouvelle facture "+body.numero,9000),300)}}
     const ref=id?db.collection(col).doc(id):col==="codes_promo"?db.collection(col).doc(d.code):db.collection(col).doc();
     await ref.set(body);
     if(demId){try{await db.collection("demandes").doc(demId).update({statut:"Traitée",traiteLe:new Date().toISOString()})}catch(_){}}
@@ -849,6 +855,7 @@ document.addEventListener("click",e=>{
   if(a==="rdv-vente"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d)openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});return}
   if(a==="page"){if(b.dataset.p==="visuel"||b.dataset.p==="fichePrix")VIS.gal=null;if(b.dataset.f)S.rdvFilter=b.dataset.f;S.page=b.dataset.p||null;if(b.dataset.id)S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="facture"){if(current)closeSheet();S.page="facture";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
+  if(a==="avoir"||a==="fancienne"){if(current)closeSheet();S.page=a;S.pageId=b.dataset.id+"|"+b.dataset.k;window.scrollTo(0,0);render();return}
   if(a==="print"){window.print();return}
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
@@ -1187,6 +1194,9 @@ function pAmbassadrices(){
     <span class="s">−${e.pf} % cliente · ${e.pg} % pour elle · dès ${eur(e.min)}<br>${e.commandes.length?`${e.commandes.length} commande${e.commandes.length>1?"s":""} · ${eur(e.ca)} de ventes apportées`:"Pas encore de commande"} · cagnotte <b>${eur(e.solde)}</b>${e.enAttente?` · ${e.enAttente} en attente`:""}${e.utilise?` · ${eur(e.utilise)} déjà utilisés`:""}</span></button>`).join("")||`<div class="empty">Aucune ambassadrice pour l'instant.</div>`}</div>
   <p class="note">Les taux par défaut se changent dans Réglages des prix ; chaque ambassadrice peut avoir les siens.</p>`;
 }
+/* ce qui figure sur la facture : si l'un de ces éléments change, il faut un avoir */
+function factChange(a,b){const k=v=>JSON.stringify([v.client,v.adresse||"",v.complement||"",v.ville||"",v.date,v.produitId||"",v.designation||"",n(v.quantite)||1,n(v.prixTTC),(v.supDetail||[]).map(x=>[x.nom,n(x.montant)]),(v.articles||[]).map(x=>[x.produitId,n(x.qte),n(x.prixU)]),n(v.remise),n(v.port),venteTotal(v),v.dateEncaissement||"",v.paiement||""]);return k(a)!==k(b)}
+function nextAvoir(date){const y=(date||today()).slice(0,4);let max=0;for(const v of S.ventes)for(const a of (v.avoirs||[])){const m=String(a.numero||"").match(new RegExp("^AV-"+y+"-(\\d+)$"));if(m)max=Math.max(max,Number(m[1]))}return"AV-"+y+"-"+String(max+1).padStart(3,"0")}
 function nextFacture(date){const y=(date||today()).slice(0,4);return nextRef("ventes","EC-"+y+"-",3)}
 
 
@@ -1199,7 +1209,7 @@ async function venteApres(id,m){const v=S.ventes.find(x=>x.id===id);if(!v){setTi
     <button class="btn" data-act="tap-ok" data-id="${esc(v.id)}">Paiement accepté</button><p class="note">« Plus tard » : la vente reste à encaisser.</p></div>`;sh.hidden=false;document.body.style.overflow="hidden";return}
   if(m==="mail"){S.page="facture";S.pageId=v.id;window.scrollTo(0,0);render();toast("Facture prête : touchez « Envoyer par e-mail »",6000);return}
   const t=await assurerJeton(v);const url=t?PAY_SITE+t:"";const prenom=String(v.client||"").split(/\s+/).find(x=>x&&x!==x.toUpperCase())||"";
-  const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numFacture||""} ${partiel?"(reste à régler : "+eur(tot)+")":"d'un montant de "+eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;
+  const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numero||""} ${partiel?"(reste à régler : "+eur(tot)+")":"d'un montant de "+eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;
   const tel=String(v.telephone||"").replace(/[^\d+]/g,"").replace(/^0(\d{9})$/,"+33$1");
   const lien=m==="wa"?"https://wa.me/"+tel.replace(/^\+/,"")+"?text="+encodeURIComponent(txt):"sms:"+tel+"?&body="+encodeURIComponent(txt);
   window.open(lien,"_blank");toast(m==="wa"?"WhatsApp s'ouvre avec le message prêt":"Le SMS s'ouvre avec le message prêt",5000)}
