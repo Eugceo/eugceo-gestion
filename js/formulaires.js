@@ -845,7 +845,7 @@ document.addEventListener("click",e=>{
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
   if(a==="four-fiche-save"){fourFicheSave();return}
   if(a==="four-doc"){fourDoc(b.dataset.id);return}
-  if(a==="lot-former"){lotFormer(+b.dataset.i,b);return}
+  if(a==="lot-former"){if(!b.dataset.ok){b.dataset.ok="1";const t0=b.textContent;b.textContent="Toucher encore : les bundles sortent du stock";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=t0}},5000);return}lotFormer(+b.dataset.i,b);return}
   if(a==="lot-defaire"){lotDefaire(b.dataset.id,b);return}
   if(a==="justif-opt"){const v=b.dataset.v==="1";b.disabled=true;db.collection(b.dataset.col).doc(b.dataset.id).update({sansJustif:v,modifieLe:new Date().toISOString()}).then(()=>toast(v?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé")).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="recu"){marquerRecu(b);return}
