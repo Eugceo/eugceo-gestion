@@ -187,18 +187,18 @@ function pReferentiel(){
   const lx=LISTES.map(x=>{const cl="lx"+(1+(x.c?1:0)+(x.b?1:0));
     const rows=refListe(x.k).map(i=>lxLine(x,i)).join("");
     return`<details class="lxd"><summary>${esc(x.t)} <span class="muted">(${refListe(x.k).length})</span></summary><fieldset>${x.k==="constructions"?`<p class="note">Pour un bundle, garde « Bundle » au début du nom : c'est ce qui fait calculer le prix comme un bundle.</p>`:""}<div class="line ${cl} head"><span>Nom</span>${x.c?"<span>Code</span>":""}${x.b?"<span>Bonus</span>":""}<span></span></div><div class="lines lxLines" data-k="${x.k}">${rows}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="lx-add" data-k="${x.k}">+ Ajouter</button>`}</fieldset></details>`}).join("");
-  return`${pageHead("Référentiel","Toutes les listes de l'app : noms, codes utilisés dans les codes produits, et bonus ajouté au coefficient de prix.")}
+  return`${pageHead("Référentiel","Les listes de l'app : noms, codes et bonus de prix.")}
   <form class="f" id="refForm" novalidate>
-   <fieldset><legend>Couleurs</legend><div class="line rf head"><span>Nom</span><span>Code</span><span>Bonus</span><span></span></div><div class="lines" id="rfLines">${cl}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="rf-add">+ Ajouter une couleur</button>`}
-    <p class="note">Bonus : 0 pour une couleur naturelle, 0,05 pour un blond, 0,1 pour une couleur fantaisie… Il s'ajoute au coefficient quand la couleur est choisie comme « couleur obtenue » dans une vente.</p></fieldset>
-   <fieldset><legend>Modèles</legend><div class="line rm3 head"><span>Nom</span><span>Code</span><span>Bonus</span><span></span></div><div class="lines" id="rmLines">${ml}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="rm-add">+ Ajouter un modèle</button>`}</fieldset>
+   <p class="note" style="margin:0">Touchez une liste pour l'ouvrir.</p>
+   <details class="lxd"><summary>Couleurs <span class="muted">(${refCouleurs().length})</span></summary><fieldset><div class="line rf head"><span>Nom</span><span>Code</span><span>Bonus</span><span></span></div><div class="lines" id="rfLines">${cl}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="rf-add">+ Ajouter une couleur</button>`}
+    <p class="note">Bonus : 0 pour une couleur naturelle, 0,05 pour un blond, 0,1 pour une couleur fantaisie.</p></fieldset></details>
+   <details class="lxd"><summary>Modèles <span class="muted">(${refModeles().length})</span></summary><fieldset><div class="line rm3 head"><span>Nom</span><span>Code</span><span>Bonus</span><span></span></div><div class="lines" id="rmLines">${ml}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="rm-add">+ Ajouter un modèle</button>`}</fieldset></details>
    ${lx}
    <details class="lxd"><summary>Fourchettes d'achat <span class="muted">(${fourchettesRef().length})</span></summary><fieldset>
     <p class="note">Prix d'achat normal d'un article (en €, par pièce ou par bundle de 100 g), par type et par longueur. Tes achats l'ajustent tout seuls ; un prix à plus de 30 % hors des bornes n'est pas pris en compte. Pour les bundles, le prix minimum et le plancher se calculent sur la moyenne.</p>
     <div class="line fq head"><span>Type</span><span>De (″)</span><span>À (″)</span><span>Achat min €</span><span>Achat max €</span><span>Vente marché min €</span><span>Vente marché max €</span><span>Avec tes achats</span><span></span></div>
     <div class="lines" id="fqLines">${fourchettesRef().map(fqLine).join("")}</div>${ro?"":`<button type="button" class="linkbtn addline" data-act="fq-add">+ Ajouter une fourchette</button>`}</fieldset></details>
-   <p class="note">Bonus : ce qui s'ajoute au coefficient de prix quand l'élément est choisi (0,06 = +6 %). Laisse 0 si l'élément ne change pas le prix.</p>
-   <p class="note">Changer un nom ou un code ne modifie pas les produits déjà créés. Retirer un élément ne l'efface pas des produits qui l'utilisent : il reste affiché sur leur fiche.</p>
+   <p class="note">Bonus : ce qui s'ajoute au coefficient de prix (0,06 = +6 %). Changer ou retirer un élément ne modifie pas les produits déjà créés.</p>
    <p class="err" id="refMsg" hidden></p>
    ${ro?"":`<button class="btn" type="submit">Enregistrer</button>`}
   </form>`;

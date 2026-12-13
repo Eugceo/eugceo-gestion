@@ -6,7 +6,7 @@ function pReglages(){
   return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les autres rubriques.")}<div class="rgcols">
   <section class="rgs"><h2 class="ah2">Prix</h2><div class="list">
     ${R('data-act="reglages"',"Réglages des prix","Marges, transport, grille, options")}
-    ${R('data-act="page" data-p="referentiel"',"Référentiel","Modèles et couleurs ; autres listes repliées")}
+    ${R('data-act="page" data-p="referentiel"',"Référentiel","Couleurs, modèles et autres listes")}
   </div></section>
   <section class="rgs"><h2 class="ah2">Site eugceo.fr</h2><div class="list">
     ${R('data-act="page" data-p="site"',"Le site","Textes, photos, créations en ligne")}

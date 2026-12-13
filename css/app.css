@@ -915,3 +915,6 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .mplus{display:flex;flex-direction:column;gap:18px}
 .mplus .grp{display:flex;flex-direction:column;gap:8px}
 @media (min-width:1024px){.mpay [data-m="tap"]{display:none}}
+
+.sup3 input{width:100%;min-width:0}.sup3 td{vertical-align:middle}.sup3 td:first-child{font-weight:500}
+.lxd+.lxd,.lxd+details,fieldset+details.more,details.more+details.more{margin-top:10px}

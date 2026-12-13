@@ -680,44 +680,40 @@ function openReglages(){
   const row=(id,l,h)=>F(id,l,money(id,["fraisVente","margeMin","margeMinBundle","margeCible","margeCibleDemi","margeCibleBundle"].includes(id)?r2(n(R[id])*100):R[id]),h);
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>Réglages des prix</h2></div></div>
   <div class="wrap"><form class="f" id="form" novalidate>
-   <div class="two">${row("tauxH","Taux horaire création (€/h)")}${row("tauxPrest","Taux horaire prestation (€/h)")}</div>
-   <div class="two">${row("transport","Transport + import par pièce (€)","Fret, douane, TVA import. Ajouté au coût de chaque perruque pour calculer le prix.")}${row("tempsDefaut","Temps par défaut (h)")}</div>
-   <div class="three">${row("packStandard","Pack Standard (€)")}${row("packPremium","Pack Premium (€)")}${row("packSignature","Pack Signature (€)")}</div>
-   <fieldset><legend>Bundles</legend>
-    <div class="three">${row("coefBaseBundle","Coefficient de base")}${row("packBundle","Pack Bundle (€)")}${row("transportBundle","Transport + import (€)")}</div>
-    <p class="note">Grille de prix : prix d'un bundle de 20″ selon son type, puis le même écart à chaque 2″ de plus ou de moins. Laisse un prix vide pour calculer ce type au coefficient.</p>
+   <p class="note" style="margin:0">L'essentiel est en haut. Le reste est rangé : touchez un titre pour l'ouvrir.</p>
+   <fieldset><legend>L'essentiel</legend>
+    <div class="two">${row("multPrix","Prix de base = prix d'achat ×","2 = le double du prix d'achat, jamais sous le plancher.")}${row("arrondi","Arrondi du prix (€)","5 = aux 5 € les plus proches. 0 = à l'euro.")}</div>
+    <div class="two">${row("fraisVente","Frais de vente (% du prix)")}${row("margeMin","Marge minimale perruques (%)","Sous ce prix, l'app vous prévient.")}</div></fieldset>
+   <details class="more"><summary>Tarifs de pose et remise en forme</summary><div>
+    <div class="three">${row("pose_simple","Pose simple (€)")}${row("pose_layers","Pose avec Layers (€)")}${row("pose_tissage","Pose de tissage (€)")}</div>
+    <div class="two">${row("remisePrix","Remise en forme (€)")}${row("remiseH","Temps compris (h)")}</div>
+    <p class="note">Prix fixes, proposés tout seuls dans une vente : vous pouvez toujours en mettre un autre.</p></div></details>
+   <details class="more"><summary>Suppléments : coloration, coupe…</summary><div>
+    <table class="vt fl sup3"><thead><tr><th>Travail</th><th>Perruque (€)</th><th>Par bundle (€)</th></tr></thead><tbody>${SUPS.map(([k,l])=>`<tr><td>${esc(l)}</td><td>${money("sup_"+k+"_p",R["sup_"+k+"_p"]).replace("<input",`<input aria-label="${esc(l)} perruque"`)}</td><td>${money("sup_"+k+"_b",R["sup_"+k+"_b"]).replace("<input",`<input aria-label="${esc(l)} par bundle"`)}</td></tr>`).join("")}</tbody></table>
+    ${row("coefMatieres","Matières : coût ×","Teinture, oxydant… comptés à leur coût multiplié par ce nombre.")}</div></details>
+   <details class="more"><summary>Bundles : grille et plancher</summary><div>
     <div class="three">${row("grilleSD","Simple (SD) 20″ (€)")}${row("grilleDD","Doublé (DD) 20″ (€)")}${row("grilleSDD","Super doublé (SDD) 20″ (€)")}</div>
-    <div class="two">${row("grillePas","Écart tous les 2″ (€)")}${row("margeMinBundle","Marge minimale bundles (%)","Plancher des bundles.")}</div>
-    <p class="note">Un bundle se vend tel quel : pas de temps de travail par défaut. Le prix de la grille ne descend jamais sous le plancher.</p></fieldset>
-   <div class="two">${row("fraisVente","Frais de vente (% du prix)")}${row("margeMin","Marge minimale perruques (%)","Prix plancher : sous ce prix, l'app te prévient.")}</div>
-   <div class="two">${row("multPrix","Prix de base = prix d'achat ×","Méthode principale. 2 = le double du prix d'achat (le plus haut entre ton prix et la moyenne de la fourchette), jamais sous le plancher. 0 = ancien calcul (coefficients et grille).")}${row("multMin","Ancien calcul : minimum = prix d'achat ×")}</div>
-   <div class="three">${row("margeCible","Marge prix de base : perruques (%)","Prix de base = coût de revient + cette marge + frais de vente. 0 : calcul par coefficients.")}${row("margeCibleDemi","Demi-têtes et ponytails (%)")}${row("margeCibleBundle","Bundles (%)")}</div>
-   <fieldset><legend>Tarifs de pose</legend>
-     <div class="three">${row("pose_simple","Pose simple (€)")}${row("pose_layers","Pose avec Layers (€)")}${row("pose_tissage","Pose de tissage (€)")}</div>
-     <p class="note">Prix fixes. Dans une vente, choisis la prestation (pose simple, avec Layers ou tissage) : le prix se met tout seul, et tu peux toujours en mettre un autre.</p></fieldset>
-   <fieldset><legend>Boutique en ligne</legend>
+    <div class="two">${row("grillePas","Écart tous les 2″ (€)")}${row("margeMinBundle","Marge minimale bundles (%)")}</div>
+    <div class="three">${row("coefBaseBundle","Coefficient de base")}${row("packBundle","Emballage bundle (€)")}${row("transportBundle","Transport + import (€)")}</div>
+    <p class="note">Prix d'un bundle de 20″ selon son type, puis le même écart tous les 2″. Prix vide = calculé au coefficient. Jamais sous le plancher. Comme pour les perruques, la grille ne sert que si le bundle n'a pas de prix d'achat.</p></div></details>
+   <details class="more"><summary>Coûts : temps, transport, emballage</summary><div>
+    <div class="two">${row("tauxH","Taux horaire création (€/h)")}${row("tauxPrest","Taux horaire prestation (€/h)")}</div>
+    <div class="two">${row("transport","Transport + import par pièce (€)","Fret, douane, TVA import.")}${row("tempsDefaut","Temps par défaut (h)")}</div>
+    <div class="three">${row("packStandard","Pack Standard (€)")}${row("packPremium","Pack Premium (€)")}${row("packSignature","Pack Signature (€)")}</div></div></details>
+   <details class="more"><summary>Boutique en ligne</summary><div>
     <div class="three">${row("livraisonFR","Livraison métropole (€)")}${row("livraisonDOM","Livraison outre-mer (€)")}${row("acomptePct","Acompte sur commande (%)")}</div>
-    <p class="note">Appliqués aux paiements sur eugceo.fr. Pense à garder les CGV cohérentes si tu les changes.</p></fieldset>
-   <fieldset><legend>Forfait remise en forme</legend>
-    <div class="two">${row("remisePrix","Prix (€)")}${row("remiseH","Temps compris (heures)","Sert au prix de revient.")}</div>
-    <p class="note">Comprend le nettoyage et le lissage ou la redéfinition des boucles. Tout autre travail ajouté dans la vente (coloration, coupe…) s'ajoute au forfait.</p></fieldset>
-   ${row("coefBase","Coefficient de base","Le curseur de positionnement de la Maison. Chaque caractéristique du produit y ajoute un bonus.")}
-   ${row("arrondi","Arrondi du prix conseillé (€)","5 = arrondi aux 5 € les plus proches. 0 = à l'euro.")}
-   <fieldset><legend>Suppléments ajoutés au prix de base</legend>
-    <p class="note">Dans une vente, chaque travail ajouté (coloration, coupe…) ajoute son supplément au prix de base. Pour les bundles, le supplément est par bundle. La préparation de base est comprise dans le prix de base.</p>
-    ${SUPS.map(([k,l])=>`<div class="two">${row("sup_"+k+"_p",l+" · perruque (€)")}${row("sup_"+k+"_b",l+" · par bundle (€)")}</div>`).join("")}
-    ${row("coefMatieres","Matières : coût × ","Les matières utilisées (teinture, oxydant…) s'ajoutent au prix à leur coût multiplié par ce nombre.")}</fieldset>
-   <fieldset><legend>Lot de bundles</legend>
-    <div class="two">${row("lotBundleTaille","Nombre de bundles par lot")}${row("lotBundleRemise","Remise par lot (€)","Appliquée toute seule sur le site et dans l'app. 0 = pas de remise.")}</div>
-    <fieldset><legend>Promotion en % sur les bundles</legend>
-     ${row("lotBundlePct","Remise en % (dès le même nombre de bundles)","Ex. 20 = −20 % sur tous les bundles. Pendant les dates ci-dessous, elle remplace la remise en €. 0 = pas de promotion.")}
-     <div class="three">${F("lotPctNom","Nom de la promotion",inp("lotPctNom",R.lotPctNom||"",'placeholder="ex. Black Friday"'))}${F("lotPctDebut","Du",dateI("lotPctDebut",R.lotPctDebut||""))}${F("lotPctFin","Au (inclus)",dateI("lotPctFin",R.lotPctFin||""))}</div>
-     <p class="note">En dehors de ces dates, c'est la remise en € par lot qui s'applique. Dates vides = la remise en % s'applique tout le temps.</p></fieldset>
-   <fieldset><legend>Ambassadrices (valeurs par défaut)</legend>
-    <div class="two">${row("parrainPct","Remise cliente et gain ambassadrice (%)")}${row("parrainMin","Achat minimum (€)")}</div>
-    ${row("parrainDelai","Délai avant gain (jours)","Délai de rétractation.")}</fieldset>
-   <p class="note">Prix conseillé = prix de revient × coefficient ÷ (1 − frais de vente), arrondi.</p>
-   <p class="note">Prix plancher = (prix d'achat + temps × taux + packaging + transport) × (1 + marge) ÷ (1 − frais de vente).</p>
+    <p class="note">Pour les paiements sur eugceo.fr. Gardez les CGV cohérentes si vous les changez.</p></div></details>
+   <details class="more"><summary>Remise automatique sur les bundles et ambassadrices</summary><div>
+    <p class="note">Les lots et les réductions se gèrent dans Stock › Promotions. Ici : la remise qui s'applique toute seule dès un certain nombre de bundles.</p>
+    <div class="two">${row("lotBundleTaille","Dès combien de bundles")}${row("lotBundleRemise","Remise par lot (€)","0 = pas de remise.")}</div>
+    ${row("lotBundlePct","Ou remise en % sur tous les bundles","Pendant les dates ci-dessous, elle remplace la remise en €. 0 = aucune.")}
+    <div class="three">${F("lotPctNom","Nom",inp("lotPctNom",R.lotPctNom||"",'placeholder="ex. Black Friday"'))}${F("lotPctDebut","Du",dateI("lotPctDebut",R.lotPctDebut||""))}${F("lotPctFin","Au (inclus)",dateI("lotPctFin",R.lotPctFin||""))}</div>
+    <div class="three">${row("parrainPct","Ambassadrices : remise et gain (%)")}${row("parrainMin","Achat minimum (€)")}${row("parrainDelai","Délai avant gain (jours)")}</div></div></details>
+   <details class="more"><summary>Calcul de secours (coefficients)</summary><div>
+    <p class="note">Sert seulement pour un article sans prix d'achat, ou si « prix d'achat × » est à 0.</p>
+    <div class="two">${row("coefBase","Coefficient de base")}${row("multMin","Minimum = prix d'achat ×")}</div>
+    <div class="three">${row("margeCible","Marge perruques (%)")}${row("margeCibleDemi","Demi-têtes et ponytails (%)")}${row("margeCibleBundle","Bundles (%)")}</div>
+    <p class="note">Prix conseillé = prix de revient × coefficient ÷ (1 − frais de vente), arrondi.<br>Prix plancher = (prix d'achat + temps × taux + emballage + transport) × (1 + marge) ÷ (1 − frais de vente).</p></div></details>
    <p class="err" id="formErr" hidden></p>
    ${ro?"":`<button class="btn" type="submit">Enregistrer</button>`}
   </form></div>`;
