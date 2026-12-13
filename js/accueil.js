@@ -44,14 +44,7 @@ function vAccueil(){
   const prochains=R.filter(d=>!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,4);
   const jr=s=>new Date(s+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"});
   const rdvL=prochains.map(d=>`<button type="button" class="arow" data-act="agenda-jour" data-d="${esc(d.date)}"><span class="dk-bar" style="background:${col(d)}"></span><span class="atime">${d.date===t0?"Aujourd'hui":esc(jr(d.date))}<br><b>${esc(d.heure||"")}</b></span><span class="at"><b>${esc(d.prestation||"Rendez-vous")}${d.nom?" · "+esc(d.nom):""}</b><small>${rdvSt(d)==="À confirmer"?"à confirmer · ":""}${d.lieu==="domicile"?"chez la cliente":esc(d.lieuTexte||"")}</small></span></button>`).join("")||`<div class="empty" style="padding:14px 0">Aucun rendez-vous à venir.</div>`;
-  /* notifications : devis et demandes, justificatifs manquants */
-  const dem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
-  const dv=(S.devis||[]).filter(d=>(d.statut==="Accepté"&&!d.venteId)||d.statut==="En attente"||devisRenouv(d)||(d.statut||"Brouillon")==="Brouillon");
-  const nRow=(t,s,act)=>`<div class="nrow"><span class="at"><b>${t}</b><small>${s}</small></span><span class="nact">${act}</span></div>`;
-  const dRows=[...dem.slice(0,4).map(d=>nRow(esc((d.type==="commande"?"Commande":d.type==="contact"?"Message":"Demande")+" du site · "+(d.nom||"")),esc((d.message||d.prestation||"").slice(0,90))+(d.envoyeLe?" · "+depuis(d.envoyeLe):""),`<button type="button" class="btn small" data-act="dem-devis" data-id="${esc(d.id)}">Répondre avec un prix</button>`)),
-    ...dv.slice(0,4).map(d=>nRow(esc("Devis "+(d.numero||"")+" · "+(d.client||"")),d.statut==="Accepté"?"accepté"+(devisPaye(d)>0?" · acompte "+eurC(devisPaye(d))+" reçu":""):devisRenouv(d)?"renouvellement demandé":(d.statut||"Brouillon")==="Brouillon"?"à envoyer":"en attente · la cliente réfléchit",`<button type="button" class="alnk" data-act="page" data-p="devisv" data-id="${esc(d.id)}">${d.statut==="Accepté"?"Créer la vente":"Voir"} ›</button>`))];
-  const J=[...S.depenses.filter(manqueJustif).map(x=>({c:"depenses",x,t:x.fournisseur||"Dépense",m:n(x.montant)})),...S.achats.filter(manqueJustif).map(x=>({c:"achats",x,t:(x.fournisseur||"Achat"),m:achatTotal(x)})),...S.financement.filter(manqueJustif).map(x=>({c:"financement",x,t:x.nature||"Financement",m:n(x.montant)}))].sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||""));
-  const jRows=J.slice(0,4).map(j=>nRow(esc(j.t)+" · "+eur(j.m),dfr(j.x.date)+(j.x.description?" · "+esc(j.x.description):""),`<button type="button" class="alnk" data-act="doc-pick" data-col="${j.c}" data-id="${esc(j.x.id)}" data-mode="set">Ajouter</button><button type="button" class="alnk" data-act="justif-opt" data-col="${j.c}" data-id="${esc(j.x.id)}" data-v="1">Pas besoin</button>`));
+  const {dem,dv,J,dRows,jRows}=notifData();
   const nTot=dem.length+dv.length+J.length;
   return `${banner()}
   <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div><div class="ak-head" style="margin:0">${monthBar()}</div></div>
@@ -155,23 +148,28 @@ function monthBar(){return`<div class="monthbar"><button class="iconbtn" data-ac
 function moreLinks(items){return`<div class="morel">${items.map(([attrs,l,badge])=>`<button type="button" class="sitebtn" ${attrs}>${esc(l)}${badge?` <span class="chip warn">${badge}</span>`:""}</button>`).join("")}</div>`}
 function vVentes(){
   if(BUREAU())return vVentesBureau();
-  let f=S.ventesFilter;if(!["tout","attente","payees","expedier"].includes(f))f="tout";
-  const q=S.q.trim().toLowerCase();let list=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||""));
-  if(f==="attente")list=list.filter(v=>v.statut==="En attente de paiement");
-  else if(f==="payees")list=list.filter(v=>v.statut==="Payée");
-  else if(f==="expedier")list=list.filter(aExpedier);
-  if(q)list=list.filter(v=>(v.client+" "+(prod(v.produitId)?.code||"")+" "+(v.designation||"")+" "+(v.numFacture||"")).toLowerCase().includes(q));
-  list.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.creeLe||"").localeCompare(a.creeLe||""));
-  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}):"";
-  const row=v=>{const p=prod(v.produitId);const s2=venteStatut(v);
-    const et=aExpedier(v)?`<span class="chip">${esc(etapeVente(v).toLowerCase())}</span>`:"";
-    return`<tr data-act="vfiche" data-id="${esc(v.id)}" tabindex="0"><td><b>${esc(v.client||"Cliente")}</b> ${suiviLien(v)}<small>${esc(v.designation||(p?designation(p):"?"))}</small></td><td>${esc(v.numFacture||"")}</td><td style="white-space:nowrap">${dc(v.date)}</td><td class="r num">${eurC(venteTotal(v))}</td><td class="r num" data-m="reste">${venteReste(v)?eurC(venteReste(v)):""}</td><td><span class="chip ${s2[1]}">${s2[0]}</span> ${et}</td></tr>`};
-  const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
-  const rows=list.map(row).join("");
+  /* téléphone : les ventes du mois en cartes, « à encaisser » sur tous les mois, les devis à côté */
+  const k=S.vMois||today().slice(0,7);const f=S.ventesFilter==="attente"?"attente":"mois";
+  const q=(S.q||"").trim().toLowerCase();const tous=S.ventes.filter(v=>!/^\s*\[test\]/i.test(v.client||""));
+  let L=q?tous.filter(v=>(v.client+" "+(v.designation||"")+" "+(v.numFacture||"")+" "+(v.ville||"")+" "+(v.numeroSuivi||"")+" "+(prod(v.produitId)?.code||"")).toLowerCase().includes(q)):f==="attente"?tous.filter(v=>v.statut==="En attente de paiement"):tous.filter(v=>ym(v.date)===k);
+  L.sort((a,b)=>((b.date||"")+(b.creeLe||"")).localeCompare((a.date||"")+(a.creeLe||"")));
+  const base=tous.filter(v=>dansCA(v)&&ym(v.date)===k);const ca=r2(base.reduce((t,v)=>t+venteTotal(v),0));
+  const att=tous.filter(v=>v.statut==="En attente de paiement");const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
+  const nDv=(S.devis||[]).filter(d=>!["Refusé","Annulé"].includes(d.statut)&&!d.venteId).length;
+  const colis=v=>{const p=prod(v.produitId);if(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p))return"";
+    if(v.colisStatut)return`<span class="chip ${/livr/i.test(v.colisStatut)?"ok":/relais|attente|retour|probl/i.test(v.colisStatut)?"warn":""}">${esc(v.colisStatut)}</span>`;
+    const e=etapeVente(v);return e==="Livrée"?`<span class="chip ok">Livré</span>`:e==="Expédiée"?`<span class="chip">En route</span>`:e==="Retirée en main propre"?`<span class="chip">Retrait en main propre</span>`:`<span class="chip warn">${esc(e)}</span>`};
+  const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}):"";
+  const card=v=>{const s2=venteStatut(v);const p=prod(v.produitId);const r=venteReste(v);
+    return`<button type="button" class="mvc" data-act="vfiche" data-id="${esc(v.id)}"><span class="l1"><b>${esc(v.client||"Cliente")}</b><span class="num">${eurC(venteTotal(v))}</span></span><small>${esc(v.numFacture||"")}${v.numFacture?" · ":""}${dc(v.date)}${(v.designation||(p?designation(p):"")).trim()?" · "+esc(v.designation||designation(p)):""}</small><span class="chs"><span class="chip ${s2[1]}">${s2[0]}${r&&r<venteTotal(v)?" · reste "+eurC(r):""}</span>${colis(v)}</span></button>`};
+  const seg=`<div class="seg vseg" style="overflow-x:auto"><button aria-pressed="${f==="mois"&&!q}" data-act="filter" data-name="ventesFilter" data-val="tout">Toutes · ${base.length}</button><button aria-pressed="${f==="attente"}" data-act="filter" data-name="ventesFilter" data-val="attente">À encaisser · ${att.length}</button><button aria-pressed="false" data-act="page" data-p="devis">Devis · ${nDv}</button></div>`;
   return`${banner()}
-  ${filterBar("ventesFilter",f,[["tout","Toutes"],["attente","À encaisser"],["payees","Payées"],["expedier","À expédier"]])}
-  ${loadingOr("ventes",rows?`<table class="vt"><thead><tr><th>Cliente</th><th>N°</th><th>Date</th><th class="r">Total</th><th class="r">Reste</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">${q?"Aucune vente ne correspond.":"Rien ici."}</div>`)}
-  ${moreLinks([['data-act="page" data-p="factures"',"Factures"],['data-act="page" data-p="demandes"',"Demandes du site",nDem],['data-act="page" data-p="ambassadrices"',"Ambassadrices"]])}`;
+  <div class="ag-bar" style="justify-content:space-between;margin:0"><button type="button" class="iconbtn" data-act="vmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="vmois" data-d="1" aria-label="Mois suivant">›</button></div>
+  <div class="mk"><div class="dk"><span class="dk-l">Chiffre d'affaires</span><b class="dk-v">${eurC(ca)}</b></div><button type="button" class="dk" data-act="filter" data-name="ventesFilter" data-val="${f==="attente"?"tout":"attente"}"><span class="dk-l">À encaisser · tous mois</span><b class="dk-v" style="color:${reste?"var(--bad)":"inherit"}">${eurC(reste)}</b></button></div>
+  ${seg}
+  <input class="search" id="q" type="search" placeholder="Chercher : cliente, n° de facture, n° de suivi…" value="${esc(S.q||"")}" aria-label="Rechercher dans toutes les ventes">
+  ${loadingOr("ventes",L.length?`<div class="mvl">${L.map(card).join("")}</div>`:`<div class="empty">${q?"Aucune vente ne correspond.":f==="attente"?"Rien à encaisser : tout est payé.":"Aucune vente ce mois-ci."}</div>`)}
+  ${k!==today().slice(0,7)&&f==="mois"?`<button class="alnk" data-act="vmois" data-d="0">Revenir à ce mois-ci</button>`:""}`;
 }
 function venteStatut(v){if(v.statut==="Payée")return["Payée","ok"];if(v.statut==="En attente de paiement"&&v.paiementEnCours)return["Paiement en cours","warn"];if(v.statut==="En attente de paiement")return venteEncaisse(v)>0?["Acompte reçu","warn"]:["À régler","bad"];return[v.statut||"",""]}
 /* ---------- deux versions : téléphone (terrain) / ordinateur (bureau) ---------- */
@@ -205,17 +203,44 @@ function vVentesBureau(){
   ${sel?`<aside class="vdr" aria-label="Vente ${esc(sel.numFacture||"")}"><div class="vdr-h"><div><span class="dk-l">${esc(sel.numFacture||"Vente")} · ${dfr(sel.date)}</span><h2>${esc(sel.client||"")}</h2></div><button type="button" class="iconbtn" data-act="vsel-off" aria-label="Fermer">✕</button></div>
     <div class="vdr-docs">${dv.map(d=>`<button type="button" class="vdoc" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span>Devis ${esc(d.numero||"")}</span>${devisChip(d)}</button>`).join("")}${sel.numFacture?`<button type="button" class="vdoc" data-act="page" data-p="facture" data-id="${esc(sel.id)}"><span>Facture ${esc(sel.numFacture)}</span><span class="note">voir ›</span></button>`:""}</div>
     ${ficheHtml(sel.id)}</aside>`:""}`}
+/* notifications : devis et demandes, justificatifs manquants (tableau de bord ordinateur et téléphone) */
+function notifData(){
+  const dem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
+  const dv=(S.devis||[]).filter(d=>(d.statut==="Accepté"&&!d.venteId)||d.statut==="En attente"||devisRenouv(d)||(d.statut||"Brouillon")==="Brouillon");
+  const nRow=(t,s,act)=>`<div class="nrow"><span class="at"><b>${t}</b><small>${s}</small></span><span class="nact">${act}</span></div>`;
+  const dRows=[...dem.slice(0,4).map(d=>nRow(esc((d.type==="commande"?"Commande":d.type==="contact"?"Message":"Demande")+" du site · "+(d.nom||"")),esc((d.message||d.prestation||"").slice(0,90))+(d.envoyeLe?" · "+depuis(d.envoyeLe):""),`<button type="button" class="btn small" data-act="dem-devis" data-id="${esc(d.id)}">Répondre avec un prix</button>`)),
+    ...dv.slice(0,4).map(d=>nRow(esc("Devis "+(d.numero||"")+" · "+(d.client||"")),d.statut==="Accepté"?"accepté"+(devisPaye(d)>0?" · acompte "+eurC(devisPaye(d))+" reçu":""):devisRenouv(d)?"renouvellement demandé":(d.statut||"Brouillon")==="Brouillon"?"à envoyer":"en attente · la cliente réfléchit",`<button type="button" class="alnk" data-act="page" data-p="devisv" data-id="${esc(d.id)}">${d.statut==="Accepté"?"Créer la vente":"Voir"} ›</button>`))];
+  const J=[...S.depenses.filter(manqueJustif).map(x=>({c:"depenses",x,t:x.fournisseur||"Dépense",m:n(x.montant)})),...S.achats.filter(manqueJustif).map(x=>({c:"achats",x,t:(x.fournisseur||"Achat"),m:achatTotal(x)})),...S.financement.filter(manqueJustif).map(x=>({c:"financement",x,t:x.nature||"Financement",m:n(x.montant)}))].sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||""));
+  const jRows=J.slice(0,4).map(j=>nRow(esc(j.t)+" · "+eur(j.m),dfr(j.x.date)+(j.x.description?" · "+esc(j.x.description):""),`<button type="button" class="alnk" data-act="doc-pick" data-col="${j.c}" data-id="${esc(j.x.id)}" data-mode="set">Ajouter</button><button type="button" class="alnk" data-act="justif-opt" data-col="${j.c}" data-id="${esc(j.x.id)}" data-v="1">Pas besoin</button>`));
+  return{dem,dv,J,dRows,jRows}}
 function vAccueilTel(){
   const k=S.month;const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
   const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
-  const nx=S.ventes.filter(expAFaire).length;const t0=today();
+  const nx=S.ventes.filter(expAFaire).length;const t0=today();const cfg=S.banqueCfg;
   const rdv=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));
   const h=new Date().getHours();const jour=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-  const todo=aFaire().slice(0,4);
-  return`${banner()}<div><h2 class="ah-t" style="font-size:34px">${h<18?"Bonjour":"Bonsoir"}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
-  <div class="tbig">${db&&canWrite?`<button class="k" data-act="new" data-col="ventes"><i>€</i><b>Vendre</b><span>article, lot, pose</span></button>`:""}<button data-act="page" data-p="encaisser"><i>＋</i><b>Encaisser</b><span>${att.length?att.length+" à encaisser":"un acompte, un solde"}</span></button><button data-act="page" data-p="expeditions"><i>▣</i><b>Colis</b><span>${nx?nx+" à préparer":"aucun en attente"}</span></button>${db&&canWrite?`<button data-act="new" data-col="depenses"><i>⌁</i><b>Dépense</b><span>avec la photo du ticket</span></button>`:""}</div>
-  <div class="tk"><span>Encaissé ce mois</span><b class="num">${eurC(enc)}</b></div><div class="tk" style="border-top-color:var(--hair)"><span>Reste à encaisser</span><b class="num" style="color:${reste?"var(--bad)":"inherit"}">${eurC(reste)}</b></div>
-  <h3 class="sec">Aujourd'hui</h3><div class="alist">${rdv.map(d=>`<button class="arow" data-act="page" data-p="rdv" data-f="semaine"><span class="atime">${esc(d.heure||"")}</span><span class="at"><b>${esc(d.nom||"")}</b><small>${esc(d.prestation||"")}${rdvSt(d)==="À confirmer"?" · à confirmer":""}</small></span></button>`).join("")}${todo.map(x=>`<button class="arow" ${x.attrs}><span class="adot ${x.lvl}">${x.n}</span><span class="at"><b>${esc(x.t)}</b><small>${esc(x.sub)}</small></span></button>`).join("")||(!rdv.length?`<div class="aempty">Rien de prévu. Tout est à jour.</div>`:"")}</div>`}
+  const {dem,dv,J,dRows,jRows}=notifData();const nTot=dem.length+dv.length+J.length;
+  const col=d=>d.avec==="fournisseur"?"var(--fg)":d.avec==="autre"?"#6b625b":"var(--marron)";
+  return`${banner()}<div><h2 class="ah-t" style="font-size:36px;margin:0">${h<18?"Bonjour":"Bonsoir"}</h2><p class="note" style="margin:2px 0 0">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
+  <div class="tbig">${db&&canWrite?`<button class="k" data-act="new" data-col="ventes"><i>€</i><b>Vendre</b><span>article, lot, pose</span></button>`:""}<button data-act="page" data-p="encaisser"><i>＋</i><b>Encaisser</b><span>${att.length?att.length+" à encaisser":"acompte, solde, Tap to Pay"}</span></button><button data-act="page" data-p="expeditions"><i>◫</i><b>Colis</b><span>${nx?nx+" à préparer":"aucun en attente"}</span></button>${db&&canWrite?`<button data-act="new" data-col="depenses"><i>⌁</i><b>Dépense</b><span>photo du ticket</span></button>`:""}</div>
+  <button type="button" class="msolde" data-act="page" data-p="banque"><span class="dk-l">Solde Qonto</span><b class="num">${cfg&&cfg.solde!=null?eurC(n(cfg.solde)):"—"}</b><small>${cfg&&cfg.majLe?"synchronisé "+depuis(cfg.majLe):"ouvrez l'espace protégé pour le voir"}</small></button>
+  <div class="mk"><div class="dk"><span class="dk-l">Encaissé · ${esc(monthName(k).split(" ")[0])}</span><b class="dk-v">${eurC(enc)}</b></div><button type="button" class="dk" data-act="page" data-p="encaisser"><span class="dk-l">À encaisser</span><b class="dk-v" style="color:${reste?"var(--bad)":"inherit"}">${eurC(reste)}</b><small>${att.length} vente${att.length>1?"s":""} ›</small></button></div>
+  <section class="msec"><h2>Aujourd'hui <button class="alnk" data-act="agenda-jour" data-d="${t0}">Agenda ›</button></h2><div class="alist">${rdv.map(d=>`<button class="arow" data-act="agenda-jour" data-d="${t0}"><span class="dk-bar" style="background:${col(d)}"></span><span class="atime"><b>${esc(d.heure||"")}</b></span><span class="at"><b>${esc(d.nom||d.prestation||"Rendez-vous")}</b><small>${esc(d.prestation||"")}${rdvSt(d)==="À confirmer"?" · à confirmer":""}</small></span></button>`).join("")||`<div class="aempty">Rien de prévu aujourd'hui.</div>`}</div></section>
+  <section class="msec"><h2>Notifications ${nTot?`<span class="chip ink">${nTot}</span>`:""}</h2>
+   ${dRows.length?`<p class="dk-l">Devis et demandes</p><div class="nlist">${dRows.join("")}</div>`:""}
+   ${jRows.length?`<p class="dk-l" style="margin-top:14px">Justificatifs manquants</p><div class="nlist">${jRows.join("")}</div>${J.length>4?`<button class="alnk" style="margin-top:8px" data-act="page" data-p="justificatifs">Voir les ${J.length} ›</button>`:""}`:""}
+   ${nTot?"":`<div class="aempty">Rien à traiter. Tout est à jour.</div>`}</section>`}
+/* téléphone : tout ce qui n'est pas dans le menu du bas */
+function pPlus(){const nDv=(S.devis||[]).filter(d=>!["Refusé","Annulé"].includes(d.statut)&&!d.venteId).length;const cfg=S.banqueCfg;
+  const t0=today();const nR=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))).length;
+  const nP=lotsDef().filter(L=>lotEtat(L)==="on").length+S.produits.filter(p=>p.statut!=="Archivé"&&n(p.remisePct)>0).length;
+  const it=(attrs,t,sub)=>`<button class="row" ${attrs}><span class="t">${t}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
+  const g=(t,rows)=>`<div class="grp"><span class="dk-l">${t}</span><div class="list">${rows.join("")}</div></div>`;
+  return`<div class="mplus"><h1 class="pt" style="margin:0">Plus</h1>
+  ${g("Quotidien",[it('data-act="page" data-p="devis"',"Devis",nDv?nDv+" en cours":"aucun en cours"),it(`data-act="agenda-jour" data-d="${t0}"`,"Agenda",nR?nR+" rendez-vous aujourd'hui":"rendez-vous clientes et fournisseurs"),it('data-act="goto" data-tab="carnet" data-filter="clientes"',"Clients & fournisseurs","achats, devis, factures")])}
+  ${g("Stock",[it('data-act="goto" data-tab="stock" data-filter="tout"',"Stock","chercher un article, voir ce qui manque"),it('data-act="goto" data-tab="stock" data-filter="lots"',"Promotions",nP?nP+" en cours":"lots et réductions"),it('data-act="page" data-p="visuels"',"Visuels","affiches pour les réseaux")])}
+  ${g("Argent",[it('data-act="page" data-p="banque"',"Banque Qonto",cfg&&cfg.solde!=null?eurC(n(cfg.solde)):"opérations, rapprochement"),it('data-act="goto" data-tab="frais" data-filter="mois"',"Argent","le mois en résumé")])}
+  ${g("Compte",[it('data-act="page" data-p="reglages"',"Réglages","plus confortable sur ordinateur")])}</div>`}
 function pEncaisser(){const L=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||"")).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
   return`${pageHead("Encaisser","Les ventes avec un reste à payer. Touchez une vente pour enregistrer le règlement.")}
   <div class="alist">${L.map(v=>`<button class="arow" data-act="edit" data-col="ventes" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"")}</b><small>${esc(v.numFacture||"")} · ${esc(v.designation||"")}</small></span><span class="av"><b class="num" style="color:var(--bad)">${eurC(venteReste(v))}</b><small class="note">sur ${eurC(venteTotal(v))}</small></span></button>`).join("")||`<div class="aempty">Rien à encaisser : tout est payé.</div>`}</div>`}

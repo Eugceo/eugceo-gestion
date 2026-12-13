@@ -788,6 +788,7 @@ document.addEventListener("click",e=>{
     const lignes=[];if(d.produitId)lignes.push({libelle:d.designation||(p?designation(p):""),qte:q,prix:n(d.prixTTC),produitId:/^lot:/.test(d.produitId)?"":d.produitId});
     (d.prestas||[]).forEach(x=>lignes.push({libelle:x.libelle||x.nom||"Prestation",qte:n(x.qte)||1,prix:n(x.prix)}));
     closeSheet();openDevis(null,{client:d.client,email:d.email,telephone:d.telephone,objet:lignes[0]?lignes[0].libelle:"",lignes:lignes.length?lignes:[{libelle:"",qte:1,prix:""}],remise:n(d.remise)||"",port:n(d.port)||""});toast("Devis prêt : vérifiez puis envoyez-le");return}
+  if(a==="vpay"){closeSheet();venteApres(b.dataset.id,b.dataset.m);return}
   if(a==="tap-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const up={statut:"Payée",paiement:"Carte bancaire",tapToPay:true,dateEncaissement:today(),modifieLe:new Date().toISOString()};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);closeSheet();toast("Paiement enregistré : vente payée");render()}).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="bqmois"){const k=S.bqMois||today().slice(0,7);S.bqMois=addMonths(k,Number(b.dataset.d));render();return}
   if(a==="xmois"){const k=S.xMois||today().slice(0,7);S.xMois=addMonths(k,Number(b.dataset.d));render();return}
@@ -1177,14 +1178,14 @@ function nextFacture(date){const y=(date||today()).slice(0,4);return nextRef("ve
 
 /* après une nouvelle vente : Tap to Pay, ou facture envoyée par e-mail, SMS, WhatsApp */
 async function venteApres(id,m){const v=S.ventes.find(x=>x.id===id);if(!v){setTimeout(()=>venteApres(id,m),500);return}
-  const tot=venteTotal(v);
+  const tot=venteReste(v)>0?venteReste(v):venteTotal(v);const partiel=tot<venteTotal(v);
   if(m==="tap"){current={col:"tap"};const sh=$("#sheet");sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Plus tard</button><h2>Tap to Pay</h2></div></div>
     <div class="wrap" style="display:flex;flex-direction:column;gap:16px;padding-top:20px"><span class="dk-l">À encaisser · ${esc(v.client||"")}</span><b class="tap-m">${eurC(tot)}</b>
     <ol class="note" style="margin:0;padding-left:20px;line-height:1.9"><li>Ouvrez l'app Qonto, puis <b>Tap to Pay</b>.</li><li>Tapez ce montant.</li><li>La cliente pose sa carte ou son téléphone.</li><li>Quand Qonto affiche ✓, touchez le bouton ci-dessous.</li></ol>
     <button class="btn" data-act="tap-ok" data-id="${esc(v.id)}">Paiement accepté</button><p class="note">« Plus tard » : la vente reste à encaisser.</p></div>`;sh.hidden=false;document.body.style.overflow="hidden";return}
   if(m==="mail"){S.page="facture";S.pageId=v.id;window.scrollTo(0,0);render();toast("Facture prête : touchez « Envoyer par e-mail »",6000);return}
   const t=await assurerJeton(v);const url=t?PAY_SITE+t:"";const prenom=String(v.client||"").split(/\s+/).find(x=>x&&x!==x.toUpperCase())||"";
-  const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numFacture||""} d'un montant de ${eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;
+  const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numFacture||""} ${partiel?"(reste à régler : "+eur(tot)+")":"d'un montant de "+eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;
   const tel=String(v.telephone||"").replace(/[^\d+]/g,"").replace(/^0(\d{9})$/,"+33$1");
   const lien=m==="wa"?"https://wa.me/"+tel.replace(/^\+/,"")+"?text="+encodeURIComponent(txt):"sms:"+tel+"?&body="+encodeURIComponent(txt);
   window.open(lien,"_blank");toast(m==="wa"?"WhatsApp s'ouvre avec le message prêt":"Le SMS s'ouvre avec le message prêt",5000)}
