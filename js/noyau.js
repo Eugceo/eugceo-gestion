@@ -86,6 +86,8 @@ const fmtE=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"});
 function eur(x){return fmtE.format(r2(x)).replace(/ /g," ")}
 function eurC(x){const v=r2(x);return Number.isInteger(v)?eur(v).replace(/,00(?=\s|\u202f|\u00a0|€)/,""):eur(v)}
 function dfr(s){if(!s)return"";const [y,m,d]=s.split("-");return d+"/"+m+"/"+y}
+/* « il y a 4 min », « hier »… */
+function depuis(iso){const t=Date.parse(iso);if(!t)return"";const m=Math.round((Date.now()-t)/60000);if(m<1)return"à l'instant";if(m<60)return"il y a "+m+" min";const h=Math.round(m/60);if(h<24)return"il y a "+h+" h";const j=Math.round(h/24);return j===1?"hier":"il y a "+j+" j"}
 function monthName(k){const [y,m]=k.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}
 function addMonths(k,d){let [y,m]=k.split("-").map(Number);m+=d;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}

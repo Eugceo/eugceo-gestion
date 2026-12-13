@@ -44,6 +44,7 @@ function message(r: any) {
     if (r.action === "renouvellement") return { title: "Renouvellement demandé", body: `${nom} souhaite renouveler son devis.` };
     return { title: "Devis", body: msg.slice(0, 140) };
   }
+  if (t === "rdv" && r.origine === "app") return null;
   if (t === "rdv") return { title: "Nouveau rendez-vous", body: `${nom}${r.prestation ? " · " + r.prestation : ""}` };
   if (t === "commande") return { title: "Nouvelle demande de commande", body: nom };
   if (t === "contact") return { title: "Nouveau message", body: `${nom} : ${msg.slice(0, 100)}` };

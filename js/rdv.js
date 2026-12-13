@@ -32,15 +32,15 @@ function rdvCarte(d){
     ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${st==="Confirmé"?`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
     ${prev}</div>`}
 function pRdv(){
-  const f=S.rdvFilter||"semaine";const L=rdvListe();
+  const f=S.rdvFilter||"mois";const L=rdvListe();
   let X=f==="confirmer"?L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)):f==="avenir"?L.filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)):f==="passes"?L.filter(d=>rdvSt(d)==="Confirmé"&&rdvPasse(d)):L.filter(d=>["Refusé","Annulé"].includes(rdvSt(d))||(rdvSt(d)==="À confirmer"&&rdvPasse(d)));
   X.sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));if(f==="passes"||f==="autres")X.reverse();
   const nb=L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)).length;
   const cfg=rdvCfg();const ouvert=Object.values(cfg.jours||{}).some(x=>x&&x.length);
-  return`${pageHead("Rendez-vous","Pris sur le site, ou ajoutés par toi avec « Nouveau rendez-vous » pour ceux pris par téléphone ou WhatsApp. Un créneau demandé est bloqué pour les autres clientes jusqu'à ta réponse. Après « Confirmer » ou « Refuser », préviens la cliente par WhatsApp ou par e-mail : le message est déjà écrit.")}
+  return`${pageHead("Agenda","Touchez un jour pour voir ses rendez-vous ou en ajouter un : cliente, fournisseur ou autre.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
-  ${filterBar("rdvFilter",f,[["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
-  ${f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
+  ${filterBar("rdvFilter",f,[["mois","Mois"],["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
+  ${f==="mois"?rdvMoisVue():f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
 /* rendez-vous pris par téléphone, WhatsApp ou en direct : confirmé tout de suite, créneau bloqué sur le site */
 /* clientes connues : ventes, ambassadrices et anciens rendez-vous, sans doublon (même e-mail, téléphone ou nom) */
@@ -48,9 +48,9 @@ function clientesConnues(){const L=[];const deja=(nom,tel,em)=>L.find(x=>(em&&x.
   const add=(nom,tel,em,adr,amb)=>{nom=String(nom||"").trim();if(nom.length<2)return;const x=deja(nom,tel,em);if(x){if(!x.tel&&tel)x.tel=tel;if(!x.email&&em)x.email=em;if(!x.adresse&&adr)x.adresse=adr;if(amb)x.amb=amb;return}L.push({nom,tel:tel||"",email:em||"",adresse:adr||"",amb:amb||""})};
   (S.codes||[]).forEach(c=>add(c.cliente,c.telephone,c.email,"",c.id));
   try{clientesListe().forEach(c=>add(c.nom,c.tel,c.email,[c.adresse,c.ville].filter(Boolean).join(", ")))}catch(_){}
-  rdvListe().forEach(d=>add(d.nom,d.telephone,d.email,d.adresseCliente||""));
+  rdvListe().filter(d=>!d.avec||d.avec==="cliente").forEach(d=>add(d.nom,d.telephone,d.email,d.adresseCliente||""));
   return L.sort((a,b)=>a.nom.localeCompare(b.nom,"fr"))}
-function openRdvNouveau(d){d=d||null;const c=rdvCfg();const P=(c.prestations||[]).filter(x=>x&&x.nom);current={col:"rdvNew",id:d?d.id:null,orig:d};const sh=$("#sheet");const p0=P[0]||{nom:"",duree:60};
+function openRdvNouveau(d,pre){d=d||null;pre=pre||{};const avec=(d&&d.avec)||pre.avec||"cliente";const c=rdvCfg();const P=(c.prestations||[]).filter(x=>x&&x.nom);current={col:"rdvNew",id:d?d.id:null,orig:d};const sh=$("#sheet");const p0=P[0]||{nom:"",duree:60};
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>${d?"Modifier le rendez-vous":"Nouveau rendez-vous"}</h2></div></div>
   <div class="wrap"><form class="f" id="form" novalidate>
    ${(()=>{const PC=clientesConnues();VIS.rnPers=PC;return PC.length&&!d?F("rn_qui","Cliente déjà enregistrée",`<select id="rn_qui"><option value="">Nouvelle cliente (je remplis)</option>${PC.map((x,i)=>`<option value="${i}">${esc(x.nom)}${x.amb?" · ambassadrice":""}${x.tel?" · "+esc(x.tel):""}</option>`).join("")}</select>`,"Choisis-la pour remplir son nom, son téléphone et son e-mail tout seuls."):""})()}
@@ -68,6 +68,13 @@ function openRdvNouveau(d){d=d||null;const c=rdvCfg();const P=(c.prestations||[]
    <button class="btn" type="submit">Enregistrer</button>
   </form></div>`;
   sh.hidden=false;document.body.style.overflow="hidden";
+  {const f=$("#form");const h=document.createElement("input");h.type="hidden";h.id="rn_avec";h.value=avec;f.appendChild(h);
+   if(pre.date&&!d){const e=$("#rn_date");if(e)e.value=pre.date}
+   const t=sh.querySelector(".sheet-head h2");if(t&&avec!=="cliente")t.textContent=(d?"Modifier":"Nouveau")+" rendez-vous · "+(avec==="fournisseur"?"fournisseur":"autre");
+   if(avec!=="cliente"){const q=$("#rn_qui");if(q)q.closest(".field").hidden=true;const ln=sh.querySelector('label[for="rn_nom"]')||($("#rn_nom")&&$("#rn_nom").closest(".field").querySelector("label,.l"));if(ln)ln.textContent=avec==="fournisseur"?"Fournisseur":"Avec qui ou quoi";
+     const ps=$("#rn_prest");if(ps){ps.value="";ps.closest(".field").hidden=true}const ab=$("#rn_autreBox");if(ab){ab.hidden=false;const la=ab.querySelector("label,.l");if(la)la.textContent="Objet";const ai=$("#rn_autre");if(ai)ai.placeholder=avec==="fournisseur"?"ex. visio, visite d'usine, échantillons":"ex. comptable, banque"}if(!d){const du=$("#rn_duree");if(du)du.value="60"}
+     const li=$("#rn_lieu");if(li)li.closest(".field").hidden=true;const em=$("#rn_email");if(em)em.closest(".field").hidden=true;
+     const nt=sh.querySelector("form .note");if(nt)nt.textContent="Le créneau est aussi bloqué sur le site, pour qu'aucune cliente ne le réserve."}}
   if(d){const set=(k,v)=>{const e=$("#"+k);if(e)e.value=v==null?"":v};set("rn_nom",d.nom);set("rn_tel",d.telephone);set("rn_email",d.email);
     const ps=$("#rn_prest");const known=[...ps.options].some(o=>o.value&&o.value===d.prestation);ps.value=known?d.prestation:"";$("#rn_autreBox").hidden=known;if(!known)set("rn_autre",d.prestation);
     set("rn_duree",String(n(d.duree)||60));set("rn_date",d.date);set("rn_heure",d.heure);set("rn_lieu",d.lieu==="domicile"?"domicile":"salon");$("#rn_domBox").hidden=d.lieu!=="domicile";
@@ -92,10 +99,10 @@ async function saveRdvNouveau(){const v=id=>String(($("#"+id)||{}).value||"").tr
   const ch=rdvChevauche(date,heure,duree,current&&current.id);const fm=$("#form");
   if(ch&&fm.dataset.force!=="1"){fm.dataset.force="1";return err(`Ce créneau croise déjà le rendez-vous de ${ch.nom||"une cliente"} (${ch.heure}–${rdvFin(ch)}). Appuie encore sur « Enregistrer » pour le garder quand même.`)}
   const now=new Date().toISOString();
-  const data={type:"rdv",origine:"app",nom,telephone:tel,email,message:v("rn_msg"),prestation:prest,duree,date,heure,lieu,rdvStatut:"Confirmé",statut:"Traitée",envoyeLe:now,traiteLe:now,par:myId||"",
+  const avec=v("rn_avec")||"cliente";const data={type:"rdv",origine:"app",avec,nom,telephone:tel,email,message:v("rn_msg"),prestation:prest,duree,date,heure,lieu,rdvStatut:"Confirmé",statut:"Traitée",envoyeLe:now,traiteLe:now,par:myId||"",
     ...(lieu==="domicile"?{adresseCliente:v("rn_adr"),kmEstime:v("rn_km")?n(v("rn_km")):null,fraisDeplacement:n(v("rn_frais"))}:{})};
   const bt=fm.querySelector("button[type=submit]");if(bt)bt.disabled=true;
-  try{if(current&&current.id){const o=current.orig||{};const patch={nom,telephone:tel,email,message:v("rn_msg"),prestation:prest,duree,date,heure,lieu,modifieLe:now,
+  try{if(current&&current.id){const o=current.orig||{};const patch={avec:v("rn_avec")||"cliente",nom,telephone:tel,email,message:v("rn_msg"),prestation:prest,duree,date,heure,lieu,modifieLe:now,
         adresseCliente:lieu==="domicile"?v("rn_adr"):"",kmEstime:lieu==="domicile"&&v("rn_km")?n(v("rn_km")):null,fraisDeplacement:lieu==="domicile"?n(v("rn_frais")):0};
       if((o.date!==date||o.heure!==heure)&&o.prevenue)patch.prevenue=null;
       await db.collection("demandes").doc(current.id).update(patch);closeSheet();toast("Rendez-vous modifié");render()}
@@ -160,3 +167,23 @@ async function saveRdvReglages(form){
     try{await db.collection("site_contenu").doc("rdv").set(cfg);await db.doc("reglages/rdv").set({...(S.rdvPrive||{}),adresse:v("adresse"),whatsappTel:v("whatsappTel"),callmebotKey:v("callmebotKey"),modifieLe:new Date().toISOString()});
     delete form.dataset.dirty;m.hidden=true;toast("Rendez-vous : réglages enregistrés, en ligne")}catch(e){m.textContent=dbErr(e);m.hidden=false}}
 
+
+/* ---------- agenda : vue du mois, jour choisi à droite ---------- */
+function rdvCouleur(d){return d.avec==="fournisseur"?"var(--fg)":d.avec==="autre"?"#6b625b":"var(--marron)"}
+function rdvMoisVue(){
+  const k=S.rdvMois||today().slice(0,7);const sel=S.rdvJour&&S.rdvJour.startsWith(k)?S.rdvJour:(today().startsWith(k)?today():k+"-01");
+  const [Y,M]=k.split("-").map(Number);const first=new Date(Y,M-1,1),nbj=new Date(Y,M,0).getDate(),dec=(first.getDay()+6)%7;
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d)));const par={};L.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
+  Object.values(par).forEach(x=>x.sort((a,b)=>String(a.heure).localeCompare(String(b.heure))));
+  let c="";for(let i=0;i<dec;i++)c+=`<span class="ag-v"></span>`;
+  for(let j=1;j<=nbj;j++){const iso=k+"-"+String(j).padStart(2,"0");const X=par[iso]||[];
+    c+=`<button type="button" class="ag-d${iso===sel?" sel":""}${iso===today()?" auj":""}" data-act="agenda-sel" data-d="${iso}" aria-label="${j} ${monthName(k)}${X.length?", "+X.length+" rendez-vous":""}"><span class="ag-n">${j}</span>${X.slice(0,3).map(x=>`<span class="ag-e" style="background:${rdvCouleur(x)}">${esc(x.heure||"")} ${esc(x.prestation||x.nom||"")}</span>`).join("")}${X.length>3?`<small>+${X.length-3}</small>`:""}</button>`}
+  while((dec+nbj)%7&&(c.match(/class="ag-/g)||[]).length%7)c+=`<span class="ag-v"></span>`;
+  const J=par[sel]||[];const jl=new Date(sel+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+  const ro=!(db&&canWrite);
+  return`<div class="ag-bar"><button type="button" class="iconbtn" data-act="agenda-mois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="agenda-mois" data-d="1" aria-label="Mois suivant">›</button>${k!==today().slice(0,7)?`<button type="button" class="alnk" data-act="agenda-mois" data-d="0">Aujourd'hui</button>`:""}<span class="mc-leg" style="margin:0 0 0 auto"><span><em style="background:var(--marron)"></em>Cliente</span><span><em style="background:var(--fg)"></em>Fournisseur</span><span><em style="background:#6b625b"></em>Autre</span></span></div>
+  <div class="ag"><div class="ag-g">${["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"].map(x=>`<span class="ag-h">${x}</span>`).join("")}${c}</div>
+  <aside class="dk ag-j"><span class="dk-l">${esc(jl.charAt(0).toUpperCase()+jl.slice(1))}</span>
+   <div class="nlist">${J.map(d=>`<button type="button" class="arow" data-act="rdv-edit" data-id="${esc(d.id)}"><span class="dk-bar" style="background:${rdvCouleur(d)}"></span><span class="at"><b>${esc(d.heure||"")}${d.duree?" – "+esc(rdvFin(d)):""} · ${esc(d.prestation||"Rendez-vous")}</b><small>${esc(d.nom||"")}${rdvSt(d)==="À confirmer"?" · à confirmer":""}${d.lieu==="domicile"?" · chez la cliente":""}</small></span></button>`).join("")||`<div class="empty" style="padding:12px 0">Aucun rendez-vous ce jour-là.</div>`}</div>
+   ${ro?"":`<p class="dk-l" style="margin-top:14px">Ajouter un rendez-vous</p><div class="ag-avec"><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="cliente" data-d="${sel}"><em style="background:var(--marron)"></em>Cliente</button><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="fournisseur" data-d="${sel}"><em style="background:var(--fg)"></em>Fournisseur</button><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="autre" data-d="${sel}"><em style="background:#6b625b"></em>Autre</button></div>`}
+  </aside></div>`}

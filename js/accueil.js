@@ -19,37 +19,51 @@ function aFaire(){
   return L2}
 function vAccueil(){
   if(!BUREAU())return vAccueilTel();
-  const k=S.month,m=moisStats(k),t=tresorerie(),todo=aFaire();
+  const k=S.month,m=moisStats(k),t0=today();
   const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((s,v)=>s+venteReste(v),0));
   const h=new Date().getHours();const loc=String(myId||"").split("@")[0];const qui=/eug[eè]ne|saiti/i.test(loc)?" Eugène":/danerik|bajazet/i.test(loc)?" Danerik":"";
-  const jour=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const K=(attrs,lab,val,sub,col)=>`<button class="ak" ${attrs}><span>${lab}</span><b class="num"${col?` style="color:${col}"`:""}>${val}</b><small>${sub}</small></button>`;
-  const ico={warn:"!",ok:"✓","":"•"};
-  const rdv=rdvListe().filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,4);
-  const ven=[...S.ventes].filter(v=>!/^\s*\[test\]/i.test(v.client||"")&&v.statut!=="Annulée").sort((a,b)=>((b.date||"")+(b.creeLe||"")).localeCompare((a.date||"")+(a.creeLe||""))).slice(0,5);
-  
+  const jour=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+  const cfg=S.banqueCfg;const X=sortiesMois(k);
+  /* prélèvements à venir : charges fixes du mois pas encore pointées */
+  const avenir=S.abonnements.filter(a=>aboOccurrences(a).includes(k)&&!(a.mois||[]).includes(k));const tAv=r2(avenir.reduce((s,a)=>s+aboMontant(a,k),0));
+  const prochain=avenir.map(a=>({a,j:n(a.jour)})).sort((x,y)=>x.j-y.j)[0];
+  const card=(cls,inner,attrs)=>`<${attrs?"button type=\"button\" "+attrs:"div"} class="dk ${cls||""}">${inner}</${attrs?"button":"div"}>`;
+  const kp=(l,v,s,col)=>`<span class="dk-l">${l}</span><b class="dk-v"${col?` style="color:${col}"`:""}>${v}</b>${s?`<small>${s}</small>`:""}`;
+  const banque=card("ink",kp("Banque · solde Qonto",cfg&&cfg.solde!=null?eurC(n(cfg.solde)):"—",cfg&&cfg.majLe?"synchronisé "+depuis(cfg.majLe):"ouvrez l'espace protégé pour le voir"),'data-act="page" data-p="banque"');
+  const ca=card("",kp("Chiffre d'affaires · "+monthName(k),eurC(m.ca),"")+`<span class="dk-f"><span>${m.nb} vente${m.nb>1?"s":""}</span><span>À encaisser <b style="color:${reste?"var(--bad)":"inherit"}">${eurC(reste)}</b> ›</span></span>`,'data-act="page" data-p="encaisser"');
+  const dep=card("",`<span class="dk-l">Dépenses · ${monthName(k)}</span><span class="dk-2"><span><b class="dk-v">${eurC(X.tAbos)}</b><small>Charges fixes</small></span><span><b class="dk-v">${eurC(X.tAchats)}</b><small>Achats de marchandise</small></span></span>${tAv>0?`<span class="dk-f"><span>À venir : <b>${eurC(tAv)}</b>${prochain&&prochain.j?` · ${esc(prochain.a.fournisseur||"")} le ${prochain.j}`:""}</span></span>`:""}`,'data-act="goto" data-tab="frais" data-filter="sorties"');
+  /* petit calendrier du mois */
+  const [Y,M]=k.split("-").map(Number);const first=new Date(Y,M-1,1),nbj=new Date(Y,M,0).getDate();const dec=(first.getDay()+6)%7;
+  const R=rdvListe().filter(d=>["Confirmé","À confirmer"].includes(rdvSt(d)));
+  const par={};R.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
+  const col=d=>d.avec==="fournisseur"?"var(--fg)":d.avec==="autre"?"#6b625b":"var(--marron)";
+  let cells="";for(let i=0;i<dec;i++)cells+=`<span></span>`;
+  for(let d=1;d<=nbj;d++){const iso=k+"-"+String(d).padStart(2,"0");const L2=par[iso]||[];
+    cells+=`<button type="button" class="mc-d${iso===t0?" auj":""}" data-act="agenda-jour" data-d="${iso}" aria-label="${d} ${monthName(k)}${L2.length?", "+L2.length+" rendez-vous":""}">${d}<i>${L2.slice(0,3).map(x=>`<em style="background:${col(x)}"></em>`).join("")}</i></button>`}
+  const cal=`<div class="mc">${["L","M","M","J","V","S","D"].map(x=>`<span class="mc-h">${x}</span>`).join("")}${cells}</div>`;
+  const prochains=R.filter(d=>!rdvPasse(d)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)).slice(0,4);
+  const jr=s=>new Date(s+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"});
+  const rdvL=prochains.map(d=>`<button type="button" class="arow" data-act="agenda-jour" data-d="${esc(d.date)}"><span class="dk-bar" style="background:${col(d)}"></span><span class="atime">${d.date===t0?"Aujourd'hui":esc(jr(d.date))}<br><b>${esc(d.heure||"")}</b></span><span class="at"><b>${esc(d.prestation||"Rendez-vous")}${d.nom?" · "+esc(d.nom):""}</b><small>${rdvSt(d)==="À confirmer"?"à confirmer · ":""}${d.lieu==="domicile"?"chez la cliente":esc(d.lieuTexte||"")}</small></span></button>`).join("")||`<div class="empty" style="padding:14px 0">Aucun rendez-vous à venir.</div>`;
+  /* notifications : devis et demandes, justificatifs manquants */
+  const dem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
+  const dv=(S.devis||[]).filter(d=>(d.statut==="Accepté"&&!d.venteId)||d.statut==="En attente"||devisRenouv(d)||(d.statut||"Brouillon")==="Brouillon");
+  const nRow=(t,s,act)=>`<div class="nrow"><span class="at"><b>${t}</b><small>${s}</small></span><span class="nact">${act}</span></div>`;
+  const dRows=[...dem.slice(0,4).map(d=>nRow(esc((d.type==="commande"?"Commande":d.type==="contact"?"Message":"Demande")+" du site · "+(d.nom||"")),esc((d.message||d.prestation||"").slice(0,90))+(d.envoyeLe?" · "+depuis(d.envoyeLe):""),`<button type="button" class="btn small" data-act="dem-devis" data-id="${esc(d.id)}">Répondre avec un prix</button>`)),
+    ...dv.slice(0,4).map(d=>nRow(esc("Devis "+(d.numero||"")+" · "+(d.client||"")),d.statut==="Accepté"?"accepté"+(devisPaye(d)>0?" · acompte "+eurC(devisPaye(d))+" reçu":""):devisRenouv(d)?"renouvellement demandé":(d.statut||"Brouillon")==="Brouillon"?"à envoyer":"en attente · la cliente réfléchit",`<button type="button" class="alnk" data-act="page" data-p="devisv" data-id="${esc(d.id)}">${d.statut==="Accepté"?"Créer la vente":"Voir"} ›</button>`))];
+  const J=[...S.depenses.filter(manqueJustif).map(x=>({c:"depenses",x,t:x.fournisseur||"Dépense",m:n(x.montant)})),...S.achats.filter(manqueJustif).map(x=>({c:"achats",x,t:(x.fournisseur||"Achat"),m:achatTotal(x)})),...S.financement.filter(manqueJustif).map(x=>({c:"financement",x,t:x.nature||"Financement",m:n(x.montant)}))].sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||""));
+  const jRows=J.slice(0,4).map(j=>nRow(esc(j.t)+" · "+eur(j.m),dfr(j.x.date)+(j.x.description?" · "+esc(j.x.description):""),`<button type="button" class="alnk" data-act="doc-pick" data-col="${j.c}" data-id="${esc(j.x.id)}" data-mode="set">Ajouter</button><button type="button" class="alnk" data-act="justif-opt" data-col="${j.c}" data-id="${esc(j.x.id)}" data-v="1">Pas besoin</button>`));
+  const nTot=dem.length+dv.length+J.length;
   return `${banner()}
-  <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div>
-</div>
-  <div class="ak-head"><span class="note">Chiffres du mois</span>${monthBar()}</div>
-  <div class="aks">
-    ${K('data-act="goto" data-tab="ventes" data-filter="tout"',"Ventes du mois",eurC(m.ca),m.nb+" vente"+(m.nb>1?"s":""))}
-${(()=>{const en=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((s0,x)=>s0+x.m,0));return K('data-act="goto" data-tab="frais" data-filter="entrees"',"Encaissé ce mois",eurC(en),"acomptes et soldes")})()}
-    ${K('data-act="goto" data-tab="ventes" data-filter="attente"',"Reste à encaisser",eurC(reste),att.length+" vente"+(att.length>1?"s":"")+" en attente",reste?"var(--bad)":"")}
-    ${(()=>{const d7=addDays(today(),6);const nb=rdvListe().filter(d=>["Confirmé","À confirmer"].includes(rdvSt(d))&&d.date>=today()&&d.date<=d7).length;return K('data-act="page" data-p="rdv" data-f="semaine"',"Rendez-vous",String(nb),"sur les 7 prochains jours")})()}
-  </div>
-  <div class="acols">
-    <section class="asec"><h2 class="ah2">À faire <span class="note">${todo.length?todo.length+" point"+(todo.length>1?"s":""):""}</span></h2>
-      <div class="alist">${todo.length?todo.map(x=>`<button class="arow" ${x.attrs}><span class="adot ${x.lvl}">${x.n}</span><span class="at"><b>${esc(x.t)}</b><small>${esc(x.sub)}</small></span><span class="ago">›</span></button>`).join(""):`<div class="aempty">Rien d'urgent. Tout est à jour.</div>`}</div>
-    </section>
-    <div>
-      <section class="asec"><h2 class="ah2">Prochains rendez-vous <button class="alnk" data-act="page" data-p="rdv" data-f="avenir">Tout voir</button></h2>
-        <div class="alist">${rdv.length?rdv.map(d=>`<button class="arow" data-act="page" data-p="rdv" data-f="avenir"><span class="atime">${esc(d.heure||"")}</span><span class="at"><b>${esc(d.nom||"Cliente")}</b><small>${d.date===today()?"Aujourd'hui":esc(rdvJour(d.date).replace(/^./,c=>c.toUpperCase()))} · ${esc(d.prestation||"")}</small></span></button>`).join(""):`<div class="aempty">Aucun rendez-vous confirmé à venir.</div>`}</div>
-      </section>
-      <section class="asec"><h2 class="ah2">Dernières ventes <button class="alnk" data-act="goto" data-tab="ventes" data-filter="tout">Tout voir</button></h2>
-        <div class="alist">${ven.length?ven.map(v=>{const p=prod(v.produitId);return`<button class="arow" data-act="vfiche" data-id="${esc(v.id)}"><span class="at"><b>${esc(v.client||"Cliente")}</b><small>${dfr(v.date)} · ${esc(v.designation||(p?designation(p):""))}</small></span><span class="av"><b class="num">${eurC(venteTotal(v))}</b>${(s2=>`<span class="chip ${s2[1]}">${s2[0]}</span>`)(venteStatut(v))}</span></button>`}).join(""):`<div class="aempty">Pas encore de vente.</div>`}</div>
-      </section>
-    </div>
+  <div class="ah"><div><h2 class="ah-t">${h<18?"Bonjour":"Bonsoir"}${qui}</h2><p class="note">${esc(jour.charAt(0).toUpperCase()+jour.slice(1))}</p></div><div class="ak-head" style="margin:0">${monthBar()}</div></div>
+  <div class="dks">${banque}${ca}${dep}</div>
+  <div class="dcols">
+    <section class="dk dk-sec"><h2 class="ah2">Agenda <button class="alnk" data-act="agenda-jour" data-d="">Ouvrir l'agenda ›</button></h2>
+      <div class="mc-leg"><span><em style="background:var(--marron)"></em>Cliente</span><span><em style="background:var(--fg)"></em>Fournisseur</span><span><em style="background:#6b625b"></em>Autre</span></div>
+      ${cal}<p class="dk-l" style="margin:18px 0 0">Prochains rendez-vous</p><div class="alist">${rdvL}</div></section>
+    <section class="dk dk-sec"><h2 class="ah2">Notifications ${nTot?`<span class="chip ink">${nTot}</span>`:""}</h2>
+      <p class="dk-l">Devis et demandes ${dRows.length?`<span class="chip">${dem.length+dv.length}</span>`:""}</p><div class="nlist">${dRows.join("")||`<div class="empty" style="padding:12px 0">Rien à traiter.</div>`}</div>
+      <p class="dk-l" style="margin-top:22px">Justificatifs manquants ${J.length?`<span class="chip warn">${J.length}</span>`:""}</p><div class="nlist">${jRows.join("")||`<div class="empty" style="padding:12px 0">Tout est justifié.</div>`}</div>
+      ${J.length>4?`<button class="alnk" style="margin-top:10px" data-act="page" data-p="justificatifs">Voir les ${J.length} ›</button>`:""}</section>
   </div>`;
 }
 /* ---------- recherche globale ---------- */
