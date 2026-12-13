@@ -344,8 +344,8 @@ function devisEtat(d){const st=d.statut||"Brouillon";
   if(st==="Refusé"&&d.refusPar==="cliente")return["Annulé","refusé par la cliente"+(d.refusRaison?" · "+d.refusRaison:""),"bad"];
   return["Annulé","annulé par nous"+(d.refusRaison?" · "+d.refusRaison:""),"bad"]}
 function pDevisListe(){
-  const k=S.dvMois||today().slice(0,7);const f=S.dvFilter&&["tous","À envoyer","Envoyé","En attente","Accepté","Annulé"].includes(S.dvFilter)?S.dvFilter:"tous";
-  const q=(S.q||"").trim().toLowerCase();const tous=[...(S.devis||[])];
+  const k=S.dvMois||today().slice(0,7);const f=S.dvFilter&&["tous","À envoyer","Envoyé","En attente","Accepté"].includes(S.dvFilter)?S.dvFilter:"tous";
+  const q=(S.q||"").trim().toLowerCase();const tous=(S.devis||[]).filter(d=>devisEtat(d)[0]!=="Annulé");
   let L2=q?tous.filter(d=>((d.numero||"")+" "+(d.client||"")+" "+(d.objet||"")+" "+(d.lignes||[]).map(l=>l.libelle||"").join(" ")).toLowerCase().includes(q)):tous.filter(d=>ym(d.date||"")===k||(devisEtat(d)[0]==="À envoyer")||(devisEtat(d)[0]==="Accepté"&&!d.venteId));
   const cnt=e=>L2.filter(d=>devisEtat(d)[0]===e).length;
   const L3=f==="tous"?L2:L2.filter(d=>devisEtat(d)[0]===f);
@@ -353,7 +353,7 @@ function pDevisListe(){
   return`${pageHead("Devis","Les devis du mois choisi. Sans réponse, un devis se clôt tout seul au bout de 48 h.")}
   <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="dvmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="dvmois" data-d="1" aria-label="Mois suivant">›</button></div>${db&&canWrite?`<button class="btn" data-act="dv-new">+ Nouveau devis</button>`:""}</div>
   <div class="vh" style="margin:0 0 12px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de devis, création…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les devis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":"Les devis à envoyer et les ventes à créer restent toujours visibles"}</span></div>
-  ${filterBar("dvFilter",f,[["tous","Tous · "+L2.length],["À envoyer","À envoyer"+(cnt("À envoyer")?" · "+cnt("À envoyer"):"")],["Envoyé","Envoyé"+(cnt("Envoyé")?" · "+cnt("Envoyé"):"")],["En attente","En attente"+(cnt("En attente")?" · "+cnt("En attente"):"")],["Accepté","Accepté"+(cnt("Accepté")?" · "+cnt("Accepté"):"")],["Annulé","Annulé"+(cnt("Annulé")?" · "+cnt("Annulé"):"")]])}
+  ${filterBar("dvFilter",f,[["tous","Tous · "+L2.length],["À envoyer","À envoyer"+(cnt("À envoyer")?" · "+cnt("À envoyer"):"")],["Envoyé","Envoyé"+(cnt("Envoyé")?" · "+cnt("Envoyé"):"")],["En attente","En attente"+(cnt("En attente")?" · "+cnt("En attente"):"")],["Accepté","Accepté"+(cnt("Accepté")?" · "+cnt("Accepté"):"")]])}
   ${sp(`<div class="list">${L3.map(d=>{const e=devisEtat(d);return`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · <span class="chip ${e[2]}">${e[0]}</span>${e[1]?" · "+esc(e[1]):""}${d.objet?" · "+esc(d.objet):""}</span></button>`}).join("")||`<div class="empty">Aucun devis ici.</div>`}</div>`,"devisv",L3[0]&&L3[0].id)}`;
 }
 function pDevis(id){
@@ -377,7 +377,7 @@ function pDevis(id){
      ${w&&!["Accepté"].includes(d.statut)?`<button class="btn ghost" data-act="dv-edit" data-id="${esc(d.id)}">Modifier</button>`:""}
     </div>
     ${S.dvShare&&S.dvShare.id===d.id?S.dvShare.html:""}
-    ${w&&["Envoyé","En attente"].includes(d.statut)&&!devisClos(d)?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Refusé">La cliente refuse</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
+    ${w&&["Envoyé","En attente"].includes(d.statut)&&!devisClos(d)?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Refusé">La cliente refuse</button><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
     ${w&&d.statut==="Accepté"&&!devisPaye(d)&&!d.venteId?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Envoyé">Annuler l'acceptation (remettre « Envoyé »)</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
     ${d.notes?`<p class="note">Notes internes : ${esc(d.notes)}</p>`:""}
   </div>
@@ -403,7 +403,7 @@ function dvRefusBox(d){return`<div class="list" style="padding:12px;gap:10px;dis
   <button class="btn" data-act="dv-renouv-send" data-id="${esc(d.id)}">${d.email?"Envoyer et clore":"Clore le devis"}</button></div>`}
 async function dvRefusEnvoyer(id,b){const d=S.devis.find(x=>x.id===id);if(!d)return;const k=$("#dvRefusK").value;const raison=k==="autre"?$("#dvRefusLibre").value.trim():(RAISONS_REFUS.find(x=>x[0]===k)||["",""])[1];
   b.disabled=true;try{if(d.email)await sendMail({to:d.email,subject:"EUGCEO · Votre devis "+d.numero,text:$("#dvRefusTxt").value});
-    await db.collection("devis").doc(id).update({renouvReponse:"refusé",renouvRaison:raison,renouvRepLe:new Date().toISOString()});S.dvRefus=null;toast(d.email?"Réponse envoyée à "+d.email:"Devis clos");render()}
+    S.dvRefus=null;await devisSupprimer(id,true);toast(d.email?"Réponse envoyée à "+d.email+" · devis supprimé":"Devis supprimé");render()}
   catch(e){b.disabled=false;toast(e&&e.code==="non_configure"?"L'envoi d'e-mails n'est pas configuré":"L'envoi a échoué. Réessayez.")}}
 async function devisEnvoyer(id){
   const d=S.devis.find(x=>x.id===id);if(!d)return;
@@ -426,7 +426,16 @@ async function devisEnvoyer(id){
 function salut(x){const w=String(x||"").replace(/^\s*\[test\]\s*/i,"").trim().split(/\s+/).filter(Boolean);if(w.length<2)return w.join(" ");
   const maj=t=>t.length>1&&t===t.toUpperCase()&&/[A-ZÀ-Ý]/.test(t);let i=0;while(i<w.length-1&&maj(w[i]))i++;return i>0&&i<w.length&&!maj(w[i])?[...w.slice(i),...w.slice(0,i)].join(" "):w.join(" ")}
 function waNum(t){let x=String(t).replace(/[^\d+]/g,"");if(x.startsWith("+"))return x.slice(1);if(x.startsWith("00"))return x.slice(2);if(x.startsWith("0"))return"33"+x.slice(1);return x}
-async function devisStatut(id,st){try{const d=(S.devis||[]).find(x=>x.id===id)||{};await db.collection("devis").doc(id).update({statut:st,modifieLe:new Date().toISOString(),...(d.statut==="Accepté"&&st==="Envoyé"?{accepteLe:null,acceptePar:null}:{})});toast("Devis : "+st.toLowerCase())}catch(e){toast(dbErr(e))}}
+/* un devis annulé ou refusé ne sert plus : il est supprimé (on libère d'abord le stock réservé) */
+async function devisSupprimer(id,silence){const d=(S.devis||[]).find(x=>x.id===id);if(!d||d.venteId)return;
+  try{await db.collection("devis").doc(id).update({statut:"Annulé",modifieLe:new Date().toISOString()});await db.collection("devis").doc(id).delete();
+    S.devis=S.devis.filter(x=>x.id!==id);if(S.page==="devisv"&&S.pageId===id){S.page="devis";S.pageId=null}if(!silence)toast("Devis supprimé");render()}catch(e){if(!silence)toast(dbErr(e))}}
+/* au chargement : refusés ou annulés → supprimés ; clos sans réponse depuis plus de 30 jours → supprimés */
+let DV_PURGE=0;
+function devisPurge(){if(!(db&&canWrite)||Date.now()-DV_PURGE<60000)return;DV_PURGE=Date.now();
+  for(const d of [...(S.devis||[])]){if(d.venteId)continue;const lim=Date.parse(d.limite||"");
+    if(["Refusé","Annulé"].includes(d.statut)||(devisExpire(d)&&!devisRenouv(d)&&lim&&Date.now()-lim>30*864e5)||(d.renouvReponse==="refusé"))devisSupprimer(d.id,true)}}
+async function devisStatut(id,st){if(st==="Refusé"||st==="Annulé")return devisSupprimer(id);try{const d=(S.devis||[]).find(x=>x.id===id)||{};await db.collection("devis").doc(id).update({statut:st,modifieLe:new Date().toISOString(),...(d.statut==="Accepté"&&st==="Envoyé"?{accepteLe:null,acceptePar:null}:{})});toast("Devis : "+st.toLowerCase())}catch(e){toast(dbErr(e))}}
 
 /* ---------- e-mails (réponses, devis) ---------- */
 async function sendMail(o){

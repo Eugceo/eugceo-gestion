@@ -107,7 +107,7 @@ async function startData(session){
   db.doc("reglages/banque").onSnapshot(x=>{S.banqueCfg=x.exists?x.data():null;render()},()=>{});
   db.collection("stripe").onSnapshot(snap=>{S.stripe=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.doc("reglages/stripe").onSnapshot(x=>{S.stripeCfg=x.exists?x.data():null;render()},()=>{});
-  db.collection("devis").onSnapshot(snap=>{S.devis=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  db.collection("devis").onSnapshot(snap=>{S.devis=snap.docs.map(d=>({id:d.id,...d.data()}));render();setTimeout(devisPurge,1500)},()=>{});
   db.collection("visuels").onSnapshot(snap=>{S.visuels=snap.docs.map(d=>({id:d.id,...d.data()}));render();if(S.page==="visuel"||S.page==="fichePrix")visActs()},()=>{});
   db.collection("demandes").onSnapshot(snap=>{S.demandes=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection("codes_promo").onSnapshot(snap=>{S.codes=S.codes_promo=snap.docs.map(d=>({id:d.id,...d.data()}));S.codesOk=true;render()},()=>{});

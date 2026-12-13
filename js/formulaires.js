@@ -868,6 +868,7 @@ document.addEventListener("click",e=>{
   if(a==="dv-copy"){if(window.__dvShare&&navigator.clipboard)navigator.clipboard.writeText(window.__dvShare.url).then(()=>toast("Lien copié"),()=>{});return}
   if(a==="dv-mail"){devisMail(b.dataset.id);return}
   if(a==="dv-st"){devisStatut(b.dataset.id,b.dataset.st);return}
+  if(a==="dv-st2"){if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Toucher encore : le devis sera supprimé";setTimeout(()=>{if(b.isConnected)b.classList.remove("armed")},5000);return}devisStatut(b.dataset.id,b.dataset.st);return}
   if(a==="dv-ac"){const el=$("#dv_acompte");if(el){el.value=String(b.dataset.v).replace(".",",");dvPreview()}return}
   if(a==="dv-resa"){db.collection("devis").doc(b.dataset.id).update({resaLevee:b.dataset.v==="1"}).then(()=>toast(b.dataset.v==="1"?"Créations débloquées : elles sont de nouveau en vente":"Créations de nouveau réservées")).catch(e=>toast(dbErr(e)));return}
   if(a==="dv-renouv-ok"){const d=S.devis.find(x=>x.id===b.dataset.id);if(d){const now=new Date();const up={statut:"Envoyé",envoyeLe:now.toISOString(),limite:new Date(now.getTime()+48*3600e3).toISOString(),renouvReponse:"accepté",resaLevee:false};
