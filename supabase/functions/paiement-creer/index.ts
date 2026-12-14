@@ -264,17 +264,28 @@ Deno.serve(async (req: Request) => {
       const lotsC: any[] = (Array.isArray(R?.lotsCompo) ? R.lotsCompo : []).filter((L: any) => num(L?.rem) > 0);
       let lotsNom = "";
       if (lotsC.length) {
-        const dispo = base.map((x) => (isB(x.p) ? x.qte : 0));
+        const dispo = base.map((x) => x.qte);
         const part = base.map(() => 0);
         let nLots = 0;
         for (const L of lotsC) {
           const lotsR = num(L.rem);
-          const lgs = (Array.isArray(L?.lg) ? L.lg : []).map(num).filter((v: number) => v > 0);
-          if (!lgs.length) continue;
+          // lot composé par la Maison : liste d'articles précis (items), ou ancien format modèle + longueurs
+          const its = Array.isArray(L?.items) && L.items.length
+            ? L.items.map((it: any) => ({ id: String(it.produitId), q: Math.max(1, Math.floor(num(it.qte)) || 1) }))
+            : null;
+          const lgs = its ? [] : (Array.isArray(L?.lg) ? L.lg : []).map(num).filter((v: number) => v > 0);
+          if (!its && !lgs.length) continue;
+          const nbU = its ? its.reduce((t: number, x: any) => t + x.q, 0) : lgs.length;
           for (let garde = 0; garde < 20; garde++) {
             const pris = base.map(() => 0);
             let ok = true;
-            for (const lg of lgs) {
+            if (its) {
+              for (const it of its) {
+                const k = base.findIndex((x, j) => String(x.p.id) === it.id && dispo[j] - pris[j] >= it.q);
+                if (k < 0) { ok = false; break; }
+                pris[k] += it.q;
+              }
+            } else for (const lg of lgs) {
               const k = base.findIndex((x, j) =>
                 isB(x.p) && (x.p.modele || "") === L.m && num(x.p.longueur) === lg && dispo[j] - pris[j] > 0
               );
@@ -282,7 +293,7 @@ Deno.serve(async (req: Request) => {
               pris[k]++;
             }
             if (!ok) break;
-            pris.forEach((q, j) => { dispo[j] -= q; part[j] += q * lotsR / lgs.length; });
+            pris.forEach((q, j) => { dispo[j] -= q; part[j] += q * lotsR / nbU; });
             nLots++;
             if (!lotsNom && L.nom) lotsNom = String(L.nom);
           }

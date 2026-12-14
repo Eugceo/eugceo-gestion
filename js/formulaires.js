@@ -54,7 +54,7 @@ function prodSelectVente(d){const h=prodSelect("produitId",d.produitId).replace(
   const sauve=/^lot/.test(cur)&&Array.isArray(d.lotItems)?`<option value="${esc(cur)}" selected>${esc(d.designation||"Lot")}</option>`:"";
   if(!opts&&!sauve)return h;return h.replace('<option value="">Aucun (prestations seules)</option>',`<option value="">Aucun (prestations seules)</option><optgroup label="Lots de bundles">${sauve}${opts}</optgroup>`)}
 function lotDeVente(d){if(!/^lot/.test(d.produitId||""))return null;const x=lotParId(d.produitId);
-  if(x&&x.ok){const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);return{nom:"Lot "+x.m+" "+x.lab,items:Object.entries(need).map(([produitId,qte])=>({produitId,qte})),tot:x.tot,rem:r2(x.tot-x.px)}}
+  if(x&&x.ok){const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);return{nom:x.titre,items:Object.entries(need).map(([produitId,qte])=>({produitId,qte})),tot:x.tot,rem:r2(x.tot-x.px)}}
   return null}
 function prodSelect(id,cur,onlyStock,withArch){
   const arch=withArch?S.produits.filter(p=>p.statut==="Archivé"&&p.id!==cur&&!isPrestation(p)).sort((a,b)=>a.code.localeCompare(b.code)):[];
@@ -866,6 +866,8 @@ document.addEventListener("click",e=>{
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
   if(/^k-/.test(a)){caisseAction(a,b);return}
+  if(a==="stk-cat"){S.stkCat=b.dataset.c||"";S.stkMod="";window.scrollTo(0,0);render();return}
+  if(a==="stk-mod"){S.stkMod=b.dataset.m;window.scrollTo(0,0);render();return}
   if(["lot-offre-del","promo-off","pr-add","pr-rm","pr-type","pr-save","pr-edit-lot","pr-edit-p","pr-annuler"].includes(a)){lotAction(a,b);return}
   if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
@@ -954,7 +956,7 @@ document.addEventListener("click",e=>{
   if(a==="goto"){S.page=null;S.tab=b.dataset.tab;const fl=b.dataset.filter;if(S.tab==="ventes")S.ventesFilter=fl;if(S.tab==="stock")S.stockFilter=fl;if(S.tab==="frais")S.fraisFilter=fl;if(S.tab==="carnet"&&fl)S.carnetTab=fl;S.q="";window.scrollTo(0,0);render()}
   else if(a==="mprev"){S.month=addMonths(S.month,-1);render()}
   else if(a==="mnext"){S.month=addMonths(S.month,1);render()}
-  else if(a==="filter"){S[b.dataset.name]=b.dataset.val;render()}
+  else if(a==="filter"){if(b.dataset.name==="stockFilter"){S.stkCat="";S.stkMod=""}S[b.dataset.name]=b.dataset.val;render()}
   else if(a==="edit"){e.preventDefault();openForm(b.dataset.col,b.dataset.id)}
   else if(a==="new"&&b.dataset.col==="ventes"&&!b.dataset.pre&&db&&canWrite){if(current)closeSheet(true);S.page="vendre";S.pageId=null;CAISSE.vue="articles";window.scrollTo(0,0);render()}
   else if(a==="new"){const pre=b.dataset.pre==="depot"?{nature:"Dépôt d'espèces à la banque",description:"Dépôt d'espèces",date:today()}:b.dataset.pre==="retrait"?{nature:"Retrait d'espèces pour la caisse",description:"Retrait pour la caisse",date:today()}:undefined;openForm(b.dataset.col,null,pre)}

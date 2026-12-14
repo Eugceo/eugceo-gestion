@@ -169,6 +169,9 @@ function vTarifs(){
   <table class="tbl"><tr><th>Option</th><th class="num">Perruque</th><th class="num">Par bundle</th></tr>${opts}</table>
   <p class="note">+ collection Premium / Signature / Unique, matières utilisées et livraison (${eur(S.reglages.livraisonFR)} en France, ${eur(S.reglages.livraisonDOM)} DOM). ${lotTexte()?"Remise : "+lotTexte()+".":""}</p>`;
 }
+/* les grandes familles du stock */
+const STK_CATS=["Création","Bundles","Demi-têtes","Ponytails","Closures et frontals"];
+function catStock(p){const c=p.construction||"";if(/^Bundle/.test(c))return"Bundles";if(/^Demi-t/.test(c))return"Demi-têtes";if(/^Ponytail/.test(c))return"Ponytails";if(c==="Closure"||c==="Frontal")return"Closures et frontals";return"Création"}
 function vStock(){
   if(S.stockFilter==="matieres")return vMatieres();
   if(S.stockFilter==="attente")return vAttente();
@@ -176,22 +179,37 @@ function vStock(){
   if(S.stockFilter==="lots")return vLotsTab();
   if(S.stockFilter==="promos"||S.stockFilter==="prix")return vLots();
   let f=S.stockFilter;if(!["tout","alerte","archives"].includes(f))f="tout";let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
-  list=list.filter(p=>!isPrestation(p));const withQ=list.map(p=>({p,q:stockQty(p)}));
+  list=list.filter(p=>!isPrestation(p)&&!(p.lotDef&&f!=="archives"&&(stockQty(p)||0)<=0));const withQ=list.map(p=>({p,q:stockQty(p)}));
   let L2=withQ;
   if(f==="dispo")L2=withQ.filter(x=>x.q===null||x.q>0);
   if(f==="alerte")L2=withQ.filter(x=>x.q!==null&&(x.q<=0||x.q<=n(x.p.seuil)));
   const q=S.q.trim().toLowerCase();if(q){const mots=sansAcc(q).split(/\s+/).filter(Boolean);L2=L2.filter(x=>{const t=sansAcc([x.p.code,designation(x.p),x.p.modele,x.p.longueur&&x.p.longueur+"″",x.p.couleur,x.p.typeBundle,x.p.construction,x.p.cheveux].filter(Boolean).join(" "));return mots.every(m=>t.includes(m))})}
-  /* regroupé par modèle : on repère d'abord le modèle, puis la longueur */
+  /* Stock par étapes : grande famille → modèle → articles (la recherche saute les étapes) */
+  const etapes=f==="tout"&&!q;let fil="";
+  if(etapes){const cats=STK_CATS.map(c=>{const xs=L2.filter(x=>catStock(x.p)===c);return{c,xs,pc:xs.reduce((t,x)=>t+Math.max(0,x.q||0),0)}});
+    if(!S.stkCat||!STK_CATS.includes(S.stkCat)){
+      return`${banner()}${stockBar(f)}
+      <input class="search" id="q" type="search" placeholder="Chercher : 22 fluffy, SDD 24, noir…" value="${esc(S.q)}">
+      ${loadingOr("produits",`<div class="stkc">${cats.map(o=>`<button type="button" class="stkb${o.xs.length?"":" vide"}" data-act="stk-cat" data-c="${esc(o.c)}"><b>${esc(o.c)}</b><span>${o.xs.length?o.xs.length+" référence"+(o.xs.length>1?"s":"")+" · "+o.pc+" en stock":"aucune référence"}</span></button>`).join("")}</div>`)}
+      <p class="note">Le stock compte : stock de départ + achats reçus − ventes + corrections. Un achat sans date de réception n'est pas encore en stock.</p>`}
+    L2=L2.filter(x=>catStock(x.p)===S.stkCat);
+    const mods={};L2.forEach(x=>{const k=x.p.modele||"Sans modèle";(mods[k]=mods[k]||[]).push(x)});
+    if(!S.stkMod||!mods[S.stkMod]){
+      return`${banner()}${stockBar(f)}
+      <div class="stkfil"><button type="button" class="linkbtn" data-act="stk-cat" data-c="">‹ Stock</button><b>${esc(S.stkCat)}</b></div>
+      <div class="stkc">${Object.keys(mods).sort((a,b)=>a.localeCompare(b)).map(m=>{const xs=mods[m];const pc=xs.reduce((t,x)=>t+Math.max(0,x.q||0),0);const rup=xs.filter(x=>x.q!==null&&x.q<=0).length;return`<button type="button" class="stkb" data-act="stk-mod" data-m="${esc(m)}"><b>${esc(m)}</b><span>${xs.length} référence${xs.length>1?"s":""} · ${pc} en stock${rup?` · <em>${rup} en rupture</em>`:""}</span></button>`}).join("")||`<div class="empty">Aucune référence dans ${esc(S.stkCat)}. Touchez « + Nouvel article » pour en créer une.</div>`}</div>`}
+    L2=L2.filter(x=>(x.p.modele||"Sans modèle")===S.stkMod);
+    fil=`<div class="stkfil"><button type="button" class="linkbtn" data-act="stk-cat" data-c="">‹ Stock</button><button type="button" class="linkbtn" data-act="stk-cat" data-c="${esc(S.stkCat)}">${esc(S.stkCat)}</button><b>${esc(S.stkMod)}</b></div>`}
   const G={};for(const x of L2){const k=x.p.modele||"Sans modèle";(G[k]=G[k]||[]).push(x)}
   const grp=Object.keys(G).sort((a,b)=>a.localeCompare(b)).map(m=>{const it=G[m].sort((a,b)=>((a.q??1)>0?0:1)-((b.q??1)>0?0:1)||(isBundle(a.p)?1:0)-(isBundle(b.p)?1:0)||n(a.p.longueur)-n(b.p.longueur)||(a.p.code||"").localeCompare(b.p.code||""));
     const tot=it.reduce((t,x)=>t+Math.max(0,x.q||0),0);
     return`<section class="skg"><h3 class="skh"><span>${esc(m)}</span><small>${tot} en stock</small></h3><div class="skl">${it.map(skTuile).join("")}</div></section>`}).join("");
   return`${banner()}${stockBar(f)}
-  <input class="search" id="q" type="search" placeholder="Chercher : 22 fluffy, SDD 24, noir…" value="${esc(S.q)}">
+  ${fil||`<input class="search" id="q" type="search" placeholder="Chercher : 22 fluffy, SDD 24, noir…" value="${esc(S.q)}">`}
   ${loadingOr("produits",grp||`<div class="empty">Rien ici. Touchez « + Nouvel article » pour créer une référence.</div>`)}
   <p class="note">Le stock compte : stock de départ + achats reçus − ventes + corrections. Un achat sans date de réception n'est pas encore en stock.</p>`;
 }
-function skTuile({p,q}){const t=skTuile0({p,q});return p.lotDef&&(q||0)>0&&db&&canWrite?`<div class="sktw">${t}<button type="button" class="linkbtn sklot" data-act="lot-defaire" data-id="${esc(p.id)}">Défaire le lot (code)</button></div>`:t}
+function skTuile({p,q}){const t=skTuile0({p,q});return p.lotDef&&(q||0)>0&&db&&canWrite?`<div class="sktw">${t}<button type="button" class="linkbtn sklot" data-act="lot-defaire" data-id="${esc(p.id)}">Défaire ce lot ancien (code)</button></div>`:t}
 function skTuile0({p,q}){
   const ec=q===null?0:enCommande(p);const ph=p.site&&Array.isArray(p.site.photos)?p.site.photos.find(x=>!/^videos\//.test(x)):"";
   const etat=q===null?"":q<=0?"bad":q<=n(p.seuil)?"warn":"ok";
@@ -204,20 +222,21 @@ function skTuile0({p,q}){
 /* ---------- Créer une promotion : choisir les articles, puis le type (prix de lot, remise %, remise €, nouveau prix) ---------- */
 const PR={items:[],type:"lot",val:"",nom:"",debut:"",fin:"",edit:null,q:""};
 const PR_TYPES=[["pct","Réduction en %"],["eur","Réduction en €"],["prix","Nouveau prix"]];
-function prArticles(){return S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&prixBaseDe(p)>0&&(PR.type!=="lot"||isBundle(p)))}
+function prArticles(){return S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&prixBaseDe(p)>0&&!p.lotDef)}
 function prRes(){const q=(PR.q||"").trim();if(!q)return"";const ws=nomSimple(q).split(/\s+/).filter(Boolean);
   const r=prArticles().filter(p=>{const t=nomSimple([designation(p),p.code,p.modele,p.longueur,p.couleur,p.construction].join(" "));return ws.every(w=>t.includes(w))}).sort((a,b)=>designation(a).localeCompare(designation(b))).slice(0,8);
   return r.length?r.map(p=>`<button type="button" class="row" data-act="pr-add" data-id="${esc(p.id)}"><span class="t">${esc(designation(p))}</span><span class="v num">${eurC(prixBaseDe(p))}</span><span class="s"><span class="code">${esc(p.code)}</span> · ${Math.max(0,stockQty(p)||0)} en stock · toucher pour ajouter</span></button>`).join(""):`<div class="empty">Aucun article trouvé.</div>`}
 function prSel(){return PR.items.map((id,k)=>{const p=prod(id);return p?`<span class="chip">${esc(designation(p))} · ${eurC(prixBaseDe(p))} <button type="button" class="linkbtn" data-act="pr-rm" data-k="${k}" aria-label="Retirer">×</button></span>`:""}).join(" ")}
-function prLot(){const ps=PR.items.map(prod).filter(Boolean);if(ps.length<2)return{err:"Ajoutez au moins 2 bundles pour faire un lot."};
-  if(!ps.every(isBundle))return{err:"Un lot se fait avec des bundles (pas de perruque dedans)."};const ms=[...new Set(ps.map(p=>p.modele||""))];
-  if(ms.length>1)return{err:"Les bundles d'un lot doivent être du même modèle ("+ms.join(", ")+")."};
-  const tot=r2(ps.reduce((t,p)=>t+prixBaseDe(p),0));return{m:ms[0],lg:ps.map(p=>n(p.longueur)).sort((a,b)=>a-b),tot,ps}}
+function prLot(){const ps=PR.items.map(prod).filter(Boolean);if(ps.length<2)return{err:"Ajoutez au moins 2 articles pour faire un lot."};
+  const cnt={};ps.forEach(p=>cnt[p.id]=(cnt[p.id]||0)+1);const items=Object.entries(cnt).map(([produitId,qte])=>({produitId,qte,nom:designation(prod(produitId))}));
+  const mods=[...new Set(ps.map(p=>p.modele||""))];const tot=r2(ps.reduce((t,p)=>t+prixBaseDe(p),0));
+  const tousB=ps.every(isBundle)&&mods.length===1;const lab=tousB?ps.map(p=>n(p.longueur)).sort((a,b)=>a-b).map(x=>x+"″").join(" + "):items.map(it=>(it.qte>1?it.qte+" × ":"")+lotCourt(prod(it.produitId),false)).join(" + ");
+  return{m:mods.length===1?mods[0]:"",items,tot,ps,lab}}
 function prCalc(p){const b=prixBaseDe(p),v=n(PR.val);let pc=0;if(PR.type==="pct")pc=v;else if(PR.type==="eur")pc=b>0?Math.round(v/b*10000)/100:0;else if(PR.type==="prix")pc=b>0?Math.round((1-v/b)*10000)/100:0;return{b,pc,apres:pc>0?Math.round(b*(1-pc/100)):b}}
 function prMaj(){const o=$("#prOut");if(!o)return;const ps=PR.items.map(prod).filter(Boolean);
   if(!ps.length){o.innerHTML="Cherchez puis touchez un ou plusieurs articles.";return}
   if(PR.type==="lot"){const L=prLot();if(L.err){o.innerHTML=`<span class="err">${esc(L.err)}</span>`;return}const v=n(PR.val);
-    o.innerHTML=`Lot ${esc(L.m)} ${L.lg.map(x=>x+"″").join(" + ")} : prix normal <b>${eurLot(L.tot)}</b>`+(v>0?(v<L.tot?` · prix du lot <b>${eurLot(v)}</b> (la cliente gagne ${eurLot(r2(L.tot-v))})`:` · <span class="err">le prix du lot doit être plus bas que ${eurLot(L.tot)}</span>`):". Entrez le prix du lot.");return}
+    o.innerHTML=`Lot ${esc(L.lab)} : prix normal <b>${eurLot(L.tot)}</b>`+(v>0?(v<L.tot?` · prix du lot <b>${eurLot(v)}</b> (la cliente gagne ${eurLot(r2(L.tot-v))})`:` · <span class="err">le prix du lot doit être plus bas que ${eurLot(L.tot)}</span>`):". Entrez le prix du lot.");return}
   if(!(n(PR.val)>0)){o.innerHTML=PR.type==="pct"?"Entrez la remise en %.":PR.type==="eur"?"Entrez combien d'euros retirer sur chaque article.":"Entrez le nouveau prix.";return}
   o.innerHTML=ps.filter((p,i)=>PR.items.indexOf(p.id)===i).map(p=>{const c=prCalc(p);const pl=n(plancherSite(p));
     return`${esc(designation(p))} : <s>${eurC(c.b)}</s> → <b>${eurC(c.apres)}</b>${c.pc>0?" (−"+String(c.pc).replace(".",",")+" %)":""}${!(c.pc>0&&c.pc<100)?` <span class="chip bad">à revoir</span>`:pl&&c.apres<pl?` <span class="chip bad">sous le prix plancher (${eurC(pl)})</span>`:""}`}).join("<br>")}
@@ -248,16 +267,16 @@ function vLots(){
   <div class="list">${lignesP+auto||`<div class="empty">Aucune réduction pour l'instant.</div>`}</div>`;
 }
 /* ---------- Lots : les modèles de lots, groupés par modèle de cheveux, avec le stock partagé écrit une fois ---------- */
-function lotEtatStock(x){const need={};x.ps.forEach(p=>{if(p)need[p.id]=(need[p.id]||0)+1});const lgDe=id=>{const p=prod(id);return p?n(p.longueur)+"″":"?"};
-  if(!x.ok){const manq=x.lg.filter((l,k)=>!x.ps[k]);return{ok:false,txt:"il manque le bundle "+[...new Set(manq)].map(l=>l+"″").join(" et ")+" (archivé ou pas créé)"}}
-  const E=Object.entries(need).map(([id,k])=>({id,k,q:Math.max(0,stockQty(prod(id))||0)}));
-  if(x.poss>0){const lim=E.filter(e=>Math.floor(e.q/e.k)===x.poss);return{ok:true,txt:x.poss+" possible"+(x.poss>1?"s":"")+" — limité par le "+lim.map(e=>lgDe(e.id)).join(" et le ")}}
-  const manq=E.filter(e=>e.q<e.k);return{ok:false,txt:"il manque "+manq.map(e=>(e.k-e.q)+" bundle"+(e.k-e.q>1?"s":"")+" "+lgDe(e.id)).join(" et ")}}
+function lotEtatStock(x){const cnt={};x.ps.forEach(p=>{if(p)cnt[p.id]=(cnt[p.id]||0)+1});const nom=id=>lotCourt(prod(id),x.tousB);
+  if(!x.ok)return{ok:false,txt:"il manque "+(x.miss||[]).join(" et ")+" (archivé ou supprimé)"};
+  const E=Object.entries(cnt).map(([id,k])=>({id,k,q:Math.max(0,stockQty(prod(id))||0)}));
+  if(x.poss>0){const lim=E.filter(e=>Math.floor(e.q/e.k)===x.poss);return{ok:true,txt:x.poss+" possible"+(x.poss>1?"s":"")+" — limité par le "+lim.map(e=>nom(e.id)).join(" et le ")}}
+  const manq=E.filter(e=>e.q<e.k);return{ok:false,txt:"il manque "+manq.map(e=>(e.k-e.q)+" × "+nom(e.id)).join(" et ")}}
 function vLotsTab(){
   const ro=!(db&&canWrite);if(PR.type!=="lot"){prVider();PR.type="lot"}
   const R2=x=>x?dfr(x).slice(0,5):"";const LT=lotsInfos();
   const creer=ro?"":`<div class="calc">
-    <label class="field"><span class="l">1. Les bundles du lot</span><input id="prQ" type="search" autocomplete="off" placeholder="Chercher : pixie 18, fluffy 22…" value="${esc(PR.q)}"></label>
+    <label class="field"><span class="l">1. Les articles du lot (touchez deux fois pour en mettre deux)</span><input id="prQ" type="search" autocomplete="off" placeholder="Chercher : pixie 18, fluffy 22, straight…" value="${esc(PR.q)}"></label>
     <div class="list" id="prRes">${prRes()}</div>
     <div id="prSel" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${prSel()}</div>
     <div class="two"><label class="field"><span class="l">2. Prix du lot (€)</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label><label class="field"><span class="l">Nom (facultatif)</span><input id="prNom" value="${esc(PR.nom)}" placeholder="ex. Black Friday"></label></div>
@@ -267,17 +286,18 @@ function vLotsTab(){
   </div>`;
   const G={};LT.forEach(x=>(G[x.m]=G[x.m]||[]).push(x));
   const groupes=Object.keys(G).sort((a,b)=>a.localeCompare(b)).map(m=>{
-    const lgs=[...new Set(G[m].flatMap(x=>x.lg))].sort((a,b)=>a-b);
-    const st=lgs.map(l=>{const p=S.produits.find(p=>isBundle(p)&&p.statut!=="Archivé"&&(p.modele||"")===m&&n(p.longueur)===l);return p?Math.max(0,stockQty(p)||0)+" × "+l+"″":"aucun "+l+"″"}).join(" · ");
+    const pids=[...new Set(G[m].flatMap(x=>x.ps.filter(Boolean).map(p=>p.id)))].map(prod).sort((a,b)=>(a.modele||"").localeCompare(b.modele||"")||n(a.longueur)-n(b.longueur));
+    const unM=G[m].every(x=>x.tousB);
+    const st=pids.map(p=>Math.max(0,stockQty(p)||0)+" × "+lotCourt(p,unM)).join(" · ");
     const rows=G[m].map(x=>{const e=lotEtatStock(x);const dt=x.debut||x.fin?(x.et==="futur"?"prix de lot à partir du "+R2(x.debut):x.et==="fini"?"prix de lot terminé le "+R2(x.fin)+" : prix normal":"prix de lot"+(x.debut?" du "+R2(x.debut):"")+(x.fin?" au "+R2(x.fin):"")):"";
-      return`<div class="lotr ${e.ok?"ok":"ko"}"><div class="lotr1"><b>Lot ${esc(x.lab)}${x.nom?" · "+esc(x.nom):""}</b><span class="num">${eurLot(x.px)}${x.px<x.tot?` <small>(au lieu de ${eurLot(x.tot)})</small>`:""}</span></div>
+      return`<div class="lotr ${e.ok?"ok":"ko"}"><div class="lotr1"><b>${esc(x.tousB?"Lot "+x.lab:x.lab)}${x.nom?" · "+esc(x.nom):""}</b><span class="num">${eurLot(x.px)}${x.px<x.tot?` <small>(au lieu de ${eurLot(x.tot)})</small>`:""}</span></div>
        <div class="lotr2"><span class="lotst">${esc(e.txt)}</span>${dt?`<small>${esc(dt)}</small>`:""}</div>
-       ${ro?"":`<div class="lotr3">${x.poss?`<button type="button" class="btn small" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="pr-edit-lot" data-i="${x.i}">Modifier</button><button type="button" class="linkbtn" style="color:var(--bad)" data-act="lot-offre-del" data-i="${x.i}">Supprimer le lot</button></div>`}</div>`}).join("");
-    return`<section class="lotg"><h3 class="lotgh"><span>${esc(m)}</span><small>en stock : ${esc(st)}</small></h3>${rows}</section>`}).join("");
+       ${ro?"":`<div class="lotr3"><button type="button" class="linkbtn" data-act="pr-edit-lot" data-i="${x.i}">Modifier</button><button type="button" class="linkbtn" style="color:var(--bad)" data-act="lot-offre-del" data-i="${x.i}">Supprimer le lot</button></div>`}</div>`}).join("");
+    return`<section class="lotg"><h3 class="lotgh"><span>${esc(m==="Lots mixtes"?"Lots mélangés":m)}</span><small>en stock : ${esc(st)}</small></h3>${rows}</section>`}).join("");
   setTimeout(prMaj,0);
   return`${banner()}${stockBar("lots")}
   ${groupes||`<div class="empty">Aucun modèle de lot pour l'instant.</div>`}
-  <p class="note">Former un lot sort ses bundles du stock et crée le lot comme un produit, visible dans l'onglet Stock (où il se défait avec le code).</p>
+  <p class="note">Un lot ne sort rien du stock à l'avance : le compteur dit combien sont possibles avec le stock du moment. Quand un lot est vendu, chacun de ses articles sort du stock.</p>
   <h2 class="ah2" style="margin-top:26px">${PR.edit!=null?"Modifier le lot":"Créer un modèle de lot"}</h2>
   ${creer}`;
 }
@@ -291,7 +311,7 @@ async function lotsSet(o,msg){if(o.lotsCompo){o={...o,lotsCompo:o.lotsCompo.map(
 async function lotAction(a,b){
   try{
     if(a==="pr-add"){const id=b.dataset.id;const p=prod(id);if(!p)return;if(PR.type!=="lot"&&PR.items.includes(id)){toast("Déjà choisi");return}
-      PR.items.push(id);if(PR.type==="lot"&&!isBundle(p)&&PR.items.length===1)PR.type="pct";PR.q="";render();setTimeout(()=>{const q=$("#prQ");if(q)q.focus()},0);return}
+      PR.items.push(id);PR.q="";render();setTimeout(()=>{const q=$("#prQ");if(q)q.focus()},0);return}
     if(a==="pr-rm"){PR.items.splice(+b.dataset.k,1);render();return}
     if(a==="pr-type"){PR.type=b.dataset.t;if(PR.type!=="lot")PR.items=[...new Set(PR.items)];render();return}
     if(a==="pr-annuler"){prVider();render();return}
@@ -301,8 +321,9 @@ async function lotAction(a,b){
     if(a==="pr-save"){if(!PR.items.length){toast("Choisissez au moins un article");return}
       if(PR.type==="lot"){const L=prLot();if(L.err){toast(L.err);return}const v=n(PR.val);if(v>=L.tot){toast("Le prix du lot doit être plus bas que "+eurLot(L.tot));return}
         if(PR.debut&&PR.fin&&PR.fin<PR.debut){toast("La date de fin est avant la date de début");return}
-        const nv={m:L.m,lg:L.lg,rem:v>0?r2(L.tot-v):0,nom:PR.nom.trim(),debut:PR.debut,fin:PR.fin};const arr=lotsDef();
-        const dup=arr.findIndex((y,i)=>i!==PR.edit&&y.m===nv.m&&[...y.lg].map(n).sort((a,c)=>a-c).join()===nv.lg.join());
+        const nv={m:L.m,items:L.items,rem:v>0?r2(L.tot-v):0,nom:PR.nom.trim(),debut:PR.debut,fin:PR.fin};const arr=lotsDef();
+        const sig=its=>its.map(x=>x.produitId+"×"+(n(x.qte)||1)).sort().join("|");const sigN=sig(nv.items);
+        const dup=arr.findIndex((y,i)=>i!==PR.edit&&sig(Array.isArray(y.items)?y.items:lotInfo(y,i).ps.filter(Boolean).reduce((a,p)=>{const f=a.find(z=>z.produitId===p.id);f?f.qte++:a.push({produitId:p.id,qte:1});return a},[]))===sigN);
         if(dup>=0&&PR.edit==null){toast("Ce lot existe déjà : touchez « Modifier » dans la liste");return}
         if(PR.edit!=null&&typeof PR.edit==="number")arr[PR.edit]=nv;else arr.push(nv);b.disabled=true;
         const fait=PR.edit!=null?"Lot modifié":"Lot créé";prVider();await lotsSet({lotsCompo:arr},fait);return}

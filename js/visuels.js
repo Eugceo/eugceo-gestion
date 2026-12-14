@@ -69,13 +69,23 @@ function pVisuel(){
    </form>
   </div>`}
 /* ---------- lots de bundles composés (modifiables dans « Modifier les lots ») ---------- */
-function lotsDef(){const R=S.reglages||{};return Array.isArray(R.lotsCompo)?R.lotsCompo.filter(L=>L&&L.m&&Array.isArray(L.lg)&&L.lg.length):[]}
+/* un lot = une composition faite par la Maison : des articles précis (items), mélangés si besoin ; l'ancien format (modèle + longueurs) reste lu */
+function lotsDef(){const R=S.reglages||{};return Array.isArray(R.lotsCompo)?R.lotsCompo.filter(L=>L&&((Array.isArray(L.items)&&L.items.length)||(L.m&&Array.isArray(L.lg)&&L.lg.length))):[]}
 function eurLot(v){return v>0?(Math.abs(v-Math.round(v))<0.005?String(Math.round(v)):v.toFixed(2).replace(".",","))+" €":"—"}
-function lotInfo(L,i){const lg=[...L.lg].map(n).filter(x=>x>0).sort((a,b)=>a-b);
-  const ps=lg.map(x=>S.produits.find(p=>isBundle(p)&&p.statut!=="Archivé"&&(p.modele||"")===L.m&&n(p.longueur)===x)||null);const ok=ps.every(Boolean);
+function lotCourt(p,seul){if(!p)return"?";const lg=p.longueur?p.longueur+"″":"";return seul?(lg||designation(p)):[p.modele||designation(p),lg].filter(Boolean).join(" ")}
+function lotInfo(L,i){let ps,miss=[];
+  if(Array.isArray(L.items)&&L.items.length){ps=[];for(const it of L.items){const p=prod(it.produitId);const ok=p&&p.statut!=="Archivé";for(let k=0;k<Math.max(1,n(it.qte)||1);k++)ps.push(ok?p:null);if(!ok)miss.push(it.nom||(p?designation(p):"un article"))}}
+  else{const lg0=[...L.lg].map(n).filter(x=>x>0).sort((a,b)=>a-b);ps=lg0.map(x=>S.produits.find(p=>isBundle(p)&&p.statut!=="Archivé"&&(p.modele||"")===L.m&&n(p.longueur)===x)||null);lg0.forEach((x,k)=>{if(!ps[k])miss.push("le bundle "+x+"″")})}
+  const ok=ps.length>0&&ps.every(Boolean);const P=ps.filter(Boolean);
+  const mods=[...new Set(P.map(p=>p.modele||""))];const memeModele=mods.length===1&&(L.items?true:true);const m=L.items?(mods.length===1&&P.every(isBundle)?mods[0]:mods.length===1?mods[0]:"Lots mixtes"):L.m;
+  const tousB=!L.items||(P.length&&P.every(isBundle)&&mods.length===1);
+  const cnt={};P.forEach(p=>cnt[p.id]=(cnt[p.id]||0)+1);
+  const lab=!L.items?[...L.lg].map(n).filter(x=>x>0).sort((a,b)=>a-b).map(x=>x+"″").join(" + "):tousB?P.map(p=>n(p.longueur)).sort((a,b)=>a-b).map(x=>x+"″").join(" + "):Object.entries(cnt).map(([id,k])=>(k>1?k+" × ":"")+lotCourt(prod(id),false)).join(" + ");
+  const lg=P.map(p=>n(p.longueur));
   const tot=ps.reduce((a,p)=>a+(p?prixBaseDe(p):0),0);const et=lotEtat(L);const o=lotPar(L);const rl=et==="on"||(et==="futur"&&promoForcee())?o.rem:0;let px=Math.round(Math.max(0,tot-(ok?rl:0))*100)/100;
-  const need={};ps.forEach(p=>{if(p)need[p.id]=(need[p.id]||0)+1});const poss=ok&&lg.length?Math.min(...Object.entries(need).map(([id,k])=>Math.floor(Math.max(0,stockQty(prod(id)))/k))):0;
-  return{i,m:L.m,lg,ps,ok,tot,px,poss,et,rem:o.rem,nom:o.nom,debut:o.debut,fin:o.fin,lab:lg.map(x=>x+"″").join(" + ")}}
+  const poss=ok?Math.min(...Object.entries(cnt).map(([id,k])=>Math.floor(Math.max(0,stockQty(prod(id))||0)/k))):0;
+  const titre=o.nom&&L.items?o.nom:"Lot "+(m&&m!=="Lots mixtes"?m+" ":"")+lab;
+  return{i,m:m||"Lots",lg,ps,ok,miss,tot,px,poss,et,rem:o.rem,nom:o.nom,debut:o.debut,fin:o.fin,lab,titre,tousB}}
 /* chaque lot a sa remise (rem, en €), son nom et ses dates ; les anciens lots suivent la remise commune */
 function lotPar(L){const R=S.reglages||{};return L&&("rem" in L)?{rem:n(L.rem),debut:L.debut||"",fin:L.fin||"",nom:L.nom||""}:{rem:R.lotsActif?n(R.lotsRemise):0,debut:R.lotsDebut||"",fin:R.lotsFin||"",nom:R.lotsNom||""}}
 function lotEtat(L,j){j=j||today();const o=lotPar(L);if(!(o.rem>0))return"off";if(o.fin&&j>o.fin)return"fini";if(o.debut&&j<o.debut)return"futur";return"on"}
@@ -87,7 +97,7 @@ function promoForcee(){return!!(VIS.promo&&promoProchaine())}
 function promoCase(){if(!promoProchaine())return"";const o=lotOffre()||{};return`<label class="chk"><input type="checkbox" id="fpPromo"> Afficher les prix des lots à venir${o.nom?" ("+esc(o.nom)+")":""}${esc(lotsDates())}</label>`}
 function lotsInfos(){return lotsDef().map(lotInfo)}
 function lotParId(id){const m=/^lot:(\d+)$/.exec(id||"");if(!m)return null;const L=lotsDef()[+m[1]];return L?lotInfo(L,+m[1]):null}
-function visTextesLot(x){const p=x.ps.find(Boolean)||{};return{titre:"Lot "+x.m,l1:[x.lab,p.cheveux].filter(Boolean).join(" · "),l2:[x.px<x.tot?"Au lieu de "+eurLot(x.tot):"",p.couleur].filter(Boolean).join(" · "),prix:eurLot(x.px),sur:x.poss>0?"Disponible":"Sur commande"}}
+function visTextesLot(x){const p=x.ps.find(Boolean)||{};return{titre:x.tousB?"Lot "+x.m:"Lot",l1:[x.lab,x.tousB?p.cheveux:""].filter(Boolean).join(" · "),l2:[x.px<x.tot?"Au lieu de "+eurLot(x.tot):"",p.couleur].filter(Boolean).join(" · "),prix:eurLot(x.px),sur:x.poss>0?"Disponible":"Sur commande"}}
 function lotsBundleOpts(){const b=S.produits.filter(p=>isBundle(p)&&p.statut!=="Archivé");return{ms:[...new Set(b.map(p=>p.modele||"").filter(Boolean))].sort(),lgs:[...new Set(b.map(p=>n(p.longueur)).filter(Boolean))].sort((a,c)=>a-c)}}
 function lotRow(L){const{ms,lgs}=lotsBundleOpts();const t=Math.max(n((S.reglages||{}).lotBundleTaille)||3,(L.lg||[]).length);const m=L.m||ms[0]||"";
   return`<div class="lotrow" style="--n:${t}"><select class="lotM" aria-label="Modèle">${[...new Set([...ms,m].filter(Boolean))].map(x=>`<option${x===m?" selected":""}>${esc(x)}</option>`).join("")}</select>${Array.from({length:t},(_,j)=>{const v=n((L.lg||[])[j]);return`<select class="lotL" aria-label="Longueur ${j+1}"><option value="">—</option>${[...new Set([...lgs,v].filter(Boolean))].sort((a,c)=>a-c).map(x=>`<option value="${x}"${x===v?" selected":""}>${x}″</option>`).join("")}</select>`}).join("")}<button type="button" class="iconbtn" data-act="lot-del" aria-label="Retirer ce lot">✕</button></div>`}
@@ -121,7 +131,7 @@ function fpGroupes(){
   if(demi.length)G.push({k:"demi",t:"Demi-têtes et ponytails",items:demi.map(p=>({k:"p:"+p.id,l:court(p),px:prixBaseDe(p),q:stockQty(p),p}))});
   const B={};for(const p of actifs.filter(isBundle))(B[p.modele||"Bundles"]=B[p.modele||"Bundles"]||[]).push(p);
   for(const [m,ps] of Object.entries(B).sort())G.push({k:"b:"+m,t:"Bundles "+m,bundle:m,items:ps.sort((a,b)=>n(a.longueur)-n(b.longueur)||(ORD_T[a.typeBundle]??9)-(ORD_T[b.typeBundle]??9)).map(p=>({k:"p:"+p.id,l:court(p),px:prixBaseDe(p),q:stockQty(p),p}))});
-  const LT=lotsInfos();if(LT.length)G.push({k:"lots",t:"Lots de bundles",lots:true,items:LT.map(x=>({k:"l:"+x.i,l:x.m+" "+x.lab+(x.ok?"":" ⚠"),px:x.px,q:x.poss,p:x.ps.find(Boolean)||{id:""},lot:x}))});
+  const LT=lotsInfos();if(LT.length)G.push({k:"lots",t:"Lots de bundles",lots:true,items:LT.map(x=>({k:"l:"+x.i,l:x.titre.replace(/^Lot /,"")+(x.ok?"":" ⚠"),px:x.px,q:x.poss,p:x.ps.find(Boolean)||{id:""},lot:x}))});
   const R=S.reglages,k=rdvCfg().km;const e=v=>v>0?Math.round(v)+" €":"—";
   G.push({k:"prest",t:"Prestations",prest:true,items:[
     ...POSES.map(([t,l])=>({k:"s:pose_"+t,l,px:posePrix(t),txt:e(posePrix(t))})),
@@ -150,7 +160,7 @@ function fpCompose(){
       {const R=S.reglages||{};const prochaine=n(R.lotBundlePct)>0&&R.lotPctFin&&R.lotPctFin>=today()&&!lotPctActif();
        const tx=prochaine?((R.lotPctNom?R.lotPctNom+" : ":"")+"−"+n(R.lotBundlePct)+" % dès "+(n(R.lotBundleTaille)||3)+" bundles"+(R.lotPctDebut?" du "+dfr(R.lotPctDebut).slice(0,5)+" au "+dfr(R.lotPctFin).slice(0,5):"")):(lotPctActif()&&R.lotPctNom?R.lotPctNom+" : ":"")+lotTexte();
        if(tx&&!notes.includes(tx))notes.push(tx)}}
-    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:tR("Lots "+m,xs.map(x=>({k:"l:"+x.i}))),c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[(RU.has("l:"+x.i)?"~":"")+x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
+    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:tR(m==="Lots mixtes"||m==="Lots"?"Lots":"Lots "+m,xs.map(x=>({k:"l:"+x.i}))),c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[(RU.has("l:"+x.i)?"~":"")+x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
       {const o=lotOffre();const tx=o&&(lotsRemiseActive()||promoForcee())&&(o.nom||lotsDates())?((o.nom||"Offre")+lotsDates()):"";if(tx&&!notes.includes(tx))notes.push(tx)}}
     else if(g.opt)sections.push({t:g.t,cols:["Perruque","Bundle"],rows:its.map(i=>[i.l,i.a?e(i.a):"—",i.b?e(i.b):"—"])});
     else if(g.prest){sections.push({t:"Prestations",cols:[],rows:its.map(i=>[i.l,i.txt])});notes.push("À Cesson-Sévigné ou chez vous, sur rendez-vous")}
