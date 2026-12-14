@@ -540,6 +540,7 @@ function closeSheet(keepReturn){const _s=$("#sheet");if(_s)delete _s.dataset.dir
 function formData(){
   const o={};$("#form").querySelectorAll("input[name],select[name],textarea[name]").forEach(e=>{if(e.type==="checkbox"){o[e.name]=e.checked;return}let v=e.value.trim();if(NUMERIC.has(e.name))v=v===""?"":n(v);o[e.name]=v});
   if(current&&current.col==="ventes"&&current.caisse&&!$("#psLines")){o.prestas=current.caisse.prestas||[];o.articles=current.caisse.articles||[];o._supField=0;o.supplements=r2(psSomme(o))}
+  if(current&&current.col==="ventes"&&current.caisse)o.remisesDetail=current.caisse.remisesDetail||[];
   if(current&&current.col==="ventes"&&$("#psLines")){o.prestas=readPrestas();o.articles=$("#arLines")?readArticles():[];o._supField=n(o.supplements);o.supplements=r2(o._supField+psSomme(o))}
   if(current&&current.col==="ventes"&&$("#trLines")){const l=readLines();o.travaux=l.travaux;o.matieres=l.matieres;o.heures=r2(l.travaux.reduce((s,x)=>s+x.heures,0))}
   if(current&&current.col==="abonnements"&&$("#abLines")){const m={};document.querySelectorAll("#abLines .line").forEach(l=>{const k=l.querySelector(".abK").value,v=l.querySelector(".abV").value.trim();if(/^\d{4}-\d{2}$/.test(k)&&v!=="")m[k]=n(v)});o.montantsMois=m}
