@@ -227,6 +227,8 @@ function prRes(){const q=(PR.q||"").trim();if(!q)return"";const ws=nomSimple(q).
   const r=prArticles().filter(p=>{const t=nomSimple([designation(p),p.code,p.modele,p.longueur,p.couleur,p.construction].join(" "));return ws.every(w=>t.includes(w))}).sort((a,b)=>designation(a).localeCompare(designation(b))).slice(0,8);
   return r.length?r.map(p=>`<button type="button" class="row" data-act="pr-add" data-id="${esc(p.id)}"><span class="t">${esc(designation(p))}</span><span class="v num">${eurC(prixBaseDe(p))}</span><span class="s"><span class="code">${esc(p.code)}</span> · ${Math.max(0,stockQty(p)||0)} en stock · toucher pour ajouter</span></button>`).join(""):`<div class="empty">Aucun article trouvé.</div>`}
 function prSel(){return PR.items.map((id,k)=>{const p=prod(id);return p?`<span class="chip">${esc(designation(p))} · ${eurC(prixBaseDe(p))} <button type="button" class="linkbtn" data-act="pr-rm" data-k="${k}" aria-label="Retirer">×</button></span>`:""}).join(" ")}
+/* prix final du lot selon la façon choisie : % de remise, € de remise ou prix final */
+function prLotPrix(tot){const v=n(PR.val);if(!(v>0))return 0;const m=PR.lotMode||"prix";return r2(m==="pct"?tot*(1-v/100):m==="eur"?tot-v:v)}
 function prLot(){const ps=PR.items.map(prod).filter(Boolean);if(ps.length<2)return{err:"Ajoutez au moins 2 articles pour faire un lot."};
   const cnt={};ps.forEach(p=>cnt[p.id]=(cnt[p.id]||0)+1);const items=Object.entries(cnt).map(([produitId,qte])=>({produitId,qte,nom:designation(prod(produitId))}));
   const mods=[...new Set(ps.map(p=>p.modele||""))];const tot=r2(ps.reduce((t,p)=>t+prixBaseDe(p),0));
@@ -235,8 +237,9 @@ function prLot(){const ps=PR.items.map(prod).filter(Boolean);if(ps.length<2)retu
 function prCalc(p){const b=prixBaseDe(p),v=n(PR.val);let pc=0;if(PR.type==="pct")pc=v;else if(PR.type==="eur")pc=b>0?Math.round(v/b*10000)/100:0;else if(PR.type==="prix")pc=b>0?Math.round((1-v/b)*10000)/100:0;return{b,pc,apres:pc>0?Math.round(b*(1-pc/100)):b}}
 function prMaj(){const o=$("#prOut");if(!o)return;const ps=PR.items.map(prod).filter(Boolean);
   if(!ps.length){o.innerHTML="Cherchez puis touchez un ou plusieurs articles.";return}
-  if(PR.type==="lot"){const L=prLot();if(L.err){o.innerHTML=`<span class="err">${esc(L.err)}</span>`;return}const v=n(PR.val);
-    o.innerHTML=`Lot ${esc(L.lab)} : prix normal <b>${eurLot(L.tot)}</b>`+(v>0?(v<L.tot?` · prix du lot <b>${eurLot(v)}</b> (la cliente gagne ${eurLot(r2(L.tot-v))})`:` · <span class="err">le prix du lot doit être plus bas que ${eurLot(L.tot)}</span>`):". Entrez le prix du lot.");return}
+  if(PR.type==="lot"){const L=prLot();if(L.err){o.innerHTML=`<span class="err">${esc(L.err)}</span>`;return}
+    const b=$("#prBase");if(b)b.textContent=eurLot(L.tot);const v=prLotPrix(L.tot);
+    o.innerHTML=`Lot ${esc(L.lab)} : prix de base <b>${eurLot(L.tot)}</b>`+(n(PR.val)>0?(v>0&&v<L.tot?` · prix du lot <b>${eurLot(v)}</b> (−${eurLot(r2(L.tot-v))}, soit −${Math.round((L.tot-v)/L.tot*100)} %)`:` · <span class="err">le prix du lot doit être plus bas que ${eurLot(L.tot)}</span>`):". Choisissez la remise.");return}
   if(!(n(PR.val)>0)){o.innerHTML=PR.type==="pct"?"Entrez la remise en %.":PR.type==="eur"?"Entrez combien d'euros retirer sur chaque article.":"Entrez le nouveau prix.";return}
   o.innerHTML=ps.filter((p,i)=>PR.items.indexOf(p.id)===i).map(p=>{const c=prCalc(p);const pl=n(plancherSite(p));
     return`${esc(designation(p))} : <s>${eurC(c.b)}</s> → <b>${eurC(c.apres)}</b>${c.pc>0?" (−"+String(c.pc).replace(".",",")+" %)":""}${!(c.pc>0&&c.pc<100)?` <span class="chip bad">à revoir</span>`:pl&&c.apres<pl?` <span class="chip bad">sous le prix plancher (${eurC(pl)})</span>`:""}`}).join("<br>")}
@@ -279,7 +282,10 @@ function vLotsTab(){
     <label class="field"><span class="l">1. Les articles du lot (touchez deux fois pour en mettre deux)</span><input id="prQ" type="search" autocomplete="off" placeholder="Chercher : pixie 18, fluffy 22, straight…" value="${esc(PR.q)}"></label>
     <div class="list" id="prRes">${prRes()}</div>
     <div id="prSel" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${prSel()}</div>
-    <div class="two"><label class="field"><span class="l">2. Prix du lot (€)</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label><label class="field"><span class="l">Nom (facultatif)</span><input id="prNom" value="${esc(PR.nom)}" placeholder="ex. Black Friday"></label></div>
+    <div class="two"><div class="field"><span class="l">Prix de base (calculé)</span><b class="num" id="prBase" style="font:600 26px var(--display);padding:6px 0">${(()=>{const L=prLot();return L.err?"—":eurLot(L.tot)})()}</b></div><label class="field"><span class="l">Nom (facultatif)</span><input id="prNom" value="${esc(PR.nom)}" placeholder="ex. Black Friday"></label></div>
+    <span class="l" style="display:block;margin:6px 0">2. La remise du lot</span>
+    <div class="morel">${[["pct","Remise en %"],["eur","Remise en €"],["prix","Prix final"]].map(([k,l])=>`<button type="button" class="sitebtn${(PR.lotMode||"prix")===k?" on":""}" data-act="pr-lotmode" data-t="${k}">${l}</button>`).join("")}</div>
+    <label class="field"><span class="l">${{pct:"Remise (%)",eur:"Remise (€)",prix:"Prix du lot (€)"}[PR.lotMode||"prix"]}</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label>
     <div class="two"><label class="field"><span class="l">Prix de lot du (facultatif)</span><input id="prDebut" type="date" value="${esc(PR.debut)}"></label><label class="field"><span class="l">Au, inclus (facultatif)</span><input id="prFin" type="date" value="${esc(PR.fin)}"></label></div>
     <p class="calcout" id="prOut"></p>
     <span style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-act="pr-save">${PR.edit!=null?"Enregistrer les changements":"Créer le lot"}</button>${PR.edit!=null||PR.items.length?`<button type="button" class="linkbtn" data-act="pr-annuler">${PR.edit!=null?"Annuler la modification":"Tout effacer"}</button>`:""}</span>
@@ -313,13 +319,14 @@ async function lotAction(a,b){
     if(a==="pr-add"){const id=b.dataset.id;const p=prod(id);if(!p)return;if(PR.type!=="lot"&&PR.items.includes(id)){toast("Déjà choisi");return}
       PR.items.push(id);PR.q="";render();setTimeout(()=>{const q=$("#prQ");if(q)q.focus()},0);return}
     if(a==="pr-rm"){PR.items.splice(+b.dataset.k,1);render();return}
+    if(a==="pr-lotmode"){PR.lotMode=b.dataset.t;PR.val="";render();setTimeout(()=>{const i=$("#prVal");if(i)i.focus()},0);return}
     if(a==="pr-type"){PR.type=b.dataset.t;if(PR.type!=="lot")PR.items=[...new Set(PR.items)];render();return}
     if(a==="pr-annuler"){prVider();render();return}
     if(a==="pr-edit-lot"){const x=lotsInfos()[+b.dataset.i];if(!x)return;if(!x.ok){toast("Un bundle de ce lot n'existe plus : retirez le lot et recréez-le");return}
-      Object.assign(PR,{items:x.ps.map(p=>p.id),type:"lot",val:x.rem>0?String(r2(x.tot-x.rem)).replace(".",","):"",nom:x.nom,debut:x.debut,fin:x.fin,edit:+b.dataset.i,q:""});render();setTimeout(()=>{const c=document.querySelector(".calc");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})},50);return}
+      Object.assign(PR,{items:x.ps.map(p=>p.id),type:"lot",lotMode:"prix",val:x.rem>0?String(r2(x.tot-x.rem)).replace(".",","):"",nom:x.nom,debut:x.debut,fin:x.fin,edit:+b.dataset.i,q:""});render();setTimeout(()=>{const c=document.querySelector(".calc");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})},50);return}
     if(a==="pr-edit-p"){const p=prod(b.dataset.id);if(!p)return;Object.assign(PR,{items:[p.id],type:"pct",val:String(n(p.remisePct)).replace(".",","),nom:"",debut:"",fin:"",edit:"p",q:""});window.scrollTo(0,0);render();return}
     if(a==="pr-save"){if(!PR.items.length){toast("Choisissez au moins un article");return}
-      if(PR.type==="lot"){const L=prLot();if(L.err){toast(L.err);return}const v=n(PR.val);if(v>=L.tot){toast("Le prix du lot doit être plus bas que "+eurLot(L.tot));return}
+      if(PR.type==="lot"){const L=prLot();if(L.err){toast(L.err);return}const v=prLotPrix(L.tot);if(n(PR.val)>0&&!(v>0)){toast("Remise trop grande");return}if(v>=L.tot){toast("Le prix du lot doit être plus bas que "+eurLot(L.tot));return}
         if(PR.debut&&PR.fin&&PR.fin<PR.debut){toast("La date de fin est avant la date de début");return}
         const nv={m:L.m,items:L.items,rem:v>0?r2(L.tot-v):0,nom:PR.nom.trim(),debut:PR.debut,fin:PR.fin};const arr=lotsDef();
         const sig=its=>its.map(x=>x.produitId+"×"+(n(x.qte)||1)).sort().join("|");const sigN=sig(nv.items);

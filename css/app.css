@@ -969,3 +969,8 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .stkfil{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 8px}.stkfil b{font:600 22px var(--display)}.stkfil .linkbtn{color:var(--muted)}
 
 .kt.kauto{color:#2f6b47}
+
+.iv-tbl tr.iv-rem td{padding-top:0;border-top:0;color:#2f6b47}.iv-tbl tr.iv-rem .iv-small{color:#2f6b47}
+.kt.ksubr{padding-left:12px;font-size:13px}
+.iv-tbl tr:has(+ tr.iv-rem) td{border-bottom:0;padding-bottom:4px}
+.iv-tbl tr.iv-rem.g td{border-top:1px solid #ece6dc;padding-top:12px;color:inherit}.iv-tbl tr.iv-rem.g .iv-small{color:inherit;font-size:inherit}

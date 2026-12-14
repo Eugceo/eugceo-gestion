@@ -626,7 +626,7 @@ async function save(){
       d.designation=L0.nom;d.lotItems=L0.items;let rv=0,pl=0;for(const it of L0.items){const pi=prod(it.produitId);const c=pi&&coutVente(pi,{...d,produitId:pi.id,quantite:1,heures:0,travaux:[],matieres:[],packaging:"Aucun"});if(c){rv+=c.revient*it.qte;pl+=c.plancher*it.qte}}
       rv+=d.packaging==="Bundle"?n(S.reglages.packBundle):0;cv={revient:r2(rv),plancher:Math.round(pl)}}else d.lotItems=null;
     if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero||(estTest(d.client)&&!/^TEST-/.test(orig.numero)))d.numero=estTest(d.client)?"TEST-"+Date.now().toString(36).toUpperCase():nextFacture(d.date);
-    {const det=p?prixVenteDetail(p,d):null;const sp=d._supField!==undefined?n(d._supField):n(d.supplements);d.supDetail=(sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]).concat((d.articles||[]).map(x=>{const q=n(x.qte)||1;return{nom:artNom(x)+(q>1?" × "+q:""),montant:r2(q*n(x.prixU)),presta:true,article:true}})).concat((d.prestas||[]).map(x=>({nom:x.nom,montant:x.prix,presta:true})));delete d._supField}
+    {const det=p?prixVenteDetail(p,d):null;const sp=d._supField!==undefined?n(d._supField):n(d.supplements);d.supDetail=(sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]).concat((d.articles||[]).map((x,k)=>{const q=n(x.qte)||1;const pa=prod(x.produitId);return{nom:artNom(x),qte:q,pu:n(x.prixU),montant:r2(q*n(x.prixU)),code:pa?pa.code:"",cible:"a:"+k,presta:true,article:true}})).concat((d.prestas||[]).map((x,k)=>({nom:x.nom,montant:x.prix,cible:"ps:"+k,presta:true})));delete d._supField}
     if(d.etape==="Expédiée"&&orig.etape!=="Expédiée"&&!d.expedieLe)d.expedieLe=today();
     if(["Livrée","Retirée en main propre"].includes(d.etape)&&!orig.livreLe)d.livreLe=today();
     d.codePromo=normCode(d.codePromo);
@@ -868,7 +868,7 @@ document.addEventListener("click",e=>{
   if(/^k-/.test(a)){caisseAction(a,b);return}
   if(a==="stk-cat"){S.stkCat=b.dataset.c||"";S.stkMod="";window.scrollTo(0,0);render();return}
   if(a==="stk-mod"){S.stkMod=b.dataset.m;window.scrollTo(0,0);render();return}
-  if(["lot-offre-del","promo-off","pr-add","pr-rm","pr-type","pr-save","pr-edit-lot","pr-edit-p","pr-annuler"].includes(a)){lotAction(a,b);return}
+  if(["lot-offre-del","promo-off","pr-add","pr-rm","pr-type","pr-lotmode","pr-save","pr-edit-lot","pr-edit-p","pr-annuler"].includes(a)){lotAction(a,b);return}
   if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
   if(a==="four-fiche-save"){fourFicheSave();return}
@@ -958,7 +958,7 @@ document.addEventListener("click",e=>{
   else if(a==="mnext"){S.month=addMonths(S.month,1);render()}
   else if(a==="filter"){if(b.dataset.name==="stockFilter"){S.stkCat="";S.stkMod=""}S[b.dataset.name]=b.dataset.val;render()}
   else if(a==="edit"){e.preventDefault();openForm(b.dataset.col,b.dataset.id)}
-  else if(a==="new"&&b.dataset.col==="ventes"&&!b.dataset.pre&&db&&canWrite){if(current)closeSheet(true);S.page="vendre";S.pageId=null;CAISSE.vue="articles";window.scrollTo(0,0);render()}
+  else if(a==="new"&&b.dataset.col==="ventes"&&!b.dataset.pre&&db&&canWrite){if(!$("#sheet").hidden)closeSheet(true);S.page="vendre";S.pageId=null;CAISSE.vue="articles";window.scrollTo(0,0);render()}
   else if(a==="new"){const pre=b.dataset.pre==="depot"?{nature:"Dépôt d'espèces à la banque",description:"Dépôt d'espèces",date:today()}:b.dataset.pre==="retrait"?{nature:"Retrait d'espèces pour la caisse",description:"Retrait pour la caisse",date:today()}:undefined;openForm(b.dataset.col,null,pre)}
   else if(a==="close"){closeSheet()}
   else if(a==="save"){current&&current.col==="reglages"?saveReglages():current&&current.col==="lots"?saveLots():current&&current.col==="rdvNew"?saveRdvNouveau():save()}
