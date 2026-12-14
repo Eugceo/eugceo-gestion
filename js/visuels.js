@@ -151,16 +151,16 @@ function fpKey(){return JSON.stringify(lotsInfos().map(x=>[x.m,x.lab,x.px,x.poss
 /* compose la liste des prix à partir des cases cochées */
 function fpCompose(){
   const coch=new Set([...document.querySelectorAll("#fpList input[data-k]:checked")].map(x=>x.dataset.k));const e=v=>v>0?Math.round(v)+" €":"—";
-  const RU=fpRupt();const rl=(i,l)=>(RU.has(i.k)?"~":"")+l;const tR=(t,its)=>its.length&&its.every(i=>RU.has(i.k))?t+" — rupture de stock":t;
+  const RU=fpRupt();const rl=(i,l)=>(RU.has(i.k)?"~":"")+l;const tR=(t,its,court)=>its.length&&its.every(i=>RU.has(i.k))?t+(court?" — rupture":" — rupture de stock"):t;
   const sections=[];const notes=[];
   for(const g of fpGroupes()){const its=g.items.filter(i=>coch.has(i.k));if(!its.length)continue;
     if(g.bundle){const types=[...new Set(its.map(i=>i.p.typeBundle||""))].sort((a,b)=>(ORD_T[a]??9)-(ORD_T[b]??9));const lgs=[...new Set(its.map(i=>n(i.p.longueur)))].sort((a,b)=>a-b);const lab=t=>t?t.replace(/\s*\(.*\)/,""):"Prix";
-      if(types.length>1)sections.push({t:tR(g.t,its),cols:types.map(lab),rows:lgs.map(lg=>[(its.filter(x=>n(x.p.longueur)===lg).every(x=>RU.has(x.k))?"~":"")+lg+"″",...types.map(t=>{const i=its.find(x=>n(x.p.longueur)===lg&&(x.p.typeBundle||"")===t);return i?e(i.px):"—"})])});
+      if(types.length>1)sections.push({t:tR(g.t,its,true),cols:types.map(lab),rows:lgs.map(lg=>[(its.filter(x=>n(x.p.longueur)===lg).every(x=>RU.has(x.k))?"~":"")+lg+"″",...types.map(t=>{const i=its.find(x=>n(x.p.longueur)===lg&&(x.p.typeBundle||"")===t);return i?e(i.px):"—"})])});
       else sections.push({t:tR(g.t,its),cols:[],rows:its.map(i=>[rl(i,n(i.p.longueur)+"″"),e(i.px)])});
       {const R=S.reglages||{};const prochaine=n(R.lotBundlePct)>0&&R.lotPctFin&&R.lotPctFin>=today()&&!lotPctActif();
        const tx=prochaine?((R.lotPctNom?R.lotPctNom+" : ":"")+"−"+n(R.lotBundlePct)+" % dès "+(n(R.lotBundleTaille)||3)+" bundles"+(R.lotPctDebut?" du "+dfr(R.lotPctDebut).slice(0,5)+" au "+dfr(R.lotPctFin).slice(0,5):"")):(lotPctActif()&&R.lotPctNom?R.lotPctNom+" : ":"")+lotTexte();
        if(tx&&!notes.includes(tx))notes.push(tx)}}
-    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:tR(m==="Lots mixtes"||m==="Lots"?"Lots":"Lots "+m,xs.map(x=>({k:"l:"+x.i}))),c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[(RU.has("l:"+x.i)?"~":"")+x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
+    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:tR(m==="Lots mixtes"||m==="Lots"?"Lots":"Lots "+m,xs.map(x=>({k:"l:"+x.i})),true),c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[(RU.has("l:"+x.i)?"~":"")+x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
       {const o=lotOffre();const tx=o&&(lotsRemiseActive()||promoForcee())&&(o.nom||lotsDates())?((o.nom||"Offre")+lotsDates()):"";if(tx&&!notes.includes(tx))notes.push(tx)}}
     else if(g.opt)sections.push({t:g.t,cols:["Perruque","Bundle"],rows:its.map(i=>[i.l,i.a?e(i.a):"—",i.b?e(i.b):"—"])});
     else if(g.prest){sections.push({t:"Prestations",cols:[],rows:its.map(i=>[i.l,i.txt])});notes.push("À Cesson-Sévigné ou chez vous, sur rendez-vous")}
@@ -424,7 +424,12 @@ function visFiche(c,W,H,story,M,lp,lt,top,v,clair){
   /* une seule taille pour tous les noms : celle du plus long */
   for(const rw of rows){if(/^#/.test(rw[0]||""))continue;const nvr=rw.length>2?rw.length-1:1;const lm=nvr>1?iw-(nc-1)*Math.min(W*0.2,iw*0.58/Math.max(1,nc-1))-W*0.02:iw*0.62;const sz=visFit(c,rw[0]||"",'400 {s}px Poppins',fl,lm);if(sz<fl)fl=sz}
   rows.forEach((rw,ri)=>{const by=y+rowH*0.68;c.textAlign="left";c.fillStyle=K.txt;
-    if(/^#/.test(rw[0]||"")){const t=rw[0].replace(/^#\s*/,"");c.font=`500 ${Math.round(Math.min(W*0.026,rowH*0.34))}px Poppins`;c.fillStyle=K.or;visSpaced(c,t.toUpperCase(),L0,by,W*0.006,"left");
+    if(/^#/.test(rw[0]||"")){const t=rw[0].replace(/^#\s*/,"").toUpperCase();
+      /* le titre de section ne doit jamais passer sous les en-têtes de colonnes : on mesure la place libre et on réduit si besoin */
+      c.font=`500 ${Math.round(W*0.02)}px Poppins`;let libre=iw;for(let i=1;i<rw.length;i++){const x0=cx(i-1)-c.measureText((rw[i]||"").toUpperCase()).width;libre=Math.min(libre,x0-L0-W*0.03)}
+      let fs=Math.round(Math.min(W*0.026,rowH*0.34)),sp=W*0.006;const larg=()=>{c.font=`500 ${fs}px Poppins`;return[...t].reduce((a,ch)=>a+c.measureText(ch).width,0)+sp*(t.length-1)};
+      while(larg()>libre&&fs>W*0.014){fs-=1;sp=Math.max(W*0.002,sp*0.92)}
+      c.font=`500 ${fs}px Poppins`;c.fillStyle=K.or;visSpaced(c,t,L0,by,sp,"left");
       c.font=`500 ${Math.round(W*0.02)}px Poppins`;c.fillStyle=K.doux;c.textAlign="right";for(let i=1;i<rw.length;i++)c.fillText((rw[i]||"").toUpperCase(),cx(i-1),by);
       c.fillStyle=K.bord;c.fillRect(L0,y+rowH-2,iw,Math.max(1,W*0.0012));y+=rowH;return}
     let lab=rw[0]||"";const rup=/^~/.test(lab);if(rup)lab=lab.slice(1).trim()+" · rupture";const labMax=rw.length>2?iw-nv*cw-W*0.02:iw*0.62;c.font=`400 ${fl}px Poppins`;c.fillStyle=rup?K.doux:K.txt;c.fillText(lab,L0,by);
