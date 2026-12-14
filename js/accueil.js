@@ -279,7 +279,7 @@ function caisseArticles(cat){
 /* promos automatiques, comme sur le site : un lot reconnu dans le panier (articles ajoutés un par un), ou la remise automatique sur les bundles ; on garde la plus avantageuse */
 /* promos automatiques, comme sur le site : un lot reconnu dans le panier (articles ajoutés un par un), ou la remise automatique sur les bundles ; on garde la plus avantageuse.
    parItem : la promo entière, portée par le dernier article concerné (affichée sous lui, dans le panier et sur la facture) */
-function caisseAuto(){const R=S.reglages||{};const I=CAISSE.items;const dispo={};I.forEach((x,i)=>{if(x.type==="p")dispo[x.id]=(dispo[x.id]||0)+x.qte});
+function caisseAuto(I0){const R=S.reglages||{};const I=I0||CAISSE.items;const dispo={};I.forEach((x,i)=>{if(x.type==="p")dispo[x.id]=(dispo[x.id]||0)+x.qte});
   let lotRem=0;const noms=[];const partL={};
   for(const x of lotsInfos()){if(x.et!=="on"||!(x.rem>0)||!x.ok)continue;const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);const nbU=x.ps.length;
     for(let g=0;g<20;g++){if(!Object.entries(need).every(([id,k])=>(dispo[id]||0)>=k))break;Object.entries(need).forEach(([id,k])=>{dispo[id]-=k;partL[id]=(partL[id]||0)+x.rem*k/nbU});lotRem+=x.rem;noms.push(x.nom||x.titre)}}

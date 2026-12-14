@@ -226,7 +226,7 @@ h3.sec{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--
 .dem .msg{margin:6px 0 0;white-space:pre-wrap;font-size:14px}
 .actions2{display:flex;flex-wrap:wrap;gap:8px}.actions2 .btn{width:auto}
 a.btn{text-decoration:none}
-.line.dv{grid-template-columns:minmax(0,1fr) 3.6em 5.4em auto}
+.line.dv{grid-template-columns:minmax(0,1fr) 3.6em 5.4em 5.4em auto}
 .dem .msg.rep{border-left:2px solid var(--line);padding-left:10px;color:var(--muted)}
 
 /* ===== Couche « grande maison » : or, noir, blanc, finesse ===== */
@@ -974,3 +974,5 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .kt.ksubr{padding-left:12px;font-size:13px}
 .iv-tbl tr:has(+ tr.iv-rem) td{border-bottom:0;padding-bottom:4px}
 .iv-tbl tr.iv-rem.g td{border-top:1px solid #ece6dc;padding-top:12px;color:inherit}.iv-tbl tr.iv-rem.g .iv-small{color:inherit;font-size:inherit}
+.inv-tbl tr.iv-rem td{padding-top:0;border-top:0;color:#2f6b47}.inv-tbl tr.iv-rem .iv-small{color:#2f6b47}.inv-tbl tr:has(+ tr.iv-rem) td{border-bottom:0}
+@media (max-width:600px){.line.dv{grid-template-columns:3.6em minmax(0,1fr) minmax(0,1fr) auto}.line.dv .dvLib{grid-column:1/-1}}
