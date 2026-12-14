@@ -391,7 +391,7 @@ function pDevis(id){
     </div>
     ${S.dvShare&&S.dvShare.id===d.id?S.dvShare.html:""}
     ${w&&["Envoyé","En attente"].includes(d.statut)&&!devisClos(d)?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Refusé">La cliente refuse</button><button class="linkbtn" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
-    ${w&&!d.venteId&&!(["Envoyé","En attente"].includes(d.statut)&&!devisClos(d))?`<button class="linkbtn" style="color:var(--bad);align-self:flex-start" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Supprimer le devis</button>`:""}
+    ${w&&devisLibre(d)&&(estTest(d.client)||!(["Envoyé","En attente"].includes(d.statut)&&!devisClos(d)))?`<button class="linkbtn" style="color:var(--bad);align-self:flex-start" data-act="dv-st2" data-id="${esc(d.id)}" data-st="Annulé">Supprimer le devis</button>`:""}
     ${w&&d.statut==="Accepté"&&!devisPaye(d)&&!d.venteId?`<div style="display:flex;gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Envoyé">Annuler l'acceptation (remettre « Envoyé »)</button><button class="linkbtn" data-act="dv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler le devis</button></div>`:""}
     ${d.notes?`<p class="note">Notes internes : ${esc(d.notes)}</p>`:""}
   </div>
@@ -441,7 +441,9 @@ function salut(x){const w=String(x||"").replace(/^\s*\[test\]\s*/i,"").trim().sp
   const maj=t=>t.length>1&&t===t.toUpperCase()&&/[A-ZÀ-Ý]/.test(t);let i=0;while(i<w.length-1&&maj(w[i]))i++;return i>0&&i<w.length&&!maj(w[i])?[...w.slice(i),...w.slice(0,i)].join(" "):w.join(" ")}
 function waNum(t){let x=String(t).replace(/[^\d+]/g,"");if(x.startsWith("+"))return x.slice(1);if(x.startsWith("00"))return x.slice(2);if(x.startsWith("0"))return"33"+x.slice(1);return x}
 /* un devis annulé ou refusé ne sert plus : il est supprimé (on libère d'abord le stock réservé) */
-async function devisSupprimer(id,silence){const d=(S.devis||[]).find(x=>x.id===id);if(!d||d.venteId)return;
+/* un devis lié à une vente ne se supprime pas, sauf un devis test, ou si sa vente a été supprimée */
+function devisLibre(d){return!d.venteId||estTest(d.client)||!S.ventes.some(v=>v.id===d.venteId)}
+async function devisSupprimer(id,silence){const d=(S.devis||[]).find(x=>x.id===id);if(!d||!devisLibre(d))return;
   try{await db.collection("devis").doc(id).update({statut:"Annulé",modifieLe:new Date().toISOString()});await db.collection("devis").doc(id).delete();
     S.devis=S.devis.filter(x=>x.id!==id);if(S.page==="devisv"&&S.pageId===id){S.page="devis";S.pageId=null}if(!silence)toast("Devis supprimé");render()}catch(e){if(!silence)toast(dbErr(e))}}
 /* au chargement : refusés ou annulés → supprimés ; clos sans réponse depuis plus de 30 jours → supprimés */
