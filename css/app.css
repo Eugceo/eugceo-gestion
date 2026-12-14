@@ -950,7 +950,7 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 
 /* ===== Onglet Lots ===== */
 .lotg{margin:0 0 18px;background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:6px 18px 10px}
-.lotgh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:10px 0 4px;font:600 22px var(--display)}.lotgh small{font-family:inherit;font-weight:500;font-size:13px;color:var(--muted)}
+.lotgh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:10px 0 4px;font:600 22px var(--display)}.lotgh small{font-family:var(--body);font-weight:500;font-size:13px;color:var(--muted)}
 .lotr{padding:12px 0 12px 12px;border-top:1px solid var(--hair);border-left:3px solid #c9c1b6;margin-left:-6px}.lotr.ok{border-left-color:#2f6b47}
 .lotr1{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.lotr1 b{font-weight:500}.lotr1 .num{font-weight:600}.lotr1 small{color:var(--muted);font-weight:400}
 .lotr2{display:flex;flex-direction:column;gap:2px;margin-top:2px}.lotr.ok .lotst{color:#2f6b47}.lotr.ko .lotst{color:var(--muted)}.lotr2 small{color:var(--muted)}
