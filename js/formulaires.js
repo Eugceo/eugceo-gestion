@@ -664,7 +664,9 @@ async function save(){
     if(["depenses","achats","financement"].includes(col)&&body.justificatif&&body.justificatif!==orig.justificatif)setTimeout(()=>bqPousserPour(col,ref.id),600);
     if(col==="produits"&&S.returnTo){toast("Produit créé : "+body.code);afterProduct(ref.id,body);return}
     if(["ventes","achats","depenses","produits","financement","abonnements","matieres","mouvements"].includes(col)&&Array.isArray(S[col])){
+      const pA=col==="achats"?prod(body.produitId):null;const avant=pA&&!isPrestation(pA)?{...coutPiece(pA),deja:S.achats.some(x=>x.produitId===pA.id&&x.id!==ref.id&&n(x.quantite)>0)}:null;
       const rec={id:ref.id,...body};const i=S[col].findIndex(x=>x.id===ref.id);if(i>=0)S[col][i]=rec;else S[col].push(rec);
+      if(avant){achatCarte(pA,body,avant);render();toast(orig.id?"Modifié":"Enregistré");return}
       const y=$("#sheet").scrollTop;openForm(col,ref.id);$("#sheet").scrollTop=y;toast(orig.id?"Modifié":"Enregistré");render();
     }else{closeSheet(true);toast(orig.id?"Modifié":"Enregistré")}
   }catch(e){btns.forEach(b=>b.disabled=false);eb.textContent=dbErr(e);eb.hidden=false;if(e&&e.code==="invalid_argument"){canWrite=false;render()}}
@@ -1231,3 +1233,25 @@ async function venteApres(id,m){const v=S.ventes.find(x=>x.id===id);if(!v){setTi
   const tel=String(v.telephone||"").replace(/[^\d+]/g,"").replace(/^0(\d{9})$/,"+33$1");
   const lien=m==="wa"?"https://wa.me/"+tel.replace(/^\+/,"")+"?text="+encodeURIComponent(txt):"sms:"+tel+"?&body="+encodeURIComponent(txt);
   window.open(lien,"_blank");toast(m==="wa"?"WhatsApp s'ouvre avec le message prêt":"Le SMS s'ouvre avec le message prêt",5000)}
+
+/* après un achat : ce que coûte vraiment la pièce, et ce que rapporte le prix de vente */
+function achatCarte(p,a,avant){const ap=coutPiece(p);const q=n(a.quantite)||1;const pu=r2(prixAchatEur(a));const fr=n(a.frais)>0?r2(n(a.frais)/q):0;
+  const sansPrix=!(n(p.prixBase)>0)&&!(p.site&&n(p.site.prix)>0);const sug=sansPrix?prixBaseConseille(p):0;const sous=ap.prix>0&&ap.prix<ap.plancher;
+  const L=(l,v)=>`<div class="kt"><span>${l}</span><span class="num">${v}</span></div>`;
+  const sh=$("#sheet");sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Fermer</button><h2>Achat enregistré</h2></div></div>
+  <div class="wrap" style="display:flex;flex-direction:column;gap:14px;padding-top:16px;max-width:560px">
+   <div><span class="dk-l">${esc(designation(p)||p.code||"")}</span></div>
+   <div class="kbox">
+    ${L("Cette commande, par pièce",eur(r2(pu+fr))+` <small class="muted">(${eur(pu)}${fr?" + "+eur(fr)+" de frais":" · frais non saisis"})</small>`)}
+    ${L("Coût réel d'une pièce",(avant.deja&&Math.abs(avant.revient-ap.revient)>0.004?`<s class="muted">${eur(avant.revient)}</s> → `:"")+`<b>${eur(ap.revient)}</b>`)}
+    ${ap.prix>0&&!sansPrix?L("Prix de vente","<b>"+eur(ap.prix)+"</b>")+L("Bénéfice par vente",`<b style="color:${ap.ben>0?"var(--ok,#2f6b47)":"var(--bad)"}">${eur(ap.ben)}</b> (${ap.pct} %)`):""}
+    ${L("Plancher",eur(ap.plancher)+(ap.prix>0&&!sansPrix?(sous?` <b style="color:var(--bad)">⚠ prix en dessous</b>`:" ✓"):""))}
+   </div>
+   ${sansPrix?`<p class="note">Cet article n'a pas encore de prix de vente. Prix proposé (achat × ${String(n(S.reglages.multPrix)||2).replace(".",",")}, jamais sous le plancher) :</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="acPrix" inputmode="decimal" value="${sug||""}" style="width:110px"> €<button class="btn" data-act="ac-prix" data-id="${esc(p.id)}">Mettre ce prix</button></div>`
+   :sous?`<p class="note">Le prix ne couvre plus le coût, la marge minimale et les frais. Rien ne change sans vous.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" data-act="close">Garder ${eur(ap.prix)}</button><button class="btn" data-act="ac-prix" data-id="${esc(p.id)}" data-v="${Math.ceil(ap.plancher/(n(S.reglages.arrondi)||5))*(n(S.reglages.arrondi)||5)}">Passer à ${eur(Math.ceil(ap.plancher/(n(S.reglages.arrondi)||5))*(n(S.reglages.arrondi)||5))}</button></div>`:""}
+  </div>`;sh.hidden=false;document.body.style.overflow="hidden";sh.scrollTop=0}
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="ac-prix"]');if(!b)return;const p=prod(b.dataset.id);if(!p||!db)return;
+  const v=n(b.dataset.v||($("#acPrix")||{}).value);if(!(v>0)){toast("Indiquez un prix");return}
+  try{const up={prixBase:v,modifieLe:new Date().toISOString(),...(p.site?{site:{...p.site,prix:v}}:{})};await db.collection("produits").doc(p.id).update(up);Object.assign(p,up);closeSheet(true);toast("Prix de vente : "+eur(v));render()}catch(err){toast(dbErr(err))}});

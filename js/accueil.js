@@ -212,6 +212,10 @@ function notifData(){
     ...dv.slice(0,4).map(d=>nRow(esc("Devis "+(d.numero||"")+" · "+(d.client||"")),d.statut==="Accepté"?"accepté"+(devisPaye(d)>0?" · acompte "+eurC(devisPaye(d))+" reçu":""):devisRenouv(d)?"renouvellement demandé":(d.statut||"Brouillon")==="Brouillon"?"à envoyer":"en attente · la cliente réfléchit",`<button type="button" class="alnk" data-act="page" data-p="devisv" data-id="${esc(d.id)}">${d.statut==="Accepté"?"Créer la vente":"Voir"} ›</button>`))];
   const J=[...S.depenses.filter(manqueJustif).map(x=>({c:"depenses",x,t:x.fournisseur||"Dépense",m:n(x.montant)})),...S.achats.filter(manqueJustif).map(x=>({c:"achats",x,t:(x.fournisseur||"Achat"),m:achatTotal(x)})),...S.financement.filter(manqueJustif).map(x=>({c:"financement",x,t:x.nature||"Financement",m:n(x.montant)}))].sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||""));
   const jRows=J.slice(0,4).map(j=>nRow(esc(j.t)+" · "+eur(j.m),dfr(j.x.date)+(j.x.description?" · "+esc(j.x.description):""),`<button type="button" class="alnk" data-act="doc-pick" data-col="${j.c}" data-id="${esc(j.x.id)}" data-mode="set">Ajouter</button><button type="button" class="alnk" data-act="justif-opt" data-col="${j.c}" data-id="${esc(j.x.id)}" data-v="1">Pas besoin</button>`));
+  /* prix sous le plancher (coût réel + marge minimale + frais de vente) : à revoir, rien ne change tout seul */
+  const PB=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&!p.lotDef&&(stockQty(p)||0)>0).map(p=>({p,c:coutPiece(p)})).filter(x=>x.c&&x.c.prix>0&&x.c.prix<x.c.plancher);
+  const pRows=PB.slice(0,4).map(x=>nRow(esc("Prix sous le plancher · "+(designation(x.p)||x.p.code||"")),"prix "+eurC(x.c.prix)+" · plancher "+eurC(x.c.plancher)+" · bénéfice "+eurC(x.c.ben),`<button type="button" class="alnk" data-act="edit" data-col="produits" data-id="${esc(x.p.id)}">Revoir le prix</button>`));
+  if(pRows.length){dRows.push(...pRows);dv.push(...PB)}
   return{dem,dv,J,dRows,jRows}}
 function vAccueilTel(){
   const k=S.month;const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));

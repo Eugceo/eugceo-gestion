@@ -240,7 +240,14 @@ function prixVenteDetail(p,d){
 }
 function supTexte(L){return Array.isArray(L)&&L.length?L.map(x=>x.nom+" "+eur(n(x.montant))).join(" + "):""}
 /* transport + import par pièce : forfait des Réglages (8 € perruque, 2 € bundle) */
-function transportInfo(p){if(!p||isPrestation(p))return{v:0,reel:false};const R=S.reglages;return{v:isBundle(p)?n(R.transportBundle):n(R.transport),reel:false}}
+/* transport et douane par pièce : les vrais frais saisis sur les achats du produit (répartis sur les pièces) ; le forfait des Réglages seulement pour les achats sans frais */
+function transportInfo(p){if(!p||isPrestation(p))return{v:0,reel:false};const R=S.reglages;const f=isBundle(p)?n(R.transportBundle):n(R.transport);
+  const L2=p.id?(S.achats||[]).filter(a=>a.produitId===p.id&&n(a.quantite)>0):[];let q=0,t=0,reel=false;
+  for(const a of L2){q+=n(a.quantite);if(n(a.frais)>0){t+=n(a.frais);reel=true}else t+=f*n(a.quantite)}
+  return q>0&&reel?{v:r2(t/q),reel:true}:{v:f,reel:false}}
+/* coût complet d'une pièce prête à vendre, plancher et bénéfice au prix affiché */
+function coutPiece(p){if(!p||isPrestation(p))return null;const h=prepBase(p);const c=coutVente(p,{packaging:isBundle(p)?"Bundle":"Standard",travaux:h?[{nom:"Préparation de base",heures:h}]:[],quantite:1});
+  const prix=prixRemise(p);const fv=n(S.reglages.fraisVente);const ben=prix>0?r2(prix*(1-fv)-c.revient):null;return{revient:c.revient,plancher:c.plancher,prix,ben,pct:prix>0?Math.round(ben/prix*100):null}}
 function transportDe(p){return transportInfo(p).v}
 function coutVente(p,d){
   if(!p)return null;const R=S.reglages;const pr=isPrestation(p);const pack=d.packaging;
