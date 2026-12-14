@@ -263,3 +263,79 @@ function pClientAD(key){const c=clienteDe(key);if(!c)return`${pageHead("Achats e
 function nomFamille(nom){const w=String(nom||"").replace(/^\s*(mme|mlle|m\.|madame|monsieur)\s+/i,"").trim().split(/\s+/).filter(Boolean);if(!w.length)return"";const up=w.find(x=>x.length>1&&x===x.toUpperCase()&&/[A-ZÀ-Ý]/.test(x));return up||(w.length>1?w[w.length-1]:w[0])}
 function lettreDe(s){const l=sansAcc(String(s||"").trim()).charAt(0).toUpperCase();return/[A-Z]/.test(l)?l:"#"}
 function barreLettres(name,cur,dispo){const L="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");return`<div class="abc" role="group" aria-label="Filtrer par lettre"><button type="button" class="${!cur?"on":""}" data-act="lettre" data-name="${name}" data-val="">Tous</button>${L.map(x=>`<button type="button" class="${cur===x?"on":""}" data-act="lettre" data-name="${name}" data-val="${x}"${dispo.has(x)?"":" disabled"}>${x}</button>`).join("")}</div>`}
+
+/* ---------- Vendre comme une caisse : 1. articles → panier, 2. cliente et paiement (le formulaire de vente, sans le haut) ---------- */
+const CAISSE={items:[],rem:"",cat:"Perruques",mod:"",q:"",vue:"articles",remOuv:{}};
+const CAISSE_CATS=["Perruques","Bundles","Lots","Prestations"];
+function caisseArticles(cat){
+  const ok=p=>p.statut!=="Archivé"&&!isPrestation(p);
+  if(cat==="Perruques")return S.produits.filter(p=>ok(p)&&!isBundle(p)&&!p.lotDef).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:(p.modele||designation(p))+(p.longueur?" "+p.longueur+"″":""),det:[p.construction,p.couleur].filter(Boolean).join(" · "),prix:prixRemise(p),avant:prixRemise(p)<prixBaseDe(p)?prixBaseDe(p):0,stock:stockQty(p)}));
+  if(cat==="Bundles")return S.produits.filter(p=>ok(p)&&isBundle(p)).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:(p.modele||"")+(p.longueur?" "+p.longueur+"″":""),det:[p.typeBundle||"Bundle",p.couleur].filter(Boolean).join(" · "),prix:prixRemise(p),avant:prixRemise(p)<prixBaseDe(p)?prixBaseDe(p):0,stock:stockQty(p)}));
+  if(cat==="Lots")return[...lotsInfos().filter(x=>x.ok).map(x=>({k:"lot:"+x.i,type:"lot",id:"lot:"+x.i,mod:x.m,nom:"Lot "+x.m,det:x.lab,prix:x.px,avant:x.px<x.tot?x.tot:0,stock:x.poss,lotStock:true})),
+    ...S.produits.filter(p=>ok(p)&&p.lotDef).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:designation(p),det:"lot déjà formé",prix:prixRemise(p),avant:0,stock:stockQty(p)}))];
+  return psCatalogue().map(([nm,pr])=>({k:"ps:"+nm,type:"ps",id:nm,mod:"",nom:nm,det:"à partir de",prix:n(pr),avant:0,stock:null}))}
+function caisseTot(){const sous=r2(CAISSE.items.reduce((t,x)=>t+x.qte*n(x.prixU),0));const rem=r2(CAISSE.items.reduce((t,x)=>t+n(x.rem),0)+n(CAISSE.rem));return{sous,rem,tot:r2(Math.max(0,sous-rem)),nb:CAISSE.items.reduce((t,x)=>t+x.qte,0)}}
+function caissePanier(){const T=caisseTot();
+  const L=CAISSE.items.map((x,i)=>`<div class="kl"><div class="kl1"><span><b>${esc(x.nom)}</b><small>${esc(x.det)}${x.type==="ps"?"":" · "+eurC(n(x.prixU))+" l'unité"}</small></span><b class="num">${eurC(r2(x.qte*n(x.prixU)))}</b></div>
+    <div class="kl2"><span class="kq"><button type="button" data-act="k-moins" data-i="${i}" aria-label="Un de moins">−</button><b>${x.qte}</b><button type="button" data-act="k-plus" data-i="${i}" aria-label="Un de plus">+</button></span>
+    ${x.type==="ps"?`<label class="kpx">Prix <input inputmode="decimal" data-kpx="${i}" value="${esc(String(x.prixU).replace(".",","))}" aria-label="Prix de ${esc(x.nom)}"> €</label>`:""}<button type="button" class="linkbtn kdel" data-act="k-del" data-i="${i}">Retirer</button></div>
+    ${CAISSE.remOuv[i]||n(x.rem)?`<label class="krem">Remise <input inputmode="decimal" data-krem="${i}" value="${n(x.rem)?esc(String(x.rem).replace(".",",")):""}" placeholder="0"> €</label>`:`<button type="button" class="linkbtn ksub" data-act="k-rem" data-i="${i}">+ Remise</button>`}</div>`).join("");
+  return`<div class="kpan"><h2 class="kh">Panier ${T.nb?`<span class="chip ink">${T.nb}</span>`:""}</h2>
+   ${L||`<p class="note">Touchez un article pour l'ajouter.</p>`}
+   ${CAISSE.items.length?`${CAISSE.remOuv.g||n(CAISSE.rem)?`<label class="krem">Remise sur tout le panier <input inputmode="decimal" data-krem="g" value="${n(CAISSE.rem)?esc(String(CAISSE.rem).replace(".",",")):""}" placeholder="0"> €</label>`:`<button type="button" class="linkbtn ksub" data-act="k-rem" data-i="g">+ Remise sur tout le panier</button>`}
+   <div class="kt"><span>${T.nb} article${T.nb>1?"s":""}</span><span>${eurC(T.sous)}</span></div>${T.rem?`<div class="kt"><span>Remises</span><span>− ${eurC(T.rem)}</span></div>`:""}
+   <div class="kT"><b>À payer</b><span class="num" id="kTot">${eurC(T.tot)}</span></div>
+   <button type="button" class="btn kgo" data-act="k-suite">Continuer · cliente et paiement ›</button>
+   <button type="button" class="linkbtn ksub" data-act="k-vider">Vider le panier</button>`:""}
+   <p class="note">Les prix des articles sont ceux de la fiche : pour baisser, « Remise ». Les prestations ont un prix de départ, modifiable.</p></div>`}
+function pVendre(){
+  const C=CAISSE;const q=(C.q||"").trim();const ws=nomSimple(q).split(/\s+/).filter(Boolean);
+  let A=q?CAISSE_CATS.flatMap(caisseArticles):caisseArticles(C.cat);
+  if(q)A=A.filter(a=>{const t=nomSimple(a.nom+" "+a.det+" "+(a.type==="p"?(prod(a.id)||{}).code||"":""));return ws.every(w=>t.includes(w))});
+  const mods=q?[]:[...new Set(caisseArticles(C.cat).map(a=>a.mod).filter(Boolean))].sort();
+  if(!q&&C.mod&&mods.includes(C.mod))A=A.filter(a=>a.mod===C.mod);
+  A.sort((a,b)=>((b.stock==null||b.stock>0)-(a.stock==null||a.stock>0))||a.nom.localeCompare(b.nom,"fr",{numeric:true}));
+  const dans=k=>CAISSE.items.filter(x=>x.k===k).reduce((t,x)=>t+x.qte,0);
+  const tuiles=A.map(a=>{const nb=dans(a.k);const ep=a.stock!=null&&a.stock<=0;return`<button type="button" class="kt1${nb?" on":""}" data-act="k-add" data-k="${esc(a.k)}">${nb?`<span class="kn">${nb}</span>`:""}<b>${esc(a.nom)}</b><small>${esc(a.det)}</small><span class="kp"><span class="num">${eurC(a.prix)}</span>${a.avant?`<s>${eurC(a.avant)}</s>`:""}</span><small class="${ep?"bad":""}">${a.stock==null?"prestation":ep?(a.lotStock?"bundles manquants":"épuisé · sur commande"):a.lotStock?a.stock+" possible"+(a.stock>1?"s":""):a.stock+" en stock"}</small></button>`}).join("");
+  const T=caisseTot();const tel=!BUREAU();
+  if(tel&&C.vue==="panier")return`<div class="ph"><div><button class="linkbtn back" data-act="k-vue" data-v="articles">‹ Articles</button><h1 class="pt">Panier</h1></div><span class="note">2 / 3</span></div>${caissePanier()}${CAISSE.items.length?`<button type="button" class="btn ghost" data-act="k-vue" data-v="articles">+ Ajouter un article</button>`:""}`;
+  return`<div class="ph"><div><h1 class="pt">Vendre</h1><p class="note">${tel?"1 / 3 · Articles":"Touchez les articles : ils vont dans le panier."}</p></div></div>
+  <div class="kwrap"><div class="kleft">
+   <div class="seg kcats">${CAISSE_CATS.map(c=>`<button aria-pressed="${!q&&C.cat===c}" data-act="k-cat" data-c="${c}">${c}</button>`).join("")}</div>
+   <input class="search" id="kq" type="search" placeholder="Chercher : 22, body wave, plucking…" value="${esc(C.q)}" autocomplete="off">
+   ${mods.length>1?`<div class="kmods"><button class="chip${!C.mod?" ink":""}" data-act="k-mod" data-m="">Tous</button>${mods.map(m=>`<button class="chip${C.mod===m?" ink":""}" data-act="k-mod" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>`:""}
+   <div class="kgrid">${tuiles||`<div class="empty">${q?"Aucun article trouvé.":"Rien dans cette catégorie."}</div>`}</div>
+  </div>${tel?"":`<aside class="kright">${caissePanier()}</aside>`}</div>
+  ${tel&&CAISSE.items.length?`<button type="button" class="kbar" data-act="k-vue" data-v="panier"><span><i>${T.nb}</i> Panier</span><b class="num">${eurC(T.tot)} ›</b></button>`:""}`}
+let CAISSE_FORM=null;
+function caisseVersVente(){
+  const P=CAISSE.items.filter(x=>x.type!=="ps"),PS=CAISSE.items.filter(x=>x.type==="ps");const m=P[0];
+  const art=x=>{if(x.type==="lot"){const L=lotDeVente({produitId:x.id});return L?{produitId:x.id,nom:L.nom,items:L.items,qte:x.qte,prixU:n(x.prixU)}:null}return{produitId:x.id,qte:x.qte,prixU:n(x.prixU)}};
+  const base=m?(m.type==="lot"?{produitId:m.id,quantite:m.qte,prixTTC:n(m.prixU),packaging:"Bundle"}:{produitId:m.id,quantite:m.qte,prixTTC:n(m.prixU)}):{produitId:"",quantite:1,prixTTC:0};
+  return{...base,articles:P.slice(1).map(art).filter(Boolean),prestas:PS.map(x=>({nom:x.nom+(x.qte>1?" × "+x.qte:""),prix:r2(x.qte*n(x.prixU))})),remise:caisseTot().rem||""}}
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="kq"){CAISSE.q=t.value;const pos=t.selectionStart;render();const k=$("#kq");if(k){k.focus();try{k.setSelectionRange(pos,pos)}catch(_){}}return}
+  if(t.dataset&&t.dataset.kpx!=null){const x=CAISSE.items[+t.dataset.kpx];if(x){x.prixU=n(t.value);caisseMajTot()}return}
+  if(t.dataset&&t.dataset.krem!=null){if(t.dataset.krem==="g")CAISSE.rem=n(t.value);else{const x=CAISSE.items[+t.dataset.krem];if(x)x.rem=n(t.value)}caisseMajTot()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&(t.dataset.kpx!=null||t.dataset.krem!=null)){render()}});
+function caisseMajTot(){const T=caisseTot();const el=$("#kTot");if(el)el.textContent=eurC(T.tot)}
+function caisseAction(a,b){const C=CAISSE;
+  if(a==="k-cat"){C.cat=b.dataset.c;C.mod="";C.q="";render();return}
+  if(a==="k-mod"){C.mod=b.dataset.m;render();return}
+  if(a==="k-vue"){C.vue=b.dataset.v;window.scrollTo(0,0);render();return}
+  if(a==="k-add"){const k=b.dataset.k;const ex=C.items.find(x=>x.k===k&&!n(x.rem));const all=CAISSE_CATS.flatMap(caisseArticles);const it=all.find(x=>x.k===k);if(!it)return;
+    if(it.stock!=null&&it.stock-(C.items.filter(x=>x.k===k).reduce((t,x)=>t+x.qte,0))<=0)toast(it.lotStock?"Bundles manquants pour ce lot : vendu sur commande":"Plus en stock : vendu sur commande",3500);
+    if(ex&&it.type!=="ps")ex.qte++;else C.items.push({k,type:it.type,id:it.id,nom:it.nom,det:it.type==="ps"?"Prestation":it.det,prixU:it.prix,qte:1,rem:""});render();return}
+  const i=+b.dataset.i;const x=C.items[i];
+  if(a==="k-plus"&&x){x.qte++;render();return}
+  if(a==="k-moins"&&x){x.qte>1?x.qte--:C.items.splice(i,1);render();return}
+  if(a==="k-del"&&x){C.items.splice(i,1);C.remOuv={};render();return}
+  if(a==="k-rem"){C.remOuv[b.dataset.i]=true;render();setTimeout(()=>{const el=document.querySelector(`[data-krem="${b.dataset.i}"]`);if(el)el.focus()},0);return}
+  if(a==="k-vider"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour vider";return}C.items=[];C.rem="";C.remOuv={};render();return}
+  if(a==="k-suite"){if(!C.items.length)return;CAISSE_FORM=caisseVersVente();openForm("ventes",null,{...CAISSE_FORM});current.caisse=CAISSE_FORM;CAISSE_FORM=null;return}
+  if(a==="k-retour"){if(current)closeSheet(true);S.page="vendre";render();return}}
+function caisseVider(){CAISSE.items=[];CAISSE.rem="";CAISSE.remOuv={};CAISSE.vue="articles";CAISSE.q=""}
+/* récapitulatif du panier dans la vente (phase 2) */
+function caisseRecap(){const T=caisseTot();return`<div class="krecap"><div class="kh2"><b>Panier</b><button type="button" class="linkbtn" data-act="k-retour">Modifier le panier</button></div>
+  ${CAISSE.items.map(x=>`<div class="kt"><span>${esc(x.nom)}${x.qte>1?" × "+x.qte:""}</span><span>${eurC(r2(x.qte*n(x.prixU)))}</span></div>`).join("")}
+  ${T.rem?`<div class="kt"><span>Remises</span><span>− ${eurC(T.rem)}</span></div>`:""}</div>`}

@@ -354,6 +354,8 @@ function fVente(d){
   const paid=d.statut||"Payée";
   return`${d.id&&d.statut==="Payée"&&d.numero?`<p class="note" style="margin:0 0 6px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px">Facture ${esc(d.numero)} payée. Si vous changez ce qui figure dessus (cliente, articles, prix, remise, port, date), elle sera annulée par un avoir et remplacée par une nouvelle facture avec un nouveau numéro. L'ancienne reste consultable.</p>`:""}${F("date","Date de la vente",dateI("date",d.date||today()))}
   ${F("client","Cliente (nom et prénom)",inp("client",d.client,'autocomplete="off" required list="dlClientes"')+`<datalist id="dlClientes">${(()=>{try{return clientesConnues().map(c=>`<option value="${esc(c.nom)}">${esc([c.tel,c.adresse].filter(Boolean).join(" · "))}</option>`).join("")}catch(_){return""}})()}</datalist>`,d.id?"":"Cliente déjà venue : choisissez-la, ses coordonnées se remplissent toutes seules.")}
+  ${CAISSE_FORM?`${caisseRecap()}<input type="hidden" name="produitId" id="produitId" value="${esc(d.produitId||"")}"><input type="hidden" name="quantite" id="quantite" value="${esc(d.quantite||1)}"><input type="hidden" name="prixTTC" id="prixTTC" value="${esc(d.prixTTC||0)}"><input type="hidden" name="remise" id="remise" value="${esc(d.remise||"")}"><input type="hidden" name="supplements" id="supplements" value=""><input type="hidden" name="couleurSpe" value="Naturelle"><input type="hidden" name="collection" value="Basique"><input type="hidden" name="packaging" value="${esc(d.packaging||"Standard")}">
+  ${F("port","Frais de port ou de déplacement (€)",money("port",d.port))}<div class="preview" id="pvVente" hidden></div>`:`
   ${F("produitId","Produit, lot ou prestation",prodSelectVente(d))}<div id="ruptBox">${d.id?"":ruptureLot(d.produitId)}</div>
   <div class="field"><span class="lbl">Autres articles</span><div class="lines" id="arLines">${(Array.isArray(d.articles)?d.articles:[]).map(arLine).join("")}</div><button type="button" class="linkbtn addline" data-act="ar-add">+ Ajouter un autre article</button><span class="hint">Article ou lot. Pour vendre plusieurs choses ensemble : chacun sort du stock et a sa ligne sur la facture. Le prix se met tout seul et reste modifiable.</span></div>
   <div class="field"><span class="lbl">Prestations</span><div class="lines" id="psLines">${(Array.isArray(d.prestas)?d.prestas:[]).map(psLine).join("")}</div><button type="button" class="linkbtn addline" data-act="ps-add">+ Ajouter une prestation</button><span class="hint">Customisation, plucking, coloration, pose… le prix se met tout seul et reste modifiable. Chaque prestation apparaît sur la facture avec son prix.</span></div>
@@ -368,7 +370,7 @@ function fVente(d){
   <input type="hidden" name="remisePrixU" id="remisePrixU" value="${esc(d.remisePrixU??"")}"><input type="hidden" name="remisePrix" id="remisePrix" value="${esc(d.remisePrix??"")}">
   <div class="adv">${F("supplements","Suppléments (€)",money("supplements",d.id&&psSomme(d)?r2(n(d.supplements)-psSomme(d))||"":d.supplements),`<span id="supHint">${esc(supTexte(d.supDetail))||"Coloration, coupe, matières… se calculent tout seuls depuis la fiche de création."}</span>`)}</div>
   <div class="two">${F("remise","Remise (€)",money("remise",d.remise))}${F("port",isPrestation(prod(d.produitId))?"Frais de déplacement (€)":"Frais de port (€)",money("port",d.port),`<span id="portHint">${isPrestation(prod(d.produitId))?portHintDep():""}</span>`)}</div>
-  <div class="preview" id="pvVente"></div>
+  <div class="preview" id="pvVente"></div>`}
   <fieldset class="adv"><legend>Ambassadrice</legend>
     ${F("codePromo","Code d'une ambassadrice",inp("codePromo",d.codePromo,'autocomplete="off" autocapitalize="characters" style="text-transform:uppercase"'),"Une seule fois par cliente, à partir du minimum d'achat. Pas avec une cagnotte.")}
     <label class="check" id="cagBox"><input type="checkbox" id="utiliserCagnotte"${d.cagnotteCode?" checked":""}> <span>Utiliser sa cagnotte sur cette vente</span></label>
@@ -537,6 +539,7 @@ function openForm(col,id,prefill){
 function closeSheet(keepReturn){const _s=$("#sheet");if(_s)delete _s.dataset.dirty;if(!keepReturn&&S.returnTo&&current&&current.col==="produits"){const r=S.returnTo;S.returnTo=null;openForm(r.col,r.id,r.draft);return}$("#sheet").hidden=true;$("#sheet").innerHTML="";document.body.style.overflow="";current=null}
 function formData(){
   const o={};$("#form").querySelectorAll("input[name],select[name],textarea[name]").forEach(e=>{if(e.type==="checkbox"){o[e.name]=e.checked;return}let v=e.value.trim();if(NUMERIC.has(e.name))v=v===""?"":n(v);o[e.name]=v});
+  if(current&&current.col==="ventes"&&current.caisse&&!$("#psLines")){o.prestas=current.caisse.prestas||[];o.articles=current.caisse.articles||[];o._supField=0;o.supplements=r2(psSomme(o))}
   if(current&&current.col==="ventes"&&$("#psLines")){o.prestas=readPrestas();o.articles=$("#arLines")?readArticles():[];o._supField=n(o.supplements);o.supplements=r2(o._supField+psSomme(o))}
   if(current&&current.col==="ventes"&&$("#trLines")){const l=readLines();o.travaux=l.travaux;o.matieres=l.matieres;o.heures=r2(l.travaux.reduce((s,x)=>s+x.heures,0))}
   if(current&&current.col==="abonnements"&&$("#abLines")){const m={};document.querySelectorAll("#abLines .line").forEach(l=>{const k=l.querySelector(".abK").value,v=l.querySelector(".abV").value.trim();if(/^\d{4}-\d{2}$/.test(k)&&v!=="")m[k]=n(v)});o.montantsMois=m}
@@ -652,6 +655,7 @@ async function save(){
     await ref.set(body);
     if(demId){try{await db.collection("demandes").doc(demId).update({statut:"Traitée",traiteLe:new Date().toISOString()})}catch(_){}}
     if(devisId){try{await db.collection("devis").doc(devisId).update({venteId:ref.id})}catch(_){}}
+    if(col==="ventes"&&!id&&current&&current.caisse){caisseVider();if(S.page==="vendre"){S.page=null;S.tab="ventes"}}
     if(col==="ventes"&&!id&&current&&current.apres){const m=current.apres;setTimeout(()=>venteApres(ref.id,m),500)}
     if(col==="ventes"&&body.etape==="Expédiée"&&!orig.mailExpeditionLe&&body.email&&body.numeroSuivi){
       try{await mailExpedition(body);await db.collection("ventes").doc(ref.id).update({mailExpeditionLe:new Date().toISOString()});setTimeout(()=>toast("E-mail de suivi envoyé à "+body.email,5000),300)}
@@ -861,6 +865,7 @@ document.addEventListener("click",e=>{
   if(a==="fact-pdf"){factPdfDl(b);return}
   if(a==="fact-mail"){factMail(b);return}
   if(a==="doc-pick"){pickDoc(b);return}
+  if(/^k-/.test(a)){caisseAction(a,b);return}
   if(["lot-offre-del","promo-off","pr-add","pr-rm","pr-type","pr-save","pr-edit-lot","pr-edit-p","pr-annuler"].includes(a)){lotAction(a,b);return}
   if(a==="lettre"){S[b.dataset.name]=b.dataset.val||"";render();return}
   if(a==="four-fiche"){openFourFiche(b.dataset.id);return}
@@ -951,6 +956,7 @@ document.addEventListener("click",e=>{
   else if(a==="mnext"){S.month=addMonths(S.month,1);render()}
   else if(a==="filter"){S[b.dataset.name]=b.dataset.val;render()}
   else if(a==="edit"){e.preventDefault();openForm(b.dataset.col,b.dataset.id)}
+  else if(a==="new"&&b.dataset.col==="ventes"&&!b.dataset.pre&&db&&canWrite){if(current)closeSheet(true);S.page="vendre";S.pageId=null;CAISSE.vue="articles";window.scrollTo(0,0);render()}
   else if(a==="new"){const pre=b.dataset.pre==="depot"?{nature:"Dépôt d'espèces à la banque",description:"Dépôt d'espèces",date:today()}:b.dataset.pre==="retrait"?{nature:"Retrait d'espèces pour la caisse",description:"Retrait pour la caisse",date:today()}:undefined;openForm(b.dataset.col,null,pre)}
   else if(a==="close"){closeSheet()}
   else if(a==="save"){current&&current.col==="reglages"?saveReglages():current&&current.col==="lots"?saveLots():current&&current.col==="rdvNew"?saveRdvNouveau():save()}
