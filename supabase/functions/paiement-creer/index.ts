@@ -394,6 +394,40 @@ Deno.serve(async (req: Request) => {
       const total = r2(details.reduce((s, d) => s + d.paye, 0) + port);
       // création entièrement offerte : rien à payer en ligne, on passe par la Maison
       if (total < 1) return json(req, { error: "offert" }, 400);
+      // coordonnées de livraison et téléphone, saisis sur le site (le lien Qonto ne les demande pas)
+      const ad = b.adresse || {};
+      const adr = {
+        ligne1: String(ad.ligne1 || "").trim().slice(0, 200),
+        ligne2: String(ad.ligne2 || "").trim().slice(0, 200),
+        cp: String(ad.cp || "").replace(/\s/g, "").slice(0, 10),
+        ville: String(ad.ville || "").trim().slice(0, 100),
+      };
+      if (String(tel).replace(/\D/g, "").length < 9) return json(req, { error: "telephone" }, 400);
+      if (liv !== "retrait") {
+        if (adr.ligne1.length < 3 || !/^\d{5}$/.test(adr.cp) || adr.ville.length < 2) return json(req, { error: "adresse" }, 400);
+        if (liv === "dom" && !/^97[1-6]/.test(adr.cp)) return json(req, { error: "adresse_dom" }, 400);
+        if (liv === "fr" && /^97/.test(adr.cp)) return json(req, { error: "adresse_fr" }, 400);
+      }
+      // paiement par lien Qonto ; Stripe seulement en secours (Qonto indisponible) ou si demandé
+      if (b?.via !== "stripe") {
+        const ql = await qontoLien(admin, `Commande EUGCEO · ${nom}`, total);
+        if (ql) {
+          const pid = "qonto_" + ql.id;
+          await admin.from("paiements").insert({
+            id: pid,
+            data: {
+              type: "commande", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente",
+              client: { nom, email, telephone: tel }, livraison: liv, adresse: liv === "retrait" ? null : adr,
+              port, details, sousTotal, promo, total, creeLe: new Date().toISOString(),
+              test: /^\s*\[test\]/i.test(nom),
+            },
+          });
+          if (resv.length) {
+            await admin.from("reservations").insert(resv.map((r) => ({ ...r, session_id: pid, expire_le: new Date(Date.now() + 60 * 60 * 1000).toISOString() })));
+          }
+          return json(req, { url: ql.url, suivi: pid });
+        }
+      }
       const params: any = {
         mode: "payment",
         locale: "fr",

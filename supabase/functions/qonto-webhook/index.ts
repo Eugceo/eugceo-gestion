@@ -115,6 +115,53 @@ async function marquerCible(admin: any, P: any, info: any) {
   await admin.from(col).update({ data: { ...r.data, paiementEnCours: info }, updated_at: new Date().toISOString() }).eq("id", id);
 }
 
+const DOMN: Record<string, string> = { "971": "Guadeloupe", "972": "Martinique", "973": "Guyane", "974": "La Réunion", "976": "Mayotte" };
+// commande passée sur le site et payée par lien Qonto : une vente par article, stock retiré, e-mail de confirmation (comme pour Stripe)
+async function commande(admin: any, P: any, pid: string, recu: number) {
+  const nom = P.client?.nom || "Cliente", email = P.client?.email || "", tel = P.client?.telephone || "";
+  const now = new Date().toISOString(), d0 = today(), prenom = salut(nom);
+  const A = P.adresse || {};
+  const retrait = P.livraison === "retrait";
+  const adresse = retrait ? "Retrait sur rendez-vous" : [A.ligne1, A.ligne2].filter(Boolean).join(", ");
+  const ville = retrait ? "" : [A.cp, A.ville].filter(Boolean).join(" ");
+  const destination = retrait ? "France métropolitaine" : (DOMN[String(A.cp || "").slice(0, 3)] || "France métropolitaine");
+  const y = d0.slice(0, 4);
+  const { data: nums } = await admin.from("ventes").select("data->>numero").like("data->>numero", `EC-${y}-%`);
+  let max = 0;
+  for (const n of (nums || []) as any[]) { const m = String(n.numero || "").match(/^EC-\d{4}-(\d+)$/); if (m) max = Math.max(max, Number(m[1])); }
+  const test = !!P.test;
+  const ventes: any[] = [], ids: string[] = [];
+  (P.details || []).forEach((d: any, i: number) => {
+    const port = i === 0 ? num(P.port) : 0, stock = d.mode === "stock", id = crypto.randomUUID();
+    ids.push(id);
+    ventes.push({ id, data: {
+      date: d0, client: nom, email, telephone: tel, produitId: d.id, designation: d.titre, quantite: d.qte,
+      prixTTC: num(d.prixInitial) || d.prix, remise: d.remise ?? r2(((num(d.prixInitial) || d.prix) - d.prix) * d.qte),
+      ...(P.promo?.type === "parrainage" ? { codePromo: P.promo.code, parrainPct: P.promo.pct, parrainGainPct: P.promo.gain } : {}),
+      ...(P.promo?.type === "cagnotte" ? { cagnotteCode: P.promo.code, cagnotteMontant: num(d.remise), cagnotteLe: d0 } : {}),
+      port, packaging: "Standard",
+      statut: stock ? "Payée" : "En attente de paiement", paiement: "Carte bancaire", dateEncaissement: stock ? d0 : "",
+      avanceType: stock ? "Aucune" : "Acompte", avanceMontant: stock ? "" : r2(d.paye + port), avanceDate: stock ? "" : d0,
+      adresse, ville, destination,
+      commentaire: `Commande en ligne (Qonto ${String(P.qontoId || "").slice(-8)})${stock ? "" : " · création sur commande, acompte payé"}${
+        P.promo && num(d.remise) > 0 ? (P.promo.type === "cagnotte" ? ` · cagnotte −${eur(num(d.remise))}` : P.promo.type === "lot" ? " · remise lot" : ` · code ${P.promo.code} −${P.promo.pct} %`) : ""}`,
+      numero: test ? "TEST-" + Date.now().toString(36).toUpperCase() + i : `EC-${y}-${String(++max).padStart(3, "0")}`,
+      origine: "site", paiementId: pid, creeLe: now, modifieLe: now, excel: "nouveau",
+    } });
+  });
+  await admin.from("ventes").insert(ventes);
+  await admin.from("reservations").update({ statut: "payee" }).eq("session_id", pid);
+  const recap = (P.details || []).map((d: any) => `- ${d.titre}${d.qte > 1 ? " × " + d.qte : ""} : ${d.mode === "stock" ? eur(d.paye) : "acompte " + eur(d.paye) + " (prix " + eur(d.prix * d.qte) + ", solde avant l'expédition)"}`).join("\n") +
+    (P.promo ? P.promo.type === "cagnotte" ? `\nCagnotte utilisée : −${eur(num(P.promo.montant))}` : P.promo.type === "lot" ? `\nRemise lot : −${eur(num(P.promo.montant))}` : `\nCode ${P.promo.code} : −${P.promo.pct} % (−${eur(num(P.promo.montant))})` : "");
+  const livTxt = retrait ? "Retrait sur rendez-vous : nous vous contactons pour fixer le créneau." : `Livraison : ${eur(num(P.port))}\nAdresse : ${adresse}, ${ville} (${destination})`;
+  const { data: cur } = await admin.from("paiements").select("data").eq("id", pid).maybeSingle();
+  await admin.from("paiements").update({ data: { ...(cur?.data || P), venteIds: ids }, updated_at: now }).eq("id", pid);
+  await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom, email, telephone: tel, statut: "Nouvelle", envoyeLe: now, paiementId: pid, montant: recu,
+    message: `Commande payée en ligne : ${eur(recu)}\n${recap}\n${livTxt}` } });
+  await mail(email, "EUGCEO · Votre commande est confirmée",
+    `Bonjour ${prenom},\n\nNous avons bien reçu votre commande et votre paiement de ${eur(recu)}. Nous vous remercions sincèrement de votre confiance.\n\n${recap}\n\n${livTxt}\n\nLes créations disponibles vous sont expédiées sous 48 heures ouvrées. Les créations sur commande sont préparées avec soin en 15 à 30 jours ; nous vous inviterons à régler le solde avant leur expédition.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
+}
+
 async function traiter(admin: any, linkId: string) {
   const paiementId = "qonto_" + linkId;
   const { data: row } = await admin.from("paiements").select("id,data").eq("id", paiementId).maybeSingle();
@@ -147,6 +194,7 @@ async function traiter(admin: any, linkId: string) {
     }
     if (["expired", "canceled"].includes(pl.status) && ["en_attente", "en_cours"].includes(P.statut)) {
       await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: now0 }).eq("id", paiementId);
+      if (P.type === "commande") await admin.from("reservations").update({ statut: "expiree" }).eq("session_id", paiementId).eq("statut", "active");
       if (P.statut === "en_cours") await marquerCible(admin, P, null);
     }
     return;
@@ -161,6 +209,7 @@ async function traiter(admin: any, linkId: string) {
   const tel = P.client?.telephone || "";
   const now = new Date().toISOString(), d0 = today();
   const prenom = salut(P.client?.nom || "");
+  if (P.type === "commande") { await commande(admin, P, paiementId, num(pl.amount?.value) || num(P.total)); return; }
   if (P.type === "devis") {
     const { data: dv } = await admin.from("devis").select("id,data").eq("id", P.devisId).maybeSingle();
     let payeAvant = 0, totalD = 0, token = "";
