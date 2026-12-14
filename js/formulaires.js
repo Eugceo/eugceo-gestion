@@ -622,7 +622,7 @@ async function save(){
       if(!L0){const eb=$("#formErr");eb.textContent="Ce lot n'existe plus ou un de ses bundles est introuvable : choisis-le à nouveau.";eb.hidden=false;return}
       d.designation=L0.nom;d.lotItems=L0.items;let rv=0,pl=0;for(const it of L0.items){const pi=prod(it.produitId);const c=pi&&coutVente(pi,{...d,produitId:pi.id,quantite:1,heures:0,travaux:[],matieres:[],packaging:"Aucun"});if(c){rv+=c.revient*it.qte;pl+=c.plancher*it.qte}}
       rv+=d.packaging==="Bundle"?n(S.reglages.packBundle):0;cv={revient:r2(rv),plancher:Math.round(pl)}}else d.lotItems=null;
-    if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero)d.numero=nextFacture(d.date);
+    if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero||(estTest(d.client)&&!/^TEST-/.test(orig.numero)))d.numero=estTest(d.client)?"TEST-"+Date.now().toString(36).toUpperCase():nextFacture(d.date);
     {const det=p?prixVenteDetail(p,d):null;const sp=d._supField!==undefined?n(d._supField):n(d.supplements);d.supDetail=(sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]).concat((d.articles||[]).map(x=>{const q=n(x.qte)||1;return{nom:artNom(x)+(q>1?" × "+q:""),montant:r2(q*n(x.prixU)),presta:true,article:true}})).concat((d.prestas||[]).map(x=>({nom:x.nom,montant:x.prix,presta:true})));delete d._supField}
     if(d.etape==="Expédiée"&&orig.etape!=="Expédiée"&&!d.expedieLe)d.expedieLe=today();
     if(["Livrée","Retirée en main propre"].includes(d.etape)&&!orig.livreLe)d.livreLe=today();
@@ -643,10 +643,10 @@ async function save(){
   try{
     if(col==="ventes"&&id&&orig&&orig.statut==="Payée"&&orig.numero){const avant={...orig};delete avant.versions;delete avant.id;delete avant.anciennes;delete avant.avoirs;body.versions=[...(Array.isArray(orig.versions)?orig.versions:[]),{le:new Date().toISOString(),par:myId||"",avant}].slice(-20);
       /* la facture payée a changé : un avoir annule l'ancienne, une nouvelle facture prend un nouveau numéro ; l'ancienne reste consultable */
-      if(factChange(orig,body)){const t0=today();const av=nextAvoir(t0);const m0=venteTotal(orig);
+      if(factChange(orig,body)){const t0=today();const T=estTest(body.client);const av=T?"TEST-AV-"+Date.now().toString(36).toUpperCase():nextAvoir(t0);const m0=venteTotal(orig);
         body.avoirs=[...(Array.isArray(orig.avoirs)?orig.avoirs:[]),{numero:av,date:t0,facture:orig.numero,montant:m0}];
         body.anciennes=[...(Array.isArray(orig.anciennes)?orig.anciennes:[]),{numero:orig.numero,date:orig.dateFacture||orig.date,avoir:av,avoirDate:t0,montant:m0,avant}];
-        body.numero=nextFacture(t0);body.dateFacture=t0;body.factureEnvoyeeLe="";body.factureEnvoyeeA="";
+        body.numero=T?"TEST-"+(Date.now()+1).toString(36).toUpperCase():nextFacture(t0);body.dateFacture=t0;body.factureEnvoyeeLe="";body.factureEnvoyeeA="";
         setTimeout(()=>toast("Facture "+orig.numero+" annulée par l'avoir "+av+" · nouvelle facture "+body.numero,9000),300)}}
     const ref=id?db.collection(col).doc(id):col==="codes_promo"?db.collection(col).doc(d.code):db.collection(col).doc();
     await ref.set(body);
@@ -669,7 +669,8 @@ function afterProduct(pid,body){
   if(S.returnTo){const r=S.returnTo;S.returnTo=null;openForm(r.col,r.id,{...r.draft,produitId:pid,prixUnit:r.draft.prixUnit||(body&&body.prixAchat)||""})}else closeSheet(true);
 }
 /* un achat payé (vente encaissée, achat ou dépense réglé) ne se supprime pas */
-function estPaye(col,d){if(!d)return false;if(col==="ventes")return d.statut==="Payée"||d.statut==="Remboursée"||encaissements(d).length>0;if(col==="achats"||col==="depenses")return!!d.datePaiement;return false}
+/* vente d'essai : cliente dont le nom commence par [test] ; hors chiffres, numéros TEST-…, supprimable */
+function estPaye(col,d){if(!d||(col==="ventes"&&estTest(d.client)))return false;if(col==="ventes")return d.statut==="Payée"||d.statut==="Remboursée"||encaissements(d).length>0;if(col==="achats"||col==="depenses")return!!d.datePaiement;return false}
 async function del(btn){
   if(!current||!db)return;if(current.orig&&estPaye(current.col,current.orig)){toast("Payé : ne peut pas être supprimé");return}
   if(!btn.classList.contains("armed")){btn.classList.add("armed");btn.textContent="Confirmer la suppression";return}
