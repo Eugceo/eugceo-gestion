@@ -278,7 +278,7 @@ function caisseArticles(cat){
   return psCatalogue().map(([nm,pr])=>({k:"ps:"+nm,type:"ps",id:nm,mod:"",nom:nm,det:"à partir de",prix:n(pr),avant:0,stock:null}))}
 /* promos automatiques, comme sur le site : un lot reconnu dans le panier (articles ajoutés un par un), ou la remise automatique sur les bundles ; on garde la plus avantageuse */
 /* promos automatiques, comme sur le site : un lot reconnu dans le panier (articles ajoutés un par un), ou la remise automatique sur les bundles ; on garde la plus avantageuse.
-   parItem : la part de la promo portée par chaque ligne du panier (affichée sous la ligne, et sous l'article sur la facture) */
+   parItem : la promo entière, portée par le dernier article concerné (affichée sous lui, dans le panier et sur la facture) */
 function caisseAuto(){const R=S.reglages||{};const I=CAISSE.items;const dispo={};I.forEach((x,i)=>{if(x.type==="p")dispo[x.id]=(dispo[x.id]||0)+x.qte});
   let lotRem=0;const noms=[];const partL={};
   for(const x of lotsInfos()){if(x.et!=="on"||!(x.rem>0)||!x.ok)continue;const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);const nbU=x.ps.length;
@@ -287,10 +287,10 @@ function caisseAuto(){const R=S.reglages||{};const I=CAISSE.items;const dispo={}
   const T=n(R.lotBundleTaille)||3,pc=n(R.lotBundlePct),re=n(R.lotBundleRemise);const pcOk=pc>0&&(!R.lotPctDebut||t0>=R.lotPctDebut)&&(!R.lotPctFin||t0<=R.lotPctFin);
   const sB=Bi.reduce((t,o)=>t+o.x.qte*n(o.x.prixU),0);const bRem=pcOk&&nbB>=T?r2(sB*pc/100):!pc&&re>0?Math.floor(nbB/T)*re:0;
   const parItem={};
-  if(lotRem>=bRem&&lotRem>0){/* la part de chaque article va sur ses lignes, dans l'ordre */
-    for(const [id,m] of Object.entries(partL)){const ls=I.map((x,i)=>({x,i})).filter(o=>o.x.type==="p"&&o.x.id===id);const q=ls.reduce((t,o)=>t+o.x.qte,0);ls.forEach(o=>parItem[o.i]=r2((parItem[o.i]||0)+m*o.x.qte/q))}
+  /* la promo s'affiche en une seule ligne, sous le dernier article qu'elle concerne */
+  if(lotRem>=bRem&&lotRem>0){const der=Math.max(...I.map((x,i)=>x.type==="p"&&partL[x.id]?i:-1));parItem[der]=r2(lotRem);
     const c={};noms.forEach(m=>c[m]=(c[m]||0)+1);return{rem:r2(lotRem),lib:"Promo "+Object.entries(c).map(([m,k])=>(k>1?k+" × ":"")+m).join(" + "),parItem}}
-  if(bRem>0){Bi.forEach(o=>parItem[o.i]=r2(bRem*o.x.qte*n(o.x.prixU)/(sB||1)));return{rem:bRem,lib:pcOk?"Promo −"+pc+" % dès "+T+" bundles":"Promo lot de "+T+" bundles",parItem}}
+  if(bRem>0){parItem[Bi[Bi.length-1].i]=bRem;return{rem:bRem,lib:pcOk?"Promo −"+pc+" % dès "+T+" bundles":"Promo lot de "+T+" bundles",parItem}}
   return{rem:0,lib:"",parItem}}
 function caisseTot(){const sous=r2(CAISSE.items.reduce((t,x)=>t+x.qte*n(x.prixU),0));const A=caisseAuto();const rem=r2(CAISSE.items.reduce((t,x)=>t+n(x.rem),0)+n(CAISSE.rem)+A.rem);return{sous,rem,auto:A,tot:r2(Math.max(0,sous-rem)),nb:CAISSE.items.reduce((t,x)=>t+x.qte,0)}}
 function caissePanier(){const T=caisseTot();
