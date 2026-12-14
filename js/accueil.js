@@ -265,16 +265,28 @@ function lettreDe(s){const l=sansAcc(String(s||"").trim()).charAt(0).toUpperCase
 function barreLettres(name,cur,dispo){const L="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");return`<div class="abc" role="group" aria-label="Filtrer par lettre"><button type="button" class="${!cur?"on":""}" data-act="lettre" data-name="${name}" data-val="">Tous</button>${L.map(x=>`<button type="button" class="${cur===x?"on":""}" data-act="lettre" data-name="${name}" data-val="${x}"${dispo.has(x)?"":" disabled"}>${x}</button>`).join("")}</div>`}
 
 /* ---------- Vendre comme une caisse : 1. articles → panier, 2. cliente et paiement (le formulaire de vente, sans le haut) ---------- */
-const CAISSE={items:[],rem:"",cat:"Perruques",mod:"",q:"",vue:"articles",remOuv:{}};
-const CAISSE_CATS=["Perruques","Bundles","Lots","Prestations"];
+const CAISSE={items:[],rem:"",cat:"Création",mod:"",q:"",vue:"articles",remOuv:{}};
+/* mêmes familles que le stock, puis les lots et les prestations ; une famille vide ne s'affiche pas */
+const CAISSE_CATS=["Création","Bundles","Demi-têtes","Ponytails","Closures et frontals","Lots","Prestations"];
+function caisseCats(){return CAISSE_CATS.filter(c=>["Création","Lots","Prestations"].includes(c)||S.produits.some(p=>p.statut!=="Archivé"&&!isPrestation(p)&&!p.lotDef&&catStock(p)===c))}
 function caisseArticles(cat){
   const ok=p=>p.statut!=="Archivé"&&!isPrestation(p);
-  if(cat==="Perruques")return S.produits.filter(p=>ok(p)&&!isBundle(p)&&!p.lotDef).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:(p.modele||designation(p))+(p.longueur?" "+p.longueur+"″":""),det:[p.construction,p.couleur].filter(Boolean).join(" · "),prix:prixRemise(p),avant:prixRemise(p)<prixBaseDe(p)?prixBaseDe(p):0,stock:stockQty(p)}));
+  if(!["Bundles","Lots","Prestations"].includes(cat))return S.produits.filter(p=>ok(p)&&catStock(p)===cat&&!p.lotDef).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:(p.modele||designation(p))+(p.longueur?" "+p.longueur+"″":""),det:[p.construction,p.couleur].filter(Boolean).join(" · "),prix:prixRemise(p),avant:prixRemise(p)<prixBaseDe(p)?prixBaseDe(p):0,stock:stockQty(p)}));
   if(cat==="Bundles")return S.produits.filter(p=>ok(p)&&isBundle(p)).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:(p.modele||"")+(p.longueur?" "+p.longueur+"″":""),det:[p.typeBundle||"Bundle",p.couleur].filter(Boolean).join(" · "),prix:prixRemise(p),avant:prixRemise(p)<prixBaseDe(p)?prixBaseDe(p):0,stock:stockQty(p)}));
   if(cat==="Lots")return[...lotsInfos().filter(x=>x.ok).map(x=>({k:"lot:"+x.i,type:"lot",id:"lot:"+x.i,mod:x.m==="Lots mixtes"?"Lots mélangés":x.m,nom:x.nom||(x.tousB?"Lot "+x.m:"Lot"),det:x.lab,prix:x.px,avant:x.px<x.tot?x.tot:0,stock:x.poss,lotStock:true})),
     ...S.produits.filter(p=>ok(p)&&p.lotDef).map(p=>({k:"p:"+p.id,type:"p",id:p.id,mod:p.modele||"",nom:designation(p),det:"lot déjà formé",prix:prixRemise(p),avant:0,stock:stockQty(p)}))];
   return psCatalogue().map(([nm,pr])=>({k:"ps:"+nm,type:"ps",id:nm,mod:"",nom:nm,det:"à partir de",prix:n(pr),avant:0,stock:null}))}
-function caisseTot(){const sous=r2(CAISSE.items.reduce((t,x)=>t+x.qte*n(x.prixU),0));const rem=r2(CAISSE.items.reduce((t,x)=>t+n(x.rem),0)+n(CAISSE.rem));return{sous,rem,tot:r2(Math.max(0,sous-rem)),nb:CAISSE.items.reduce((t,x)=>t+x.qte,0)}}
+/* promos automatiques, comme sur le site : un lot reconnu dans le panier (articles ajoutés un par un), ou la remise automatique sur les bundles ; on garde la plus avantageuse */
+function caisseAuto(){const R=S.reglages||{};const P=CAISSE.items.filter(x=>x.type==="p");const dispo={};P.forEach(x=>dispo[x.id]=(dispo[x.id]||0)+x.qte);
+  let lotRem=0;const noms=[];
+  for(const x of lotsInfos()){if(x.et!=="on"||!(x.rem>0)||!x.ok)continue;const need={};x.ps.forEach(p=>need[p.id]=(need[p.id]||0)+1);
+    for(let g=0;g<20;g++){if(!Object.entries(need).every(([id,k])=>(dispo[id]||0)>=k))break;Object.entries(need).forEach(([id,k])=>dispo[id]-=k);lotRem+=x.rem;noms.push(x.nom||x.titre)}}
+  const B=P.filter(x=>{const p=prod(x.id);return p&&isBundle(p)});const nbB=B.reduce((t,x)=>t+x.qte,0);const t0=today();
+  const T=n(R.lotBundleTaille)||3,pc=n(R.lotBundlePct),re=n(R.lotBundleRemise);const pcOk=pc>0&&(!R.lotPctDebut||t0>=R.lotPctDebut)&&(!R.lotPctFin||t0<=R.lotPctFin);
+  const bRem=pcOk&&nbB>=T?r2(B.reduce((t,x)=>t+x.qte*n(x.prixU),0)*pc/100):!pc&&re>0?Math.floor(nbB/T)*re:0;
+  if(lotRem>=bRem&&lotRem>0){const c={};noms.forEach(m=>c[m]=(c[m]||0)+1);return{rem:r2(lotRem),lib:Object.entries(c).map(([m,k])=>(k>1?k+" × ":"")+m).join(" + ")}}
+  if(bRem>0)return{rem:bRem,lib:pcOk?"−"+pc+" % dès "+T+" bundles":"Remise lot de "+T+" bundles"};return{rem:0,lib:""}}
+function caisseTot(){const sous=r2(CAISSE.items.reduce((t,x)=>t+x.qte*n(x.prixU),0));const A=caisseAuto();const rem=r2(CAISSE.items.reduce((t,x)=>t+n(x.rem),0)+n(CAISSE.rem)+A.rem);return{sous,rem,auto:A,tot:r2(Math.max(0,sous-rem)),nb:CAISSE.items.reduce((t,x)=>t+x.qte,0)}}
 function caissePanier(){const T=caisseTot();
   const L=CAISSE.items.map((x,i)=>`<div class="kl"><div class="kl1"><span><b>${esc(x.nom)}</b><small>${esc(x.det)}${x.type==="ps"?"":" · "+eurC(n(x.prixU))+" l'unité"}</small></span><b class="num">${eurC(r2(x.qte*n(x.prixU)))}</b></div>
     <div class="kl2"><span class="kq"><button type="button" data-act="k-moins" data-i="${i}" aria-label="Un de moins">−</button><b>${x.qte}</b><button type="button" data-act="k-plus" data-i="${i}" aria-label="Un de plus">+</button></span>
@@ -283,7 +295,7 @@ function caissePanier(){const T=caisseTot();
   return`<div class="kpan"><h2 class="kh">Panier ${T.nb?`<span class="chip ink">${T.nb}</span>`:""}</h2>
    ${L||`<p class="note">Touchez un article pour l'ajouter.</p>`}
    ${CAISSE.items.length?`${CAISSE.remOuv.g||n(CAISSE.rem)?`<label class="krem">Remise sur tout le panier <input inputmode="decimal" data-krem="g" value="${n(CAISSE.rem)?esc(String(CAISSE.rem).replace(".",",")):""}" placeholder="0"> €</label>`:`<button type="button" class="linkbtn ksub" data-act="k-rem" data-i="g">+ Remise sur tout le panier</button>`}
-   <div class="kt"><span>${T.nb} article${T.nb>1?"s":""}</span><span>${eurC(T.sous)}</span></div>${T.rem?`<div class="kt"><span>Remises</span><span>− ${eurC(T.rem)}</span></div>`:""}
+   <div class="kt"><span>${T.nb} article${T.nb>1?"s":""}</span><span>${eurC(T.sous)}</span></div>${T.auto.rem?`<div class="kt kauto"><span>Promo : ${esc(T.auto.lib)}</span><span>− ${eurC(T.auto.rem)}</span></div>`:""}${T.rem-T.auto.rem>0?`<div class="kt"><span>Remises</span><span>− ${eurC(r2(T.rem-T.auto.rem))}</span></div>`:""}
    <div class="kT"><b>À payer</b><span class="num" id="kTot">${eurC(T.tot)}</span></div>
    <button type="button" class="btn kgo" data-act="k-suite">Continuer · cliente et paiement ›</button>
    <button type="button" class="linkbtn ksub" data-act="k-vider">Vider le panier</button>`:""}
@@ -301,7 +313,7 @@ function pVendre(){
   if(tel&&C.vue==="panier")return`<div class="ph"><div><button class="linkbtn back" data-act="k-vue" data-v="articles">‹ Articles</button><h1 class="pt">Panier</h1></div><span class="note">2 / 3</span></div>${caissePanier()}${CAISSE.items.length?`<button type="button" class="btn ghost" data-act="k-vue" data-v="articles">+ Ajouter un article</button>`:""}`;
   return`<div class="ph"><div><h1 class="pt">Vendre</h1><p class="note">${tel?"1 / 3 · Articles":"Touchez les articles : ils vont dans le panier."}</p></div></div>
   <div class="kwrap"><div class="kleft">
-   <div class="seg kcats">${CAISSE_CATS.map(c=>`<button aria-pressed="${!q&&C.cat===c}" data-act="k-cat" data-c="${c}">${c}</button>`).join("")}</div>
+   <div class="seg kcats">${caisseCats().map(c=>`<button aria-pressed="${!q&&C.cat===c}" data-act="k-cat" data-c="${c}">${c}</button>`).join("")}</div>
    <input class="search" id="kq" type="search" placeholder="Chercher : 22, body wave, plucking…" value="${esc(C.q)}" autocomplete="off">
    ${mods.length>1?`<div class="kmods"><button class="chip${!C.mod?" ink":""}" data-act="k-mod" data-m="">Tous</button>${mods.map(m=>`<button class="chip${C.mod===m?" ink":""}" data-act="k-mod" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>`:""}
    <div class="kgrid">${tuiles||`<div class="empty">${q?"Aucun article trouvé.":"Rien dans cette catégorie."}</div>`}</div>
@@ -312,7 +324,7 @@ function caisseVersVente(){
   const P=CAISSE.items.filter(x=>x.type!=="ps"),PS=CAISSE.items.filter(x=>x.type==="ps");const m=P[0];
   const art=x=>{if(x.type==="lot"){const L=lotDeVente({produitId:x.id});return L?{produitId:x.id,nom:L.nom,items:L.items,qte:x.qte,prixU:n(x.prixU)}:null}return{produitId:x.id,qte:x.qte,prixU:n(x.prixU)}};
   const base=m?(m.type==="lot"?{produitId:m.id,quantite:m.qte,prixTTC:n(m.prixU),packaging:"Bundle"}:{produitId:m.id,quantite:m.qte,prixTTC:n(m.prixU)}):{produitId:"",quantite:1,prixTTC:0};
-  return{...base,articles:P.slice(1).map(art).filter(Boolean),prestas:PS.map(x=>({nom:x.nom+(x.qte>1?" × "+x.qte:""),prix:r2(x.qte*n(x.prixU))})),remise:caisseTot().rem||""}}
+  return{...base,articles:P.slice(1).map(art).filter(Boolean),prestas:PS.map(x=>({nom:x.nom+(x.qte>1?" × "+x.qte:""),prix:r2(x.qte*n(x.prixU))})),remise:caisseTot().rem||"",...(caisseTot().auto.rem?{remiseMotif:"Promo "+caisseTot().auto.lib}:{})}}
 document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="kq"){CAISSE.q=t.value;const pos=t.selectionStart;render();const k=$("#kq");if(k){k.focus();try{k.setSelectionRange(pos,pos)}catch(_){}}return}
   if(t.dataset&&t.dataset.kpx!=null){const x=CAISSE.items[+t.dataset.kpx];if(x){x.prixU=n(t.value);caisseMajTot()}return}
@@ -338,4 +350,4 @@ function caisseVider(){CAISSE.items=[];CAISSE.rem="";CAISSE.remOuv={};CAISSE.vue
 /* récapitulatif du panier dans la vente (phase 2) */
 function caisseRecap(){const T=caisseTot();return`<div class="krecap"><div class="kh2"><b>Panier</b><button type="button" class="linkbtn" data-act="k-retour">Modifier le panier</button></div>
   ${CAISSE.items.map(x=>`<div class="kt"><span>${esc(x.nom)}${x.qte>1?" × "+x.qte:""}</span><span>${eurC(r2(x.qte*n(x.prixU)))}</span></div>`).join("")}
-  ${T.rem?`<div class="kt"><span>Remises</span><span>− ${eurC(T.rem)}</span></div>`:""}</div>`}
+  ${T.auto.rem?`<div class="kt kauto"><span>Promo : ${esc(T.auto.lib)}</span><span>− ${eurC(T.auto.rem)}</span></div>`:""}${T.rem-T.auto.rem>0?`<div class="kt"><span>Remises</span><span>− ${eurC(r2(T.rem-T.auto.rem))}</span></div>`:""}</div>`}

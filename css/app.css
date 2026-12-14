@@ -967,3 +967,5 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .stkb{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:20px 18px;min-height:104px;cursor:pointer}
 .stkb b{font:600 24px var(--display)}.stkb span{color:var(--muted);font-size:13px}.stkb em{font-style:normal;color:var(--bad)}.stkb.vide{opacity:.55}
 .stkfil{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 8px}.stkfil b{font:600 22px var(--display)}.stkfil .linkbtn{color:var(--muted)}
+
+.kt.kauto{color:#2f6b47}
