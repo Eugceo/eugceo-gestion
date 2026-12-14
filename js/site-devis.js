@@ -231,13 +231,16 @@ async function pushOn(b){b.disabled=true;try{const perm=await Notification.reque
   toast("Notifications activées");await sb.functions.invoke("notifier",{body:{action:"test"}})}
   catch(e){console.warn("push",e);toast("L'activation n'a pas marché. Réessayez.")}finally{b.disabled=false;pushEtat()}}
 async function pushOff(){try{const r=await navigator.serviceWorker.ready;const sub=await r.pushManager.getSubscription();if(sub){await sb.functions.invoke("notifier",{body:{action:"desabonner",endpoint:sub.endpoint}});await sub.unsubscribe()}toast("Notifications désactivées sur cet appareil")}catch(_){}pushEtat()}
+const NOTIF_VUES=new Set();
 function pNotifs(){
   const L2=(S.demandes||[]).filter(d=>NOTIF_T.includes(d.type)).sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||"")).slice(0,80);
   const nv=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle").length;setTimeout(pushEtat,0);
+  /* ouvrir la page suffit : les nouvelles passent en « lues » après quelques secondes (elles restent surlignées jusqu'à la prochaine visite) */
+  if(nv&&db&&canWrite){const ids=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle"&&!NOTIF_VUES.has(d.id)).map(d=>d.id);ids.forEach(i=>NOTIF_VUES.add(i));
+    if(ids.length)setTimeout(()=>{if(S.page!=="notifs")return ids.forEach(i=>NOTIF_VUES.delete(i));const t=new Date().toISOString();Promise.all(ids.map(i=>db.collection("demandes").doc(i).update({statut:"Traitée",traiteLe:t}))).catch(()=>ids.forEach(i=>NOTIF_VUES.delete(i)))},2500)}
   const vente=d=>d.paiementId&&S.ventes.find(v=>v.paiementId===d.paiementId||v.soldePaiementId===d.paiementId);
   return`${pageHead("Notifications","Paiements et réponses aux devis : ce qui se passe sans vous.")}
   <div id="pushBox" class="list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-  ${nv&&db&&canWrite?`<button type="button" class="linkbtn" data-act="notif-lu">Tout marquer comme lu (${nv})</button>`:""}
   <div>${L2.map(d=>{const v=vente(d);const titre=d.type==="devis"?({attente:"Devis en attente",refus:"Devis décliné",renouvellement:"Renouvellement demandé"}[d.action]||"Devis"):/en cours chez Qonto/i.test(d.message||"")?"Paiement en cours":"Paiement reçu";
     return`<div class="nt${(d.statut||"Nouvelle")==="Nouvelle"?" nv":""}"><b>${esc(titre)} · ${esc(d.nom||"")}${n(d.montant)?" · "+eur(n(d.montant)):""}</b><span>${d.envoyeLe?new Date(d.envoyeLe).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</span>${d.message?`<p>${esc(d.message)}</p>`:""}
      <div class="ac">${d.devisId?`<button type="button" class="linkbtn" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}${v?`<button type="button" class="linkbtn" data-act="vfact" data-id="${esc(v.id)}">Voir la vente</button>`:""}</div></div>`}).join("")||`<div class="empty">Aucune notification pour l'instant.</div>`}</div>`}

@@ -319,8 +319,9 @@ function pExpedition(id){
   setTimeout(expVignettes,0);
   const liv=et==="Livrée";
   const step=(k,t,sub,i)=>{const x=e[k]||{};const ps=expPhotos(v,k);const ok=ps.length||liv;return`<section class="xstep${ok?" ok":""}"><div class="xn">${ok?"✓":i}</div><div class="xb"><b>${t}</b><small>${ps.length?ps.length+" / 4 · "+dh(x.le):liv?"livré · sans photo":sub+(fait||k!=="prepa"?"":"")}</small>${!ps.length&&!liv?`<span class="chip warn" style="margin-left:6px">photo conseillée</span>`:""}
-    ${ps.length?`<div class="xphs">${ps.map(pp=>/\.pdf$/i.test(pp)?`<span class="chip">PDF</span>`:`<img class="xph" data-xp="${esc(pp)}" alt="${esc(t)}">`).join("")}</div>`:""}
-    ${ro||ps.length>=4?"":`<label class="btn ${ps.length?"ghost":""} small xup"><input type="file" accept="${k==="depot"?"image/*,application/pdf":"image/*"}" ${k==="depot"?"":"multiple"} capture="environment" data-xstep="${k}" data-id="${esc(v.id)}" hidden>${ps.length?"Ajouter une photo ("+ps.length+"/4)":k==="depot"?"Photo ou PDF de la preuve de dépôt":"Prendre les photos (jusqu'à 4)"}</label>`}
+    ${ps.length?`<div class="xphs">${ps.map(pp=>/\.pdf$/i.test(pp)?`<a class="chip xpdf" data-xp="${esc(pp)}" href="${esc(EXP_URL[pp]||"#")}" target="_blank" rel="noopener">📄 Preuve de dépôt (PDF)</a>`:`<img class="xph" data-xp="${esc(pp)}" alt="${esc(t)}">`).join("")}</div>`:""}
+    ${!ro&&k==="depot"&&ps.length?`<label class="linkbtn xup" style="display:inline-block;margin:6px 0 0"><input type="file" accept="image/*,application/pdf" capture="environment" data-xstep="depot" data-remplacer="1" data-id="${esc(v.id)}" hidden>Remplacer la preuve de dépôt (redressée, en PDF)</label>`:""}
+    ${ro||ps.length>=4||(k==="depot"&&ps.length)?"":`<label class="btn ${ps.length?"ghost":""} small xup"><input type="file" accept="${k==="depot"?"image/*,application/pdf":"image/*"}" ${k==="depot"?"":"multiple"} capture="environment" data-xstep="${k}" data-id="${esc(v.id)}" hidden>${ps.length?"Ajouter une photo ("+ps.length+"/4)":k==="depot"?"Photo ou PDF de la preuve de dépôt (enregistrée en PDF)":"Prendre les photos (jusqu'à 4)"}</label>`}
     ${k==="depot"?`<div class="two" style="margin-top:12px">${F("x_trans","Transporteur",ro?sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo").replace("<select","<select disabled"):sel("x_trans",TRANSPORTEURS,v.transporteur||"Colissimo"))}${F("x_num","Numéro de suivi",`<input id="x_num" value="${esc(v.numeroSuivi||"")}" autocomplete="off" ${ro?"disabled":""} style="font-family:var(--mono,monospace);letter-spacing:.04em">`,`<span id="x_lu">${v.numeroSuivi?"":"Lu automatiquement sur la photo, sinon tapez-le."}</span>`)}</div>`:""}
   </div></section>`};
   return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
@@ -335,26 +336,36 @@ function pExpedition(id){
    <button class="btn" data-act="exp-ok" data-id="${esc(v.id)}">${r?"Confirmer malgré le solde non réglé":"Confirmer l'expédition"}</button>`}`}
   ${fait&&!liv&&db&&canWrite?`<button class="btn ghost small" style="margin-top:10px" data-act="exp-livre" data-id="${esc(v.id)}">Marquer livré</button>`:""}
   </div></section>`}
-async function expVignettes(){const im=[...document.querySelectorAll("img[data-xp]")];const need=im.map(i=>i.dataset.xp).filter(p=>!EXP_URL[p]);
+async function expVignettes(){const im=[...document.querySelectorAll("img[data-xp],a[data-xp]")];const need=im.map(i=>i.dataset.xp).filter(p=>!EXP_URL[p]);
   if(need.length){try{const{data}=await sb.storage.from("expeditions").createSignedUrls(need,3600*6);(data||[]).forEach(x=>{if(x.signedUrl)EXP_URL[x.path]=x.signedUrl})}catch(_){}}
-  im.forEach(i=>{if(EXP_URL[i.dataset.xp])i.src=EXP_URL[i.dataset.xp]})}
-async function expReduire(f){const bm=await createImageBitmap(f);const m=1600,s=Math.min(1,m/Math.max(bm.width,bm.height));const c=document.createElement("canvas");c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}
+  im.forEach(i=>{if(EXP_URL[i.dataset.xp]){if(i.tagName==="A")i.href=EXP_URL[i.dataset.xp];else i.src=EXP_URL[i.dataset.xp]}})}
+/* l'image passe par <img> : le navigateur applique le sens de la photo du téléphone ; ang = quart de tour en plus (redresser un ticket) */
+async function expImg(f){const url=URL.createObjectURL(f);const img=new Image();img.src=url;try{await img.decode()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}return img}
+async function expCanvas(f,ang){const img=await expImg(f);const m=1600,w0=img.naturalWidth,h0=img.naturalHeight,s=Math.min(1,m/Math.max(w0,h0));const a=((Math.round((ang||0)/90)*90)%360+360)%360;
+  const w=Math.round(w0*s),h=Math.round(h0*s);const c=document.createElement("canvas");c.width=a%180?h:w;c.height=a%180?w:h;const g=c.getContext("2d");g.translate(c.width/2,c.height/2);g.rotate(a*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);return c}
+async function expReduire(f,ang){const c=await expCanvas(f,ang);return await new Promise(r=>c.toBlob(r,"image/jpeg",.82))}
+/* preuve de dépôt : la photo redressée devient un PDF d'une page */
+async function expEnPdf(f,ang){const c=await expCanvas(f,ang);await loadLib("vendor/jspdf.umd.min.js",()=>window.jspdf);const W=595.28,H=841.89,mg=28;const r=Math.min((W-2*mg)/c.width,(H-2*mg)/c.height);const w=c.width*r,h=c.height*r;
+  const pdf=new jspdf.jsPDF({unit:"pt",format:"a4"});pdf.addImage(c.toDataURL("image/jpeg",.85),"JPEG",(W-w)/2,mg,w,h);return pdf.output("blob")}
 function expExtraire(t){t=String(t||"").toUpperCase().replace(/\s/g,"");const m=t.match(/[0-9][A-Z][0-9]{11}/)||t.match(/[A-Z]{2}[0-9]{9}[A-Z]{2}/)||t.match(/[0-9]{8,14}/);return m?m[0]:t}
 function expTransp(num){if(/^[0-9][A-Z][0-9]{11}$/.test(num))return/^1[KL]/.test(num)?"Lettre suivie (La Poste)":"Colissimo";if(/^X[A-Z][0-9]{9}FR$/.test(num))return"Chronopost";if(/^[A-Z]{2}[0-9]{9}FR$/.test(num))return"Colissimo";if(/^[0-9]{8}$/.test(num))return"Mondial Relay";if(/^1Z/.test(num))return"UPS";return""}
 async function expLire(f){
-  try{if("BarcodeDetector" in window){const bd=new BarcodeDetector();const bm=await createImageBitmap(f);const r=await bd.detect(bm);if(r&&r.length)return r.map(x=>x.rawValue)}}catch(_){}
+  try{if("BarcodeDetector" in window){const bd=new BarcodeDetector();const im=await expImg(f);const r=await bd.detect(im);if(r&&r.length){const cp=r[0].cornerPoints||[];let ang=0;if(cp.length>=2){const d=Math.atan2(cp[1].y-cp[0].y,cp[1].x-cp[0].x)*180/Math.PI;ang=-Math.round(d/90)*90}const o=r.map(x=>x.rawValue);o.ang=ang;return o}}}catch(_){}
   await loadLib("vendor/zxing.min.js",()=>window.ZXing);const Z=window.ZXing;const url=URL.createObjectURL(f);const out=[];
-  try{const img=new Image();img.src=url;await img.decode();
+  let angOk=0;try{const img=new Image();img.src=url;await img.decode();
     const hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.BrowserMultiFormatReader(hints);
     const rot=ang=>{const s=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));const w=img.naturalWidth*s,h=img.naturalHeight*s,r=ang*Math.PI/180;const W=Math.abs(w*Math.cos(r))+Math.abs(h*Math.sin(r)),H=Math.abs(w*Math.sin(r))+Math.abs(h*Math.cos(r));const c=document.createElement("canvas");c.width=Math.round(W);c.height=Math.round(H);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.translate(W/2,H/2);g.rotate(r);g.drawImage(img,-w/2,-h/2,w,h);return c};
-    for(const ang of [0,-3,3,-6,6,-10,10,90,-90,87,93,-87,-93,180]){try{const res=rd.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(rot(ang)))));if(res){out.push(res.getText());break}}catch(_){}}
-  }finally{URL.revokeObjectURL(url)}return out}
+    for(const ang of [0,-3,3,-6,6,-10,10,90,-90,87,93,-87,-93,180]){try{const res=rd.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(rot(ang)))));if(res){out.push(res.getText());const pts=res.getResultPoints&&res.getResultPoints()||[];angOk=ang+(pts.length>=2&&pts[pts.length-1].getX()<pts[0].getX()?180:0);break}}catch(_){}}
+  }finally{URL.revokeObjectURL(url)}out.ang=angOk;return out}
 document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.xstep)return;const fs=[...(t.files||[])];if(!fs.length)return;
   const v=S.ventes.find(x=>x.id===t.dataset.id);if(!v)return;const k=t.dataset.xstep;const lab=t.closest("label");if(lab)lab.classList.add("busy");toast(fs.length>1?"Envoi des photos…":"Envoi…");
-  try{const deja=expPhotos(v,k);const place=Math.max(0,4-deja.length);const nouv=[];let lu=null;const up={};
-    for(const f of fs.slice(0,place)){const pdf=/pdf/i.test(f.type||"")||/\.pdf$/i.test(f.name||"");const bl=pdf?f:await expReduire(f);const path=`${v.id}/${k}-${Date.now()}-${nouv.length}.${pdf?"pdf":"jpg"}`;
-      const{error}=await sb.storage.from("expeditions").upload(path,bl,{contentType:pdf?"application/pdf":"image/jpeg"});if(error)throw error;nouv.push(path);if(!pdf)EXP_URL[path]=URL.createObjectURL(bl);
-      if(k==="depot"&&!lu){try{if(pdf){const{p}=await pdfjsLoad();const doc=await p.getDocument({data:await f.arrayBuffer()}).promise;let tx="";for(let i=1;i<=Math.min(doc.numPages,2);i++){const pg=await doc.getPage(i);tx+=(await pg.getTextContent()).items.map(x=>x.str).join(" ")+" "}
+  try{const deja=t.dataset.remplacer?[]:expPhotos(v,k);const place=Math.max(0,4-deja.length);const nouv=[];let lu=null;const up={};
+    for(const f of fs.slice(0,place)){const pdf=/pdf/i.test(f.type||"")||/\.pdf$/i.test(f.name||"");let ang=0;
+      /* preuve de dépôt : on lit d'abord le code-barres (il donne aussi le sens du ticket), puis la photo est redressée et enregistrée en PDF */
+      if(k==="depot"&&!pdf){try{const L=await expLire(f);if(L.length&&!lu)lu=expExtraire(L[0]);ang=n(L.ang)}catch(err){console.warn("lecture",err)}}
+      const enPdf=pdf||k==="depot";const bl=pdf?f:k==="depot"?await expEnPdf(f,ang):await expReduire(f);const path=`${v.id}/${k}-${Date.now()}-${nouv.length}.${enPdf?"pdf":"jpg"}`;
+      const{error}=await sb.storage.from("expeditions").upload(path,bl,{contentType:enPdf?"application/pdf":"image/jpeg"});if(error)throw error;nouv.push(path);EXP_URL[path]=URL.createObjectURL(bl);
+      if(k==="depot"&&!lu&&pdf){try{if(pdf){const{p}=await pdfjsLoad();const doc=await p.getDocument({data:await f.arrayBuffer()}).promise;let tx="";for(let i=1;i<=Math.min(doc.numPages,2);i++){const pg=await doc.getPage(i);tx+=(await pg.getTextContent()).items.map(x=>x.str).join(" ")+" "}
           const m=tx.replace(/\s+/g," ").match(/\b([0-9][A-Z][0-9]{11}|[A-Z]{2}[0-9]{9}[A-Z]{2}|[0-9]{13,15}|[A-Z]{2}[0-9]{11})\b/);if(m)lu=expExtraire(m[1])}
         else{const L=await expLire(f);if(L.length)lu=expExtraire(L[0])}}catch(err){console.warn("lecture",err)}}}
     const all=[...deja,...nouv];up.exp={...expDe(v),[k]:{p:all[0],ps:all,le:new Date().toISOString()}};if(k==="emballe"&&etapeVente(v)==="À préparer")up.etape="Préparée";
@@ -400,7 +411,7 @@ function pLitige(id){
   <h2 class="ah2">Chronologie</h2>
   <table class="vt lt"><tbody>${ev.map(x=>`<tr><td><b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join("")}</tbody></table>
   <h2 class="ah2">Photos du protocole</h2>
-  <div class="lph">${EXPE.map(([k,t])=>e[k]&&e[k].p?`<figure><img class="xph" data-xp="${esc(e[k].p)}" alt="${esc(t)}"><figcaption><b>${esc(t)}</b><br>${dh(e[k].le)}</figcaption></figure>`:`<figure class="vide"><div class="xph"></div><figcaption><b>${esc(t)}</b><br>pas de photo</figcaption></figure>`).join("")}</div>
+  <div class="lph">${EXPE.map(([k,t])=>e[k]&&e[k].p?`<figure>${/\.pdf$/i.test(e[k].p)?`<a class="chip xpdf" data-xp="${esc(e[k].p)}" href="${esc(EXP_URL[e[k].p]||"#")}" target="_blank" rel="noopener">📄 PDF</a>`:`<img class="xph" data-xp="${esc(e[k].p)}" alt="${esc(t)}">`}<figcaption><b>${esc(t)}</b><br>${dh(e[k].le)}</figcaption></figure>`:`<figure class="vide"><div class="xph"></div><figcaption><b>${esc(t)}</b><br>pas de photo</figcaption></figure>`).join("")}</div>
   ${L?`<h2 class="ah2">Suivi du litige</h2><div class="list">${(L.notes||[]).map(x=>`<div class="row" style="cursor:default"><span class="t">${esc(x.t)}</span><span class="s">${dh(x.le)}</span></div>`).join("")||`<div class="empty">Aucune note pour l'instant.</div>`}</div>
    ${ro?"":`<div class="noprint lnote"><textarea id="l_note" rows="2" placeholder="Ex. : réclamation déposée chez Colissimo n° …, réponse de la cliente…"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="width:auto" data-act="lit-note" data-id="${esc(v.id)}">Ajouter la note</button>${L.statut!=="Résolu"?`<button class="btn ghost small" style="width:auto" data-act="lit-statut" data-id="${esc(v.id)}" data-s="Résolu">Marquer résolu</button>`:`<button class="btn ghost small" style="width:auto" data-act="lit-statut" data-id="${esc(v.id)}" data-s="Ouvert">Rouvrir</button>`}</div></div>`}`
   :ro?"":`<div class="noprint lopen"><h2 class="ah2">Ouvrir un litige</h2><div class="two">${F("l_motif","Motif",sel("l_motif",LMOTIFS,"Colis non reçu"))}</div>${F("l_desc","Ce que dit la cliente",`<textarea id="l_desc" rows="3"></textarea>`)}<button class="btn" style="width:auto" data-act="lit-open" data-id="${esc(v.id)}">Ouvrir le litige</button></div>`}`}
