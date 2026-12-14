@@ -133,8 +133,8 @@ function vAttente(){
 async function marquerRecu(b){
   b.disabled=true;try{await db.collection("achats").doc(b.dataset.id).update({dateReception:today(),modifieLe:new Date().toISOString()});toast("Reçu : ajouté au stock")}catch(e){b.disabled=false;toast(dbErr(e))}
 }
-function stockBar(f){const nb=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)).filter(p=>{const q=stockQty(p);return q!==null&&(q<=0||q<=n(p.seuil))}).length;const nR=S.achats.filter(a=>!a.dateReception).reduce((t,a)=>t+n(a.quantite),0);return filterBar("stockFilter",["lots","tarifs","prix"].includes(f)?"lots":f,[["tout","Stock"],["alerte","À réassortir"+(nb?" · "+nb:"")],["attente","En route"+(nR?" · "+nR:"")],["lots","Promotions"]])}
-function stockMore(){const f=S.stockFilter;if(["lots","tarifs","prix"].includes(f))return"";
+function stockBar(f){const nb=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)).filter(p=>{const q=stockQty(p);return q!==null&&(q<=0||q<=n(p.seuil))}).length;const nR=S.achats.filter(a=>!a.dateReception).reduce((t,a)=>t+n(a.quantite),0);return filterBar("stockFilter",["promos","tarifs","prix"].includes(f)?"promos":f,[["tout","Stock"],["alerte","À réassortir"+(nb?" · "+nb:"")],["attente","En route"+(nR?" · "+nR:"")],["lots","Lots"],["promos","Promotions"]])}
+function stockMore(){const f=S.stockFilter;if(["lots","promos","tarifs","prix"].includes(f))return"";
   return stockMore2()}
 function stockSub(){const f=S.stockFilter;const pa=prixAlertes().length;return`<div class="morel"><button type="button" class="sitebtn${f==="tarifs"?" on":""}" data-act="filter" data-name="stockFilter" data-val="tarifs">Grille des prix</button><button type="button" class="sitebtn" data-act="page" data-p="prix">Contrôle des prix${pa?` <span class="chip warn">${pa}</span>`:""}</button></div>`}
 function stockMore2(){const f=S.stockFilter;
@@ -173,8 +173,8 @@ function vStock(){
   if(S.stockFilter==="matieres")return vMatieres();
   if(S.stockFilter==="attente")return vAttente();
   if(S.stockFilter==="tarifs")return vTarifs();
-  if(S.stockFilter==="lots")return vLots();
-  if(S.stockFilter==="prix")return vLots();
+  if(S.stockFilter==="lots")return vLotsTab();
+  if(S.stockFilter==="promos"||S.stockFilter==="prix")return vLots();
   let f=S.stockFilter;if(!["tout","alerte","archives"].includes(f))f="tout";let list=S.produits.filter(p=>f==="archives"?p.statut==="Archivé":p.statut!=="Archivé");
   list=list.filter(p=>!isPrestation(p));const withQ=list.map(p=>({p,q:stockQty(p)}));
   let L2=withQ;
@@ -189,10 +189,10 @@ function vStock(){
   return`${banner()}${stockBar(f)}
   <input class="search" id="q" type="search" placeholder="Chercher : 22 fluffy, SDD 24, noir…" value="${esc(S.q)}">
   ${loadingOr("produits",grp||`<div class="empty">Rien ici. Touchez « + Nouvel article » pour créer une référence.</div>`)}
-  ${f==="tout"&&!q&&lotsDef().length?`<button type="button" class="sitebtn" style="margin-top:18px;width:auto;display:inline-flex" data-act="filter" data-name="stockFilter" data-val="lots">Promotions ›</button>`:""}
   <p class="note">Le stock compte : stock de départ + achats reçus − ventes + corrections. Un achat sans date de réception n'est pas encore en stock.</p>`;
 }
-function skTuile({p,q}){
+function skTuile({p,q}){const t=skTuile0({p,q});return p.lotDef&&(q||0)>0&&db&&canWrite?`<div class="sktw">${t}<button type="button" class="linkbtn sklot" data-act="lot-defaire" data-id="${esc(p.id)}">Défaire le lot (code)</button></div>`:t}
+function skTuile0({p,q}){
   const ec=q===null?0:enCommande(p);const ph=p.site&&Array.isArray(p.site.photos)?p.site.photos.find(x=>!/^videos\//.test(x)):"";
   const etat=q===null?"":q<=0?"bad":q<=n(p.seuil)?"warn":"ok";
   const det=[isBundle(p)?(p.typeBundle||"").replace(/\s*\(.*\)/,""):"",p.laceTaille,p.couleur,n(p.densite)>0?Math.round(n(p.densite)<10?n(p.densite)*100:n(p.densite))+" %":""].filter(Boolean).join(" · ");
@@ -203,8 +203,8 @@ function skTuile({p,q}){
 /* ---------- Lots et promotions ---------- */
 /* ---------- Créer une promotion : choisir les articles, puis le type (prix de lot, remise %, remise €, nouveau prix) ---------- */
 const PR={items:[],type:"lot",val:"",nom:"",debut:"",fin:"",edit:null,q:""};
-const PR_TYPES=[["lot","Prix de lot"],["pct","Réduction en %"],["eur","Réduction en €"],["prix","Nouveau prix"]];
-function prArticles(){return S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&prixBaseDe(p)>0)}
+const PR_TYPES=[["pct","Réduction en %"],["eur","Réduction en €"],["prix","Nouveau prix"]];
+function prArticles(){return S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&prixBaseDe(p)>0&&(PR.type!=="lot"||isBundle(p)))}
 function prRes(){const q=(PR.q||"").trim();if(!q)return"";const ws=nomSimple(q).split(/\s+/).filter(Boolean);
   const r=prArticles().filter(p=>{const t=nomSimple([designation(p),p.code,p.modele,p.longueur,p.couleur,p.construction].join(" "));return ws.every(w=>t.includes(w))}).sort((a,b)=>designation(a).localeCompare(designation(b))).slice(0,8);
   return r.length?r.map(p=>`<button type="button" class="row" data-act="pr-add" data-id="${esc(p.id)}"><span class="t">${esc(designation(p))}</span><span class="v num">${eurC(prixBaseDe(p))}</span><span class="s"><span class="code">${esc(p.code)}</span> · ${Math.max(0,stockQty(p)||0)} en stock · toucher pour ajouter</span></button>`).join(""):`<div class="empty">Aucun article trouvé.</div>`}
@@ -221,38 +221,65 @@ function prMaj(){const o=$("#prOut");if(!o)return;const ps=PR.items.map(prod).fi
   if(!(n(PR.val)>0)){o.innerHTML=PR.type==="pct"?"Entrez la remise en %.":PR.type==="eur"?"Entrez combien d'euros retirer sur chaque article.":"Entrez le nouveau prix.";return}
   o.innerHTML=ps.filter((p,i)=>PR.items.indexOf(p.id)===i).map(p=>{const c=prCalc(p);const pl=n(plancherSite(p));
     return`${esc(designation(p))} : <s>${eurC(c.b)}</s> → <b>${eurC(c.apres)}</b>${c.pc>0?" (−"+String(c.pc).replace(".",",")+" %)":""}${!(c.pc>0&&c.pc<100)?` <span class="chip bad">à revoir</span>`:pl&&c.apres<pl?` <span class="chip bad">sous le prix plancher (${eurC(pl)})</span>`:""}`}).join("<br>")}
+/* ---------- Promotions : seulement les réductions de prix (les lots ont leur onglet) ---------- */
 function vLots(){
-  const ro=!(db&&canWrite);const R=S.reglages||{};const LT=lotsInfos();
-  const R2=x=>x?dfr(x).slice(0,5):"";const dates=(d,f)=>d||f?(d?" du "+R2(d):"")+(f?" au "+R2(f):""):"";
-  const etat=x=>x.et==="on"?`<span class="chip ok">en cours</span>`:x.et==="futur"?`<span class="chip warn">prévue</span>`:x.et==="fini"?`<span class="chip">terminée</span>`:`<span class="chip">prix normal</span>`;
-  const formes=lotsFormes().filter(p=>(stockQty(p)||0)>0);
+  const ro=!(db&&canWrite);const R=S.reglages||{};if(PR.type==="lot"){prVider();PR.type="pct"}
+  const R2=x=>x?dfr(x).slice(0,5):"";
   const promos=S.produits.filter(p=>p.statut!=="Archivé"&&n(p.remisePct)>0).sort((a,b)=>designation(a).localeCompare(designation(b)));
-  const isLot=PR.type==="lot";
-  const lab={lot:"Prix du lot (€)",pct:"Remise (%)",eur:"Euros en moins sur chaque article",prix:"Nouveau prix (€)"}[PR.type];
+  const lab={pct:"Remise (%)",eur:"Euros en moins sur chaque article",prix:"Nouveau prix (€)"}[PR.type];
   const creer=ro?"":`<div class="calc">
     <label class="field"><span class="l">1. Les articles</span><input id="prQ" type="search" autocomplete="off" placeholder="Chercher : 22 fluffy, pixie 18, SDD…" value="${esc(PR.q)}"></label>
     <div class="list" id="prRes">${prRes()}</div>
     <div id="prSel" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${prSel()}</div>
     <span class="l" style="display:block;margin:10px 0 6px">2. Le type</span>
     <div class="morel">${PR_TYPES.map(([k,l])=>`<button type="button" class="sitebtn${PR.type===k?" on":""}" data-act="pr-type" data-t="${k}">${l}</button>`).join("")}</div>
-    <div class="two"><label class="field"><span class="l">3. ${lab}</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label>${isLot?`<label class="field"><span class="l">Nom de l'offre (facultatif)</span><input id="prNom" value="${esc(PR.nom)}" placeholder="ex. Black Friday"></label>`:"<span></span>"}</div>
-    ${isLot?`<div class="two"><label class="field"><span class="l">Du (facultatif)</span><input id="prDebut" type="date" value="${esc(PR.debut)}"></label><label class="field"><span class="l">Au, inclus (facultatif)</span><input id="prFin" type="date" value="${esc(PR.fin)}"></label></div>`:""}
+    <label class="field"><span class="l">3. ${lab}</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label>
     <p class="calcout" id="prOut"></p>
     <span style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-act="pr-save">${PR.edit!=null?"Enregistrer les changements":"Créer la promotion"}</button>${PR.edit!=null||PR.items.length?`<button type="button" class="linkbtn" data-act="pr-annuler">${PR.edit!=null?"Annuler la modification":"Tout effacer"}</button>`:""}</span>
   </div>`;
-  const lignesLots=LT.map(x=>`<div class="row" style="cursor:default"><span class="t">Lot ${esc(x.m)} ${esc(x.lab)}${x.nom?" · "+esc(x.nom):""}</span><span class="v num">${eurLot(x.px)}${x.px<x.tot?` <s class="note">${eurLot(x.tot)}</s>`:""}</span>
-    <span class="s">${etat(x)}${x.rem>0&&x.et!=="on"&&x.et!=="off"?" −"+eurLot(x.rem):""}${esc(dates(x.debut,x.fin))} · ${x.ok?(x.poss?x.poss+" possible"+(x.poss>1?"s":"")+" avec le stock":"un bundle manque en stock"):"article manquant"}
-    ${ro?"":`<span style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">${x.poss?`<button type="button" class="linkbtn" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="pr-edit-lot" data-i="${x.i}">Modifier</button><button type="button" class="linkbtn" style="color:var(--bad)" data-act="lot-offre-del" data-i="${x.i}">Retirer</button></span>`}</span></div>`).join("");
   const lignesP=promos.map(p=>`<div class="row" style="cursor:default"><span class="t">${esc(designation(p))}</span><span class="v num">${prixAff(p)}</span><span class="s"><span class="code">${esc(p.code)}</span>
     ${ro?"":`<span style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><button type="button" class="linkbtn" data-act="pr-edit-p" data-id="${esc(p.id)}">Modifier</button><button type="button" class="linkbtn" style="color:var(--bad)" data-act="promo-off" data-id="${esc(p.id)}">Retirer la réduction</button></span>`}</span></div>`).join("");
   const auto=n(R.lotBundlePct)>0||n(R.lotBundleRemise)>0?`<div class="row" style="cursor:default"><span class="t">Remise automatique sur les bundles</span><span class="v num"></span><span class="s">${esc(lotTexte()||"prévue"+(R.lotPctDebut?" du "+R2(R.lotPctDebut):"")+(R.lotPctFin?" au "+R2(R.lotPctFin):""))}${ro?"":` · <button type="button" class="linkbtn" data-act="reglages">Modifier dans les réglages</button>`}</span></div>`:"";
   setTimeout(prMaj,0);
-  return`${banner()}${stockBar("lots")}${stockSub()}
-  <h2 class="ah2">${PR.edit!=null?"Modifier la promotion":"Créer une promotion"}</h2>
+  return`${banner()}${stockBar("promos")}${stockSub()}
+  <h2 class="ah2">${PR.edit!=null?"Modifier la réduction":"Créer une promotion"}</h2>
   ${creer}
   <h2 class="ah2" style="margin-top:26px">Promos et réductions en cours</h2>
-  <div class="list">${lignesLots+lignesP+auto||`<div class="empty">Aucune promotion pour l'instant.</div>`}</div>
-  ${formes.length?`<h2 class="ah2" style="margin-top:26px">Lots formés en stock</h2><div class="list">${formes.map(p=>`<div class="row" style="cursor:default"><span class="t">${esc(designation(p))}</span><span class="v num">${stockQty(p)} en stock</span><span class="s"><span class="code">${esc(p.code)}</span> · ${prixAff(p)}${ro?"":` · <button type="button" class="linkbtn" data-act="lot-defaire" data-id="${esc(p.id)}">Défaire (code)</button>`}</span></div>`).join("")}</div>`:""}`;
+  <div class="list">${lignesP+auto||`<div class="empty">Aucune réduction pour l'instant.</div>`}</div>`;
+}
+/* ---------- Lots : les modèles de lots, groupés par modèle de cheveux, avec le stock partagé écrit une fois ---------- */
+function lotEtatStock(x){const need={};x.ps.forEach(p=>{if(p)need[p.id]=(need[p.id]||0)+1});const lgDe=id=>{const p=prod(id);return p?n(p.longueur)+"″":"?"};
+  if(!x.ok){const manq=x.lg.filter((l,k)=>!x.ps[k]);return{ok:false,txt:"il manque le bundle "+[...new Set(manq)].map(l=>l+"″").join(" et ")+" (archivé ou pas créé)"}}
+  const E=Object.entries(need).map(([id,k])=>({id,k,q:Math.max(0,stockQty(prod(id))||0)}));
+  if(x.poss>0){const lim=E.filter(e=>Math.floor(e.q/e.k)===x.poss);return{ok:true,txt:x.poss+" possible"+(x.poss>1?"s":"")+" — limité par le "+lim.map(e=>lgDe(e.id)).join(" et le ")}}
+  const manq=E.filter(e=>e.q<e.k);return{ok:false,txt:"il manque "+manq.map(e=>(e.k-e.q)+" bundle"+(e.k-e.q>1?"s":"")+" "+lgDe(e.id)).join(" et ")}}
+function vLotsTab(){
+  const ro=!(db&&canWrite);if(PR.type!=="lot"){prVider();PR.type="lot"}
+  const R2=x=>x?dfr(x).slice(0,5):"";const LT=lotsInfos();
+  const creer=ro?"":`<div class="calc">
+    <label class="field"><span class="l">1. Les bundles du lot</span><input id="prQ" type="search" autocomplete="off" placeholder="Chercher : pixie 18, fluffy 22…" value="${esc(PR.q)}"></label>
+    <div class="list" id="prRes">${prRes()}</div>
+    <div id="prSel" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${prSel()}</div>
+    <div class="two"><label class="field"><span class="l">2. Prix du lot (€)</span><input id="prVal" inputmode="decimal" value="${esc(PR.val)}"></label><label class="field"><span class="l">Nom (facultatif)</span><input id="prNom" value="${esc(PR.nom)}" placeholder="ex. Black Friday"></label></div>
+    <div class="two"><label class="field"><span class="l">Prix de lot du (facultatif)</span><input id="prDebut" type="date" value="${esc(PR.debut)}"></label><label class="field"><span class="l">Au, inclus (facultatif)</span><input id="prFin" type="date" value="${esc(PR.fin)}"></label></div>
+    <p class="calcout" id="prOut"></p>
+    <span style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-act="pr-save">${PR.edit!=null?"Enregistrer les changements":"Créer le lot"}</button>${PR.edit!=null||PR.items.length?`<button type="button" class="linkbtn" data-act="pr-annuler">${PR.edit!=null?"Annuler la modification":"Tout effacer"}</button>`:""}</span>
+  </div>`;
+  const G={};LT.forEach(x=>(G[x.m]=G[x.m]||[]).push(x));
+  const groupes=Object.keys(G).sort((a,b)=>a.localeCompare(b)).map(m=>{
+    const lgs=[...new Set(G[m].flatMap(x=>x.lg))].sort((a,b)=>a-b);
+    const st=lgs.map(l=>{const p=S.produits.find(p=>isBundle(p)&&p.statut!=="Archivé"&&(p.modele||"")===m&&n(p.longueur)===l);return p?Math.max(0,stockQty(p)||0)+" × "+l+"″":"aucun "+l+"″"}).join(" · ");
+    const rows=G[m].map(x=>{const e=lotEtatStock(x);const dt=x.debut||x.fin?(x.et==="futur"?"prix de lot à partir du "+R2(x.debut):x.et==="fini"?"prix de lot terminé le "+R2(x.fin)+" : prix normal":"prix de lot"+(x.debut?" du "+R2(x.debut):"")+(x.fin?" au "+R2(x.fin):"")):"";
+      return`<div class="lotr ${e.ok?"ok":"ko"}"><div class="lotr1"><b>Lot ${esc(x.lab)}${x.nom?" · "+esc(x.nom):""}</b><span class="num">${eurLot(x.px)}${x.px<x.tot?` <small>(au lieu de ${eurLot(x.tot)})</small>`:""}</span></div>
+       <div class="lotr2"><span class="lotst">${esc(e.txt)}</span>${dt?`<small>${esc(dt)}</small>`:""}</div>
+       ${ro?"":`<div class="lotr3">${x.poss?`<button type="button" class="btn small" data-act="lot-former" data-i="${x.i}">Former ce lot</button>`:""}<button type="button" class="linkbtn" data-act="pr-edit-lot" data-i="${x.i}">Modifier</button><button type="button" class="linkbtn" style="color:var(--bad)" data-act="lot-offre-del" data-i="${x.i}">Supprimer le lot</button></div>`}</div>`}).join("");
+    return`<section class="lotg"><h3 class="lotgh"><span>${esc(m)}</span><small>en stock : ${esc(st)}</small></h3>${rows}</section>`}).join("");
+  setTimeout(prMaj,0);
+  return`${banner()}${stockBar("lots")}
+  ${groupes||`<div class="empty">Aucun modèle de lot pour l'instant.</div>`}
+  <p class="note">Former un lot sort ses bundles du stock et crée le lot comme un produit, visible dans l'onglet Stock (où il se défait avec le code).</p>
+  <h2 class="ah2" style="margin-top:26px">${PR.edit!=null?"Modifier le lot":"Créer un modèle de lot"}</h2>
+  ${creer}`;
 }
 document.addEventListener("input",e=>{const id=e.target.id;if(id==="prQ"){PR.q=e.target.value;const r=$("#prRes");if(r)r.innerHTML=prRes()}
   else if(id==="prVal"){PR.val=e.target.value;prMaj()}else if(id==="prNom")PR.nom=e.target.value;else if(id==="prDebut")PR.debut=e.target.value;else if(id==="prFin")PR.fin=e.target.value});
@@ -269,7 +296,7 @@ async function lotAction(a,b){
     if(a==="pr-type"){PR.type=b.dataset.t;if(PR.type!=="lot")PR.items=[...new Set(PR.items)];render();return}
     if(a==="pr-annuler"){prVider();render();return}
     if(a==="pr-edit-lot"){const x=lotsInfos()[+b.dataset.i];if(!x)return;if(!x.ok){toast("Un bundle de ce lot n'existe plus : retirez le lot et recréez-le");return}
-      Object.assign(PR,{items:x.ps.map(p=>p.id),type:"lot",val:x.rem>0?String(r2(x.tot-x.rem)).replace(".",","):"",nom:x.nom,debut:x.debut,fin:x.fin,edit:+b.dataset.i,q:""});window.scrollTo(0,0);render();return}
+      Object.assign(PR,{items:x.ps.map(p=>p.id),type:"lot",val:x.rem>0?String(r2(x.tot-x.rem)).replace(".",","):"",nom:x.nom,debut:x.debut,fin:x.fin,edit:+b.dataset.i,q:""});render();setTimeout(()=>{const c=document.querySelector(".calc");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})},50);return}
     if(a==="pr-edit-p"){const p=prod(b.dataset.id);if(!p)return;Object.assign(PR,{items:[p.id],type:"pct",val:String(n(p.remisePct)).replace(".",","),nom:"",debut:"",fin:"",edit:"p",q:""});window.scrollTo(0,0);render();return}
     if(a==="pr-save"){if(!PR.items.length){toast("Choisissez au moins un article");return}
       if(PR.type==="lot"){const L=prLot();if(L.err){toast(L.err);return}const v=n(PR.val);if(v>=L.tot){toast("Le prix du lot doit être plus bas que "+eurLot(L.tot));return}
@@ -284,8 +311,8 @@ async function lotAction(a,b){
       if(calc.some(([,c])=>!(c.pc>0&&c.pc<100))){toast("La réduction n'est pas possible sur un des articles");return}
       b.disabled=true;const now=new Date().toISOString();for(const [p,c] of calc)await db.collection("produits").doc(p.id).update({remisePct:c.pc,modifieLe:now});
       prVider();toast(ps.length>1?"Réduction appliquée à "+ps.length+" articles":"Réduction appliquée");render();return}
-    if(a==="lot-offre-del"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour retirer";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="Retirer"}},4000);return}
-      const L=lotsDef();L.splice(+b.dataset.i,1);if(typeof PR.edit==="number")prVider();b.disabled=true;await lotsSet({lotsCompo:L},"Lot retiré (les bundles restent en stock)");return}
+    if(a==="lot-offre-del"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour supprimer le lot";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="Supprimer le lot"}},4000);return}
+      const L=lotsDef();L.splice(+b.dataset.i,1);if(typeof PR.edit==="number")prVider();b.disabled=true;await lotsSet({lotsCompo:L},"Modèle de lot supprimé (les bundles restent en stock, les lots déjà formés aussi)");return}
     if(a==="promo-off"){if(!b.dataset.ok){b.dataset.ok="1";b.textContent="Toucher encore pour retirer";setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent="Retirer la réduction"}},4000);return}
       b.disabled=true;await db.collection("produits").doc(b.dataset.id).update({remisePct:"",modifieLe:new Date().toISOString()});toast("Réduction retirée");return}
   }catch(e){b.disabled=false;toast(dbErr(e))}}

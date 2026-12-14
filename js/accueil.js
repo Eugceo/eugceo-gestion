@@ -233,12 +233,12 @@ function vAccueilTel(){
 /* téléphone : tout ce qui n'est pas dans le menu du bas */
 function pPlus(){const nDv=(S.devis||[]).filter(d=>!["Refusé","Annulé"].includes(d.statut)&&!d.venteId).length;const cfg=S.banqueCfg;
   const t0=today();const nR=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))).length;
-  const nP=lotsDef().filter(L=>lotEtat(L)==="on").length+S.produits.filter(p=>p.statut!=="Archivé"&&n(p.remisePct)>0).length;
+  const nP=S.produits.filter(p=>p.statut!=="Archivé"&&n(p.remisePct)>0).length;const nL=lotsDef().length;
   const it=(attrs,t,sub)=>`<button class="row" ${attrs}><span class="t">${t}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
   const g=(t,rows)=>`<div class="grp"><span class="dk-l">${t}</span><div class="list">${rows.join("")}</div></div>`;
   return`<div class="mplus"><h1 class="pt" style="margin:0">Plus</h1>
   ${g("Quotidien",[it('data-act="page" data-p="devis"',"Devis",nDv?nDv+" en cours":"aucun en cours"),it(`data-act="agenda-jour" data-d="${t0}"`,"Agenda",nR?nR+" rendez-vous aujourd'hui":"rendez-vous clientes et fournisseurs"),it('data-act="goto" data-tab="carnet" data-filter="clientes"',"Clients & fournisseurs","achats, devis, factures")])}
-  ${g("Stock",[it('data-act="goto" data-tab="stock" data-filter="tout"',"Stock","chercher un article, voir ce qui manque"),it('data-act="goto" data-tab="stock" data-filter="lots"',"Promotions",nP?nP+" en cours":"lots et réductions"),it('data-act="page" data-p="visuels"',"Visuels","affiches pour les réseaux")])}
+  ${g("Stock",[it('data-act="goto" data-tab="stock" data-filter="tout"',"Stock","chercher un article, voir ce qui manque"),it('data-act="goto" data-tab="stock" data-filter="lots"',"Lots",nL?nL+" modèle"+(nL>1?"s":"")+" de lot":"former et défaire les lots"),it('data-act="goto" data-tab="stock" data-filter="promos"',"Promotions",nP?nP+" en cours":"réductions de prix"),it('data-act="page" data-p="visuels"',"Visuels","affiches pour les réseaux")])}
   ${g("Argent",[it('data-act="page" data-p="banque"',"Banque Qonto",cfg&&cfg.solde!=null?eurC(n(cfg.solde)):"opérations, rapprochement"),it('data-act="goto" data-tab="frais" data-filter="mois"',"Argent","le mois en résumé")])}
   ${g("Compte",[it('data-act="page" data-p="reglages"',"Réglages","plus confortable sur ordinateur")])}</div>`}
 function pEncaisser(){const L=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||"")).sort((a,b)=>(a.date||"").localeCompare(b.date||""));

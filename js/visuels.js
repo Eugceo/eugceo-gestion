@@ -25,10 +25,10 @@ function pVisuel(){
     <div class="field"><span class="lbl">Ce que je mets sur l'affiche</span>
      <label class="chk"><input type="checkbox" id="fpStock"> Seulement ce qui est en stock</label>${promoCase()}
      <div class="fp-list" id="fpList">${fpListe()}</div>
-     <button type="button" class="sitebtn" data-act="lots-edit">Gérer les lots et promotions</button>
+     <button type="button" class="sitebtn" data-act="lots-edit">Gérer les lots</button>
      <span class="hint">Coche les articles et les prestations à montrer. Les prix plus bas se remplissent tout seuls à chaque coche ; tu peux les retoucher ensuite (une nouvelle coche les recalcule).</span></div>`:""}
     ${fp?"":F("visProd","Article",`<select id="visProd" name="visProd" data-k="${esc(visKey())}">${visOptions(lotV?S.pageId:p?p.id:"")}</select>`,"Choisis un article pour remplir les textes tout seuls, ou « Autre » pour tout écrire toi-même. Dans les deux cas, chaque texte plus bas se modifie librement.")}
-    ${fp?"":`<button type="button" class="sitebtn" data-act="lots-edit" style="margin:-6px 0 12px">Gérer les lots et promotions</button>${lotV?promoCase():""}`}
+    ${fp?"":`<button type="button" class="sitebtn" data-act="lots-edit" style="margin:-6px 0 12px">Gérer les lots</button>${lotV?promoCase():""}`}
     <div class="field"><span class="lbl">Photo ou vidéo</span><div class="vis-ph">${md.map((x,i)=>`<button type="button" class="vis-th${i===0?" on":""}" data-act="vis-media" data-u="${esc(x.u)}" data-t="${x.t}">${x.t==="video"?`<video src="${esc(x.u)}#t=0.5" muted playsinline preload="metadata"></video><i>▶</i>`:`<img src="${esc(x.u)}" alt="">`}</button>`).join("")}
       <label class="vis-th vis-up"><input type="file" id="visFile" accept="image/*,video/*" hidden>+ Photo<br>ou vidéo</label></div>
       <span class="hint">${md.length?"Celles de la fiche « Sur le site », ou une du téléphone.":"Rien sur la fiche : prends une photo ou une vidéo du téléphone avec « + »."}</span></div>
@@ -130,26 +130,31 @@ function fpGroupes(){
   const op=SUPS.map(([kk,l])=>({k:"o:"+kk,l,a:n(R["sup_"+kk+"_p"]),b:n(R["sup_"+kk+"_b"])})).filter(x=>x.a||x.b);
   if(op.length)G.push({k:"opt",t:"Options",opt:true,items:op});
   return G}
-function fpListe(){const seul=!!($("#fpStock")||{}).checked;const coch=new Set([...document.querySelectorAll("#fpList input[data-k]:checked")].map(x=>x.dataset.k).concat([...(VIS.cochAttente||[])]));
+/* ruptures marquées à la main pour les fiches de prix (barrées sur le visuel) ; gardées sur cet appareil */
+function fpRupt(){if(!VIS.rupt){try{VIS.rupt=new Set(JSON.parse(localStorage.getItem("eug_rupt")||"[]"))}catch(_){VIS.rupt=new Set()}}return VIS.rupt}
+function fpRuptSave(){try{localStorage.setItem("eug_rupt",JSON.stringify([...fpRupt()]))}catch(_){}}
+function fpListe(){const RU=fpRupt();const seul=!!($("#fpStock")||{}).checked;const coch=new Set([...document.querySelectorAll("#fpList input[data-k]:checked")].map(x=>x.dataset.k).concat([...(VIS.cochAttente||[])]));
   return fpGroupes().map(g=>{const its=g.items.filter(i=>!seul||!i.p||i.q>0);if(!its.length)return"";
-    return`<div class="fp-g"><label class="fp-gh"><input type="checkbox" data-g="${esc(g.k)}"> <b>${esc(g.t)}</b></label>${its.map(i=>`<label class="fp-i"><input type="checkbox" data-k="${esc(i.k)}" data-g="${esc(g.k)}"${coch.has(i.k)?" checked":""}> <span>${esc(i.l)}</span><em>${i.lot?eurLot(i.px)+(i.lot.px<i.lot.tot?" au lieu de "+eurLot(i.lot.tot):"")+" · "+(!i.lot.ok?"longueur introuvable":i.q>0?i.q+" possible"+(i.q>1?"s":""):"pas en stock"):i.p?(i.px>0?eur(i.px):"—")+(i.q!=null?" · "+(i.q>0?i.q+" en stock":"pas en stock"):""):i.txt||((i.a?eur(i.a):"—")+" / "+(i.b?eur(i.b):"—"))}</em></label>`).join("")}</div>`}).join("")||`<div class="empty">Rien en stock.</div>`}
+    const rg=its.filter(i=>i.p||i.lot);const toutR=rg.length&&rg.every(i=>RU.has(i.k));
+    return`<div class="fp-g"><div class="fp-ghw"><label class="fp-gh"><input type="checkbox" data-g="${esc(g.k)}"> <b>${esc(g.t)}</b></label>${rg.length?`<label class="fp-r"><input type="checkbox" data-rg="${esc(g.k)}"${toutR?" checked":""}> tout en rupture</label>`:""}</div>${its.map(i=>`<div class="fp-iw${RU.has(i.k)?" rupt":""}"><label class="fp-i"><input type="checkbox" data-k="${esc(i.k)}" data-g="${esc(g.k)}"${coch.has(i.k)?" checked":""}> <span>${esc(i.l)}</span><em>${i.lot?eurLot(i.px)+(i.lot.px<i.lot.tot?" au lieu de "+eurLot(i.lot.tot):"")+" · "+(!i.lot.ok?"longueur introuvable":i.q>0?i.q+" possible"+(i.q>1?"s":""):"pas en stock"):i.p?(i.px>0?eur(i.px):"—")+(i.q!=null?" · "+(i.q>0?i.q+" en stock":"pas en stock"):""):i.txt||((i.a?eur(i.a):"—")+" / "+(i.b?eur(i.b):"—"))}</em></label>${i.p||i.lot?`<label class="fp-r"><input type="checkbox" data-r="${esc(i.k)}"${RU.has(i.k)?" checked":""}> rupture</label>`:""}</div>`).join("")}</div>`}).join("")||`<div class="empty">Rien en stock.</div>`}
 function fpKey(){return JSON.stringify(lotsInfos().map(x=>[x.m,x.lab,x.px,x.poss]))+S.produits.map(p=>p.id+stockQty(p)+prixBaseDe(p)).join("|")}
 /* compose la liste des prix à partir des cases cochées */
 function fpCompose(){
   const coch=new Set([...document.querySelectorAll("#fpList input[data-k]:checked")].map(x=>x.dataset.k));const e=v=>v>0?Math.round(v)+" €":"—";
+  const RU=fpRupt();const rl=(i,l)=>(RU.has(i.k)?"~":"")+l;const tR=(t,its)=>its.length&&its.every(i=>RU.has(i.k))?t+" — rupture de stock":t;
   const sections=[];const notes=[];
   for(const g of fpGroupes()){const its=g.items.filter(i=>coch.has(i.k));if(!its.length)continue;
     if(g.bundle){const types=[...new Set(its.map(i=>i.p.typeBundle||""))].sort((a,b)=>(ORD_T[a]??9)-(ORD_T[b]??9));const lgs=[...new Set(its.map(i=>n(i.p.longueur)))].sort((a,b)=>a-b);const lab=t=>t?t.replace(/\s*\(.*\)/,""):"Prix";
-      if(types.length>1)sections.push({t:g.t,cols:types.map(lab),rows:lgs.map(lg=>[lg+"″",...types.map(t=>{const i=its.find(x=>n(x.p.longueur)===lg&&(x.p.typeBundle||"")===t);return i?e(i.px):"—"})])});
-      else sections.push({t:g.t,cols:[],rows:its.map(i=>[n(i.p.longueur)+"″",e(i.px)])});
+      if(types.length>1)sections.push({t:tR(g.t,its),cols:types.map(lab),rows:lgs.map(lg=>[(its.filter(x=>n(x.p.longueur)===lg).every(x=>RU.has(x.k))?"~":"")+lg+"″",...types.map(t=>{const i=its.find(x=>n(x.p.longueur)===lg&&(x.p.typeBundle||"")===t);return i?e(i.px):"—"})])});
+      else sections.push({t:tR(g.t,its),cols:[],rows:its.map(i=>[rl(i,n(i.p.longueur)+"″"),e(i.px)])});
       {const R=S.reglages||{};const prochaine=n(R.lotBundlePct)>0&&R.lotPctFin&&R.lotPctFin>=today()&&!lotPctActif();
        const tx=prochaine?((R.lotPctNom?R.lotPctNom+" : ":"")+"−"+n(R.lotBundlePct)+" % dès "+(n(R.lotBundleTaille)||3)+" bundles"+(R.lotPctDebut?" du "+dfr(R.lotPctDebut).slice(0,5)+" au "+dfr(R.lotPctFin).slice(0,5):"")):(lotPctActif()&&R.lotPctNom?R.lotPctNom+" : ":"")+lotTexte();
        if(tx&&!notes.includes(tx))notes.push(tx)}}
-    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:"Lots "+m,c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
+    else if(g.lots){const M={};its.forEach(i=>(M[i.lot.m]=M[i.lot.m]||[]).push(i.lot));for(const [m,xs] of Object.entries(M))sections.push({t:tR("Lots "+m,xs.map(x=>({k:"l:"+x.i}))),c0:"Lot",cols:["Au lieu de","Prix du lot"],rows:xs.map(x=>[(RU.has("l:"+x.i)?"~":"")+x.lab,x.px<x.tot?"~"+eurLot(x.tot):"",eurLot(x.px)])});
       {const o=lotOffre();const tx=o&&(lotsRemiseActive()||promoForcee())&&(o.nom||lotsDates())?((o.nom||"Offre")+lotsDates()):"";if(tx&&!notes.includes(tx))notes.push(tx)}}
     else if(g.opt)sections.push({t:g.t,cols:["Perruque","Bundle"],rows:its.map(i=>[i.l,i.a?e(i.a):"—",i.b?e(i.b):"—"])});
     else if(g.prest){sections.push({t:"Prestations",cols:[],rows:its.map(i=>[i.l,i.txt])});notes.push("À Cesson-Sévigné ou chez vous, sur rendez-vous")}
-    else sections.push({t:g.t,cols:[],rows:its.map(i=>[i.l,e(i.px)])})}
+    else sections.push({t:tR(g.t,its),cols:[],rows:its.map(i=>[rl(i,i.l),e(i.px)])})}
   const ta=$("#visLignes");if(!ta)return;const set=(id,v)=>{const el=$("#"+id);if(el)el.value=v};
   if(sections.length===1){const x=sections[0];set("visTitre",x.t);set("visCols",x.cols.length?[x.c0||"Longueur",...x.cols].join(" ; "):"");ta.value=x.rows.map(r=>r.join(" ; ")).join("\n")}
   else{set("visTitre",sections.length?"Nos tarifs":"");set("visCols","");ta.value=sections.map(x=>["# "+[x.t,...x.cols].join(" ; "),...x.rows.map(r=>r.join(" ; "))].join("\n")).join("\n")}
@@ -412,11 +417,12 @@ function visFiche(c,W,H,story,M,lp,lt,top,v,clair){
     if(/^#/.test(rw[0]||"")){const t=rw[0].replace(/^#\s*/,"");c.font=`500 ${Math.round(Math.min(W*0.026,rowH*0.34))}px Poppins`;c.fillStyle=K.or;visSpaced(c,t.toUpperCase(),L0,by,W*0.006,"left");
       c.font=`500 ${Math.round(W*0.02)}px Poppins`;c.fillStyle=K.doux;c.textAlign="right";for(let i=1;i<rw.length;i++)c.fillText((rw[i]||"").toUpperCase(),cx(i-1),by);
       c.fillStyle=K.bord;c.fillRect(L0,y+rowH-2,iw,Math.max(1,W*0.0012));y+=rowH;return}
-    const lab=rw[0]||"";const labMax=rw.length>2?iw-nv*cw-W*0.02:iw*0.62;c.font=`400 ${fl}px Poppins`;c.fillStyle=K.txt;c.fillText(lab,L0,by);
+    let lab=rw[0]||"";const rup=/^~/.test(lab);if(rup)lab=lab.slice(1).trim()+" · rupture";const labMax=rw.length>2?iw-nv*cw-W*0.02:iw*0.62;c.font=`400 ${fl}px Poppins`;c.fillStyle=rup?K.doux:K.txt;c.fillText(lab,L0,by);
     if(nv===1||rw.length===2){const pr=rw[rw.length-1]||"";if(rw.length>=2){c.font=`500 ${fp}px "Cormorant Garamond"`;const pw=c.measureText(pr).width;c.font=`400 ${fl}px Poppins`;const lw=c.measureText(lab).width;
         c.fillStyle=K.pts;for(let dx=L0+Math.min(lw,labMax)+W*0.02;dx<R0-pw-W*0.02;dx+=W*0.014)c.fillRect(dx,by-W*0.004,Math.max(2,W*0.0025),Math.max(2,W*0.0025));
-        c.font=`500 ${fp}px "Cormorant Garamond"`;c.fillStyle=K.or;c.textAlign="right";c.fillText(pr,R0,by)}}
-    else{c.font=`500 ${fp}px "Cormorant Garamond"`;c.textAlign="right";for(let i=1;i<nc;i++){let t=rw[i]||"";const barre=/^~/.test(t);if(barre){t=t.slice(1).trim();c.save();c.font=`400 ${Math.round(fp*0.72)}px "Cormorant Garamond"`;c.fillStyle=K.doux;c.fillText(t,cx(i-1),by);const w=c.measureText(t).width;c.fillRect(cx(i-1)-w,by-fp*0.2,w,Math.max(1.5,W*0.0018));c.restore();continue}c.fillStyle=t==="—"||!t?K.vide:K.or;c.fillText(t||"—",cx(i-1),by)}}
+        c.font=`500 ${fp}px "Cormorant Garamond"`;c.fillStyle=rup?K.doux:K.or;c.textAlign="right";c.fillText(pr,R0,by)}}
+    else{c.font=`500 ${fp}px "Cormorant Garamond"`;c.textAlign="right";for(let i=1;i<nc;i++){let t=rw[i]||"";const barre=/^~/.test(t);if(barre){t=t.slice(1).trim();c.save();c.font=`400 ${Math.round(fp*0.72)}px "Cormorant Garamond"`;c.fillStyle=K.doux;c.fillText(t,cx(i-1),by);const w=c.measureText(t).width;c.fillRect(cx(i-1)-w,by-fp*0.2,w,Math.max(1.5,W*0.0018));c.restore();continue}c.fillStyle=rup?K.doux:t==="—"||!t?K.vide:K.or;c.fillText(t||"—",cx(i-1),by)}}
+    if(rup){c.fillStyle=K.doux;c.fillRect(L0,by-fl*0.32,iw,Math.max(1.5,W*0.0018))}
     if(ri<rows.length-1){c.fillStyle=K.ligne;c.fillRect(L0,y+rowH-1,iw,1)}
     y+=rowH});
   if(note){c.font=`italic 400 ${Math.round(W*0.022)}px Poppins`;c.fillStyle=K.note;c.textAlign="center";visFit(c,note,'italic 400 {s}px Poppins',Math.round(W*0.022),iw);c.fillText(note,W/2,y+W*0.04)}
