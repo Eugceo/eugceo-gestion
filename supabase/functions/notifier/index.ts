@@ -52,9 +52,12 @@ function message(r: any) {
   return { title: "Nouvelle demande", body: nom };
 }
 
-async function envoyer(admin: any, keys: any, payload: any) {
+async function envoyer(admin: any, keys: any, payload: any, seulId = "") {
   webpush.setVapidDetails("mailto:contact@eugceo.fr", keys.publicKey, keys.privateKey);
-  const { data: subs } = await admin.from("push_abonnements").select("id,data");
+  // seulId : un seul appareil (l'essai après activation), sinon tous les appareils abonnés
+  let q = admin.from("push_abonnements").select("id,data");
+  if (seulId) q = q.eq("id", seulId);
+  const { data: subs } = await q;
   let ok = 0, ko = 0;
   for (const s of subs || []) {
     try { await webpush.sendNotification(s.data.sub, JSON.stringify(payload), { TTL: 6 * 3600, urgency: "high" }); ok++; }
@@ -107,7 +110,10 @@ Deno.serve(async (req: Request) => {
     return json(req, { ok: true });
   }
   if (b.action === "test") {
-    const res = await envoyer(admin, keys, { title: "EUGCEO", body: "Les notifications sont activées sur cet appareil.", tag: "test", url: "/" });
+    // l'essai ne part que vers l'appareil qui vient d'être activé
+    if (!b.endpoint) return json(req, { error: "appareil" }, 400);
+    const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(b.endpoint))))).map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 40);
+    const res = await envoyer(admin, keys, { title: "EUGCEO", body: "Les notifications sont activées sur cet appareil.", tag: "test", url: "/" }, id);
     return json(req, { ok: true, ...res });
   }
   return json(req, { error: "invalide" }, 400);

@@ -228,7 +228,7 @@ async function pushOn(b){b.disabled=true;try{const perm=await Notification.reque
   const r=await navigator.serviceWorker.ready;const{data,error}=await sb.functions.invoke("notifier",{body:{action:"cle"}});if(error||!data||!data.publicKey)throw new Error("cle");
   let sub=await r.pushManager.getSubscription();if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64k(data.publicKey)});
   const a=await sb.functions.invoke("notifier",{body:{action:"abonner",sub:sub.toJSON(),appareil:navigator.userAgent}});if(a.error)throw a.error;
-  toast("Notifications activées");await sb.functions.invoke("notifier",{body:{action:"test"}})}
+  toast("Notifications activées");await sb.functions.invoke("notifier",{body:{action:"test",endpoint:sub.endpoint}})}
   catch(e){console.warn("push",e);toast("L'activation n'a pas marché. Réessayez.")}finally{b.disabled=false;pushEtat()}}
 async function pushOff(){try{const r=await navigator.serviceWorker.ready;const sub=await r.pushManager.getSubscription();if(sub){await sb.functions.invoke("notifier",{body:{action:"desabonner",endpoint:sub.endpoint}});await sub.unsubscribe()}toast("Notifications désactivées sur cet appareil")}catch(_){}pushEtat()}
 const NOTIF_VUES=new Set();

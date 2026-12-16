@@ -785,7 +785,7 @@ document.addEventListener("click",e=>{
   if(a==="sauvegarde-mail"){sauvegardeMail(b);return}
   if(a==="push-on"){pushOn(b);return}
   if(a==="push-off"){pushOff();return}
-  if(a==="push-test"){sb.functions.invoke("notifier",{body:{action:"test"}}).then(r=>toast(r.data&&r.data.ko&&!r.data.ok?"La notification n'est pas partie":"Notification envoyée")).catch(()=>toast("Échec de l'envoi"));return}
+  if(a==="push-test"){navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>sb.functions.invoke("notifier",{body:{action:"test",endpoint:s?s.endpoint:""}})).then(r=>toast(r.data&&r.data.ko&&!r.data.ok?"La notification n'est pas partie":"Notification envoyée")).catch(()=>toast("Échec de l'envoi"));return}
   if(a==="notif-lu"){const L2=(S.demandes||[]).filter(d=>NOTIF_T.includes(d.type)&&(d.statut||"Nouvelle")==="Nouvelle");Promise.all(L2.map(d=>db.collection("demandes").doc(d.id).update({statut:"Traitée",traiteLe:new Date().toISOString()}))).then(()=>toast("Notifications marquées comme lues")).catch(e=>toast(dbErr(e)));return}
   if(a==="scan-dep"){cvLoad().catch(()=>{});ocrWorker();const i=$("#attFile");if(i)i.click();return}
   if(a==="plus-open"){openChooser();return}
