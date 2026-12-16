@@ -297,7 +297,7 @@ function expPoints(v){const liv=etapeVente(v)==="Livrée",fait=liv||etapeVente(v
   return`<span class="xdots">${EXPE.map(([k],i)=>{const n0=expPhotos(v,k).length;const c=liv||n0?"on":fait||(i===0&&etapeVente(v)==="Préparée")?"warn":"";return`<i class="${c}" title="${n0?n0+" photo"+(n0>1?"s":""):"photo conseillée"}"></i>`}).join("")}<i class="${fait?"on":""}"></i></span>`}
 function pExpeditions(){
   const k=S.xMois||today().slice(0,7);let f=S.expFilter==="litiges"?"litiges":"mois";const q=(S.q||"").trim().toLowerCase();
-  const L0=S.ventes.filter(v=>v.statut!=="Annulée"&&!/^\s*\[test\]/i.test(v.client||"")&&!(prod(v.produitId)&&isPrestation(prod(v.produitId)))&&(v.produitId||(v.lignes||[]).length));
+  const L0=S.ventes.filter(v=>v.statut!=="Annulée"&&!/^\s*\[test\]/i.test(v.client||"")&&(v.numeroSuivi||!(prod(v.produitId)&&isPrestation(prod(v.produitId)))&&(v.produitId||(v.lignes||[]).length)));
   const aF=L0.filter(expAFaire).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
   const parties=q?L0.filter(v=>((v.client||"")+" "+(v.numeroSuivi||"")+" "+(v.numero||"")+" "+(v.designation||"")).toLowerCase().includes(q)):f==="litiges"?L0.filter(litDe):L0.filter(v=>["Expédiée","Livrée"].includes(etapeVente(v))&&ym(String(v.expedieLe||v.date).slice(0,10))===k);
   parties.sort((a,b)=>((b.expedieLe||b.date||"")).localeCompare(a.expedieLe||a.date||""));

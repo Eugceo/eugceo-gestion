@@ -156,7 +156,7 @@ function vVentes(){
   const base=tous.filter(v=>dansCA(v)&&vrai(v)&&ym(v.date)===k);const ca=r2(base.reduce((t,v)=>t+venteTotal(v),0));
   const att=tous.filter(v=>v.statut==="En attente de paiement"&&vrai(v));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
   const nDv=(S.devis||[]).filter(d=>!["Refusé","Annulé"].includes(d.statut)&&!d.venteId).length;
-  const colis=v=>{const p=prod(v.produitId);if(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p))return"";
+  const colis=v=>{const p=prod(v.produitId);if(!v.numeroSuivi&&(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p)))return"";
     if(v.colisStatut)return`<span class="chip ${/livr/i.test(v.colisStatut)?"ok":/relais|attente|retour|probl/i.test(v.colisStatut)?"warn":""}">${esc(v.colisStatut)}</span>`;
     const e=etapeVente(v);return e==="Livrée"?`<span class="chip ok">Livré</span>`:e==="Expédiée"?`<span class="chip">En route</span>`:e==="Retirée en main propre"?`<span class="chip">Retrait en main propre</span>`:`<span class="chip warn">${esc(e)}</span>`};
   const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}):"";
@@ -185,7 +185,7 @@ function vVentesBureau(){
   const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
   const att=tous.filter(v=>v.statut==="En attente de paiement"&&vrai(v));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
   const dc=d=>d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}):"";
-  const colis=v=>{const p=prod(v.produitId);if(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p))return`<span class="note">—</span>`;
+  const colis=v=>{const p=prod(v.produitId);if(!v.numeroSuivi&&(!v.produitId&&!(v.lignes||[]).length||p&&isPrestation(p)))return`<span class="note">—</span>`;
     if(v.colisStatut)return`<span class="chip ${/livr/i.test(v.colisStatut)?"ok":/relais|attente|retour|probl/i.test(v.colisStatut)?"warn":""}">${esc(v.colisStatut)}</span>`;
     const e=etapeVente(v);return e==="Livrée"?`<span class="chip ok">Livré</span>`:e==="Expédiée"?`<span class="chip">En cours</span>`:e==="Retirée en main propre"?`<span class="chip">Retrait en main propre</span>`:`<span class="chip warn">${esc(e)}</span>`};
   const suivi=v=>{if(!v.numeroSuivi)return`<span class="note">—</span>`;const u=suiviUrl(v.transporteur,v.numeroSuivi);return u?`<a class="mono" data-act="suivi-ext" href="${esc(u)}" target="_blank" rel="noopener">${esc(v.numeroSuivi)}</a>`:`<span class="mono">${esc(v.numeroSuivi)}</span>`};
