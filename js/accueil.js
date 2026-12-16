@@ -216,6 +216,10 @@ function notifData(){
   const PB=S.produits.filter(p=>p.statut!=="Archivé"&&!isPrestation(p)&&!p.lotDef&&(stockQty(p)||0)>0).map(p=>({p,c:coutPiece(p)})).filter(x=>x.c&&x.c.prix>0&&x.c.prix<x.c.plancher);
   const pRows=PB.slice(0,4).map(x=>nRow(esc("Prix sous le plancher · "+(designation(x.p)||x.p.code||"")),"prix "+eurC(x.c.prix)+" · plancher "+eurC(x.c.plancher)+" · bénéfice "+eurC(x.c.ben),`<button type="button" class="alnk" data-act="edit" data-col="produits" data-id="${esc(x.p.id)}">Revoir le prix</button>`));
   if(pRows.length){dRows.push(...pRows);dv.push(...PB)}
+  /* colis : livré, en attente de retrait, retour ou problème (lu chez La Poste) */
+  const CN=S.ventes.filter(v=>v.colisNotif&&!/^\s*\[test\]/i.test(v.client||"")).sort((a,b)=>(b.colisDate||"").localeCompare(a.colisDate||""));
+  const vusC=new Set();const cRows=CN.filter(v=>{const k=v.numeroSuivi||v.id;if(vusC.has(k))return false;vusC.add(k);return true}).slice(0,4).map(v=>nRow(esc("Colis "+(v.colisStatut||"")+" · "+(v.client||"")),esc((v.colisLibelle||"").slice(0,90))+(v.colisDate?" · "+depuis(v.colisDate):""),`<button type="button" class="alnk" data-act="page" data-p="expedition" data-id="${esc(v.id)}">Voir</button><button type="button" class="alnk" data-act="colis-vu" data-id="${esc(v.id)}">Vu</button>`));
+  if(cRows.length){dRows.unshift(...cRows);dv.push(...cRows)}
   return{dem,dv,J,dRows,jRows}}
 function vAccueilTel(){
   const k=S.month;const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));

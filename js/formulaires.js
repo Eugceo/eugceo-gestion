@@ -1255,3 +1255,10 @@ function achatCarte(p,a,avant){const ap=coutPiece(p);const q=n(a.quantite)||1;co
 document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="ac-prix"]');if(!b)return;const p=prod(b.dataset.id);if(!p||!db)return;
   const v=n(b.dataset.v||($("#acPrix")||{}).value);if(!(v>0)){toast("Indiquez un prix");return}
   try{const up={prixBase:v,modifieLe:new Date().toISOString(),...(p.site?{site:{...p.site,prix:v}}:{})};await db.collection("produits").doc(p.id).update(up);Object.assign(p,up);closeSheet(true);toast("Prix de vente : "+eur(v));render()}catch(err){toast(dbErr(err))}});
+
+/* suivi des colis La Poste : relire maintenant, ou marquer une notification de colis comme vue */
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="colis-maj"],[data-act="colis-vu"]');if(!b)return;e.stopPropagation();
+  if(b.dataset.act==="colis-maj"){b.disabled=true;try{const{data,error}=await sb.functions.invoke("colis-suivi",{body:{}});if(error)throw error;
+    toast(data&&data.error==="non_configure"?"Clé La Poste absente":data&&data.colis?(data.changes?data.changes+" colis mis à jour":"Aucun changement")+" · "+data.colis+" suivi"+(data.colis>1?"s":""):"Aucun colis en cours à suivre")}catch(err){toast("Le suivi n'a pas pu être lu")}b.disabled=false;return}
+  const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!db)return;const L=S.ventes.filter(x=>x.colisNotif&&(x.numeroSuivi&&x.numeroSuivi===v.numeroSuivi||x.id===v.id));
+  try{for(const x of L){await db.collection("ventes").doc(x.id).update({colisNotif:false});x.colisNotif=false}render()}catch(err){toast(dbErr(err))}},true);
