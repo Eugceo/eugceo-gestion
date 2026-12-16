@@ -977,3 +977,10 @@ a.mono{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
 .inv-tbl tr.iv-rem td{padding-top:0;border-top:0;color:#2f6b47}.inv-tbl tr.iv-rem .iv-small{color:#2f6b47}.inv-tbl tr:has(+ tr.iv-rem) td{border-bottom:0}
 @media (max-width:600px){.line.dv{grid-template-columns:3.6em minmax(0,1fr) minmax(0,1fr) auto}.line.dv .dvLib{grid-column:1/-1}}
 .kbox{border:1px solid var(--line,#e5ded4);border-radius:12px;padding:4px 16px}.kbox .kt{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line,#ece6dc)}.kbox .kt:last-child{border-bottom:0}
+details.aide{border:1px solid var(--line,#e5ded4);border-radius:12px;background:var(--card,#fff);margin-bottom:8px}
+details.aide summary{cursor:pointer;padding:13px 16px;font-weight:600;list-style:none}
+details.aide summary::-webkit-details-marker{display:none}
+details.aide summary::after{content:"›";float:right;transition:transform .2s;opacity:.5}
+details.aide[open] summary::after{transform:rotate(90deg)}
+details.aide ol{margin:0;padding:0 18px 14px 36px;line-height:1.6}
+details.aide li{margin:4px 0}

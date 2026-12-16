@@ -4,6 +4,9 @@ function pReglages(){
   const R=(attrs,t,sub,badge)=>`<button class="row" ${attrs}><span class="t">${t}${badge?` <span class="chip warn">${badge}</span>`:""}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
   const nDem=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date)&&(d.statut||"Nouvelle")==="Nouvelle").length;
   return`${pageHead("Réglages","Ce qu'on règle rarement. Le quotidien est dans les autres rubriques.")}<div class="rgcols">
+  <section class="rgs"><h2 class="ah2">Aide</h2><div class="list">
+    ${R('data-act="page" data-p="aide"',"Comment faire","Vendre, devis, encaisser, expédier, stock, argent…")}
+  </div></section>
   <section class="rgs"><h2 class="ah2">Prix</h2><div class="list">
     ${R('data-act="reglages"',"Réglages des prix","Marges, transport, grille, options")}
     ${R('data-act="page" data-p="referentiel"',"Référentiel","Couleurs, modèles et autres listes")}
@@ -348,3 +351,86 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-act="st-sy
   if(a==="st-sel"){S.stSel=b.dataset.id;if(BUREAU())render();else{const p=(S.stripe||[]).find(x=>x.id===b.dataset.id);if(p){const sh=$("#sheet");current=null;sh.innerHTML=`<div class="sheet-head"><div class="wrap"><h2>Virement Stripe</h2><button class="xbtn" data-act="close" aria-label="Fermer">✕</button></div></div><div class="wrap fiche">${stDetail(p)}</div>`;sh.hidden=false;document.body.style.overflow="hidden"}}}
   if(a==="st-qonto"){const p=(S.stripe||[]).find(x=>x.id===b.dataset.id);const t=p&&(S.banque||[]).find(x=>!bqLien(x)&&!x.ignore&&Math.abs(n(x.montant)-n(p.montant))<0.01);if(t){closeSheet(true);S.bqSel=t.id;S.bqFilter="tout";S.page="banque";window.scrollTo(0,0);render()}else toast("Aucune opération Qonto de ce montant pour l'instant. Synchronisez Qonto.",5000)}});
 
+
+/* ---------- Aide : comment faire, tâche par tâche ---------- */
+const AIDE=[
+ ["Vendre","Une vente à la caisse",[
+  "Touchez « + Ajouter » puis « Vente » (sur téléphone : le « + » du menu du bas).",
+  "Choisissez une catégorie (Création, Bundles, Demi-têtes…), puis le modèle, ou cherchez l'article.",
+  "Touchez un article pour le mettre au panier. Les prix sont ceux de la fiche produit.",
+  "Les promos en cours (lots, réductions) s'appliquent toutes seules : la ligne verte apparaît sous le dernier article concerné.",
+  "« + Remise » sur une ligne pour une remise sur cet article, ou en bas pour une remise sur tout le panier.",
+  "« Suivant » : la cliente (une cliente connue se remplit toute seule), le port, l'acompte demandé.",
+  "Enregistrez, puis encaissez (voir « Encaisser »). Rien n'est envoyé à la cliente sans votre clic."]],
+ ["Vendre","Faire un essai sans fausser les chiffres",[
+  "Commencez le nom de la cliente par [test], par exemple « [test] Marie ».",
+  "La vente prend un numéro TEST-…, apparaît dans la liste, mais ne compte ni dans le chiffre d'affaires ni dans « à encaisser ».",
+  "Le stock baisse comme pour une vraie vente. Supprimer la vente test le remet."]],
+ ["Devis","Faire et envoyer un devis",[
+  "Devis › « Nouveau devis », ou depuis la caisse : « Générer un devis ».",
+  "Une ligne par article ou prestation. La case « Remise € » d'une ligne vaut pour cette ligne seulement ; « Remise sur tout le devis » en bas.",
+  "Les promos de lots s'ajoutent toutes seules.",
+  "« Précision » : seulement ce que les lignes ne disent pas (ex. création pour un mariage). Vide, rien ne s'affiche.",
+  "Envoyez le lien par WhatsApp, SMS ou e-mail. La cliente accepte, réfléchit 48 h ou refuse depuis son lien, et peut payer l'acompte en ligne."]],
+ ["Devis","Transformer un devis accepté en vente",[
+  "Ouvrez le devis accepté, vérifiez, puis touchez « Créer la vente ».",
+  "Les remises gardent leur place sur la facture. L'acompte déjà payé est repris."]],
+ ["Encaisser","Encaisser une vente",[
+  "Ouvrez la vente, puis « Encaisser ou modifier ».",
+  "Lien de paiement par WhatsApp, SMS ou e-mail : la cliente paie par carte ou Apple Pay (Qonto). Le paiement est reconnu tout seul.",
+  "Tap to Pay : sur le téléphone, la carte est posée sur votre téléphone.",
+  "Espèces ou virement reçu à part : « Encaisser », choisissez le moyen, enregistrez.",
+  "« Demander le solde » ou « Rappel de paiement » : un message prêt, qui ne part que si vous le touchez."]],
+ ["Encaisser","Ne pas payer une vente test par carte",[
+  "Le lien de paiement est réel : vous seriez vraiment débité, et les frais ne sont pas rendus. Pour tester, encaissez à la main en espèces."]],
+ ["Expédier","Préparer et envoyer un colis",[
+  "Expéditions : les colis à envoyer sont toujours en haut.",
+  "Photos conseillées à chaque étape : avant emballage, après emballage, preuve de dépôt (redressée et mise en PDF toute seule).",
+  "Saisissez le numéro de suivi. En passant à « Expédiée », la cliente reçoit l'e-mail de suivi.",
+  "Le statut La Poste (Colissimo, Lettre suivie, Chronopost) se lit tout seul toutes les 3 heures ; « Actualiser » le relit tout de suite. Un colis livré passe en « Livrée ».",
+  "Autre transporteur : « Marquer livré » à la main."]],
+ ["Expédier","Envoyer en outre-mer (douane)",[
+  "Sur laposte.fr, cochez « Vente de marchandises ».",
+  "Description précise (ex. « Mèches en cheveux humains »), code douanier, pays d'origine Chine, valeur payée par la cliente, date et signature.",
+  "Le numéro EORI et le SIRET sont en haut de la page Expéditions, avec « Copier ».",
+  "Joignez la facture. Prévenez la cliente : une taxe locale (octroi de mer) peut lui être demandée à la réception."]],
+ ["Corriger","Annuler, supprimer, faire un avoir",[
+  "Vente non payée : « Supprimer » en bas de la fiche, ou statut « Annulée » pour en garder la trace. Le stock revient.",
+  "Vente payée : elle ne se supprime pas. Statut « Annulée » ou « Remboursée ».",
+  "Facture payée dont vous changez le contenu : l'app crée un avoir qui annule l'ancienne et une nouvelle facture avec un nouveau numéro. L'ancienne reste consultable.",
+  "Devis : « Supprimer le devis » tant qu'il n'est pas lié à une vente (toujours possible pour un devis test)."]],
+ ["Stock","Enregistrer un achat de marchandise",[
+  "« + Ajouter » › « Achat » : article, quantité, prix unitaire (en dollars avec le taux, ou en euros) et les frais de la commande (transport, douane).",
+  "À l'enregistrement, une carte montre le coût réel d'une pièce, le prix de vente, le bénéfice par vente et le plancher.",
+  "Article sans prix : l'app propose « achat × 2 ». Vous l'acceptez ou tapez le vôtre.",
+  "Le stock monte à la date de réception."]],
+ ["Stock","Lots et promotions",[
+  "Stock › Lots : composez un lot avec les articles de votre choix. Le prix de base se calcule ; entrez la remise en %, en € ou le prix final. Dates facultatives.",
+  "Le lot ne retire rien du stock : il s'applique tout seul quand les articles sont ensemble dans un panier, à la caisse comme sur le site.",
+  "Stock › Promotions : réduction sur un ou plusieurs articles (%, € ou nouveau prix). « Retirer » pour l'arrêter."]],
+ ["Prix","Comprendre le prix plancher",[
+  "Plancher = coût réel (achat, transport, emballage, temps de travail) + marge minimale + frais de vente.",
+  "Sous le plancher, vous gagnez moins que ce que vous vous êtes fixé. Une notification le signale pour les articles en stock.",
+  "Les réglages (marge minimale, frais de vente, multiplicateur) sont dans Réglages › Réglages des prix."]],
+ ["Argent","Justificatifs et banque",[
+  "Chaque dépense ou achat sans facture apparaît dans les notifications : « Ajouter » pour joindre la facture.",
+  "« Pas besoin » seulement pour une opération sans justificatif réel (virement interne…), jamais pour de la marchandise.",
+  "Banque Qonto : le rapprochement se fait tout seul quand c'est sûr ; les cas douteux restent dans « À associer »."]],
+ ["Argent","Chaque mois, chaque année",[
+  "Argent › Le mois : entré, sorti, reste.",
+  "Argent › L'année : résultat, franchise de TVA (où vous en êtes des plafonds), export pour le comptable.",
+  "Une sauvegarde complète part toute seule le 1er du mois sur contact@eugceo.fr."]],
+ ["Notifications","Ce que veulent dire les notifications",[
+  "Devis et demandes : une cliente attend une réponse ou un devis est à envoyer.",
+  "Justificatif manquant : une facture à joindre.",
+  "Colis : livré, en attente de retrait, en retour ou en problème. « Vu » la fait disparaître.",
+  "Prix sous le plancher : un article en stock est vendu trop bas.",
+  "Sur le téléphone : Réglages › activer les notifications, une fois par appareil."]]
+];
+function pAide(){const q=(S.aideQ||"").trim().toLowerCase();
+  const L=AIDE.filter(([g,t,st])=>!q||(g+" "+t+" "+st.join(" ")).toLowerCase().includes(q));
+  const grp=[...new Set(L.map(x=>x[0]))];
+  return`${pageHead("Aide","Comment faire, tâche par tâche.")}
+  <input class="search" id="aideQ" type="search" placeholder="Chercher : remise, colis, avoir, lot…" value="${esc(S.aideQ||"")}" aria-label="Chercher dans l'aide" style="margin-bottom:14px">
+  ${grp.map(g=>`<section style="margin-bottom:16px"><h2 class="ah2">${esc(g)}</h2>${L.filter(x=>x[0]===g).map(([,t,st])=>`<details class="aide"${q?" open":""}><summary>${esc(t)}</summary><ol>${st.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>`).join("")}</section>`).join("")||`<div class="empty">Rien trouvé pour « ${esc(q)} ».</div>`}`}
+document.addEventListener("input",e=>{if(e.target.id!=="aideQ")return;S.aideQ=e.target.value;const pos=e.target.selectionStart;render();const i=$("#aideQ");if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}});
