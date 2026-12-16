@@ -810,7 +810,7 @@ document.addEventListener("click",e=>{
     const lignes=[];if(d.produitId)lignes.push({libelle:d.designation||(p?designation(p):""),qte:q,prix:n(d.prixTTC),produitId:/^lot:/.test(d.produitId)?"":d.produitId});
     (d.articles||[]).forEach(x=>lignes.push({libelle:artNom(x),qte:n(x.qte)||1,prix:n(x.prixU),produitId:/^lot/.test(x.produitId)?"":x.produitId}));
     (d.prestas||[]).forEach(x=>lignes.push({libelle:x.libelle||x.nom||"Prestation",qte:n(x.qte)||1,prix:n(x.prix)}));
-    closeSheet();openDevis(null,{client:d.client,email:d.email,telephone:d.telephone,objet:lignes[0]?lignes[0].libelle:"",lignes:lignes.length?lignes:[{libelle:"",qte:1,prix:""}],remise:n(d.remise)||"",port:n(d.port)||""});toast("Devis prêt : vérifiez puis envoyez-le");return}
+    closeSheet();openDevis(null,{client:d.client,email:d.email,telephone:d.telephone,lignes:lignes.length?lignes:[{libelle:"",qte:1,prix:""}],remise:n(d.remise)||"",port:n(d.port)||""});toast("Devis prêt : vérifiez puis envoyez-le");return}
   if(a==="vpay"){closeSheet();venteApres(b.dataset.id,b.dataset.m);return}
   if(a==="tap-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const up={statut:"Payée",paiement:"Carte bancaire",tapToPay:true,dateEncaissement:today(),modifieLe:new Date().toISOString()};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);closeSheet();toast("Paiement enregistré : vente payée");render()}).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="bqmois"){const k=S.bqMois||today().slice(0,7);S.bqMois=addMonths(k,Number(b.dataset.d));render();return}
@@ -931,7 +931,7 @@ document.addEventListener("click",e=>{
     if(Math.abs(venteTotal({...base,prestas,articles,supplements:psSomme({prestas,articles}),remise:n(d.remise),port:n(d.port)})-devisTotal(d))>0.01)toast("Attention : le total de la vente ne correspond pas exactement au devis, vérifiez les lignes.",9000)}return}
   if(a==="rp-send"){sendReply();return}
   if(a==="dem-reply"){openReply(b.dataset.id);return}
-  if(a==="dem-devis"){const dm=(S.demandes||[]).find(x=>x.id===b.dataset.id);if(dm){const p=dm.produitId?prod(dm.produitId):null;const pr=p&&p.site&&p.site.prix;const lib=dm.produit||(p?(p.site&&p.site.titre)||designation(p):"")||dm.prestation||"";openDevis(null,{client:dm.nom,email:dm.email,telephone:dm.telephone,objet:lib,lignes:[{libelle:lib,qte:1,prix:pr||""}]});current.demId=dm.id}return}
+  if(a==="dem-devis"){const dm=(S.demandes||[]).find(x=>x.id===b.dataset.id);if(dm){const p=dm.produitId?prod(dm.produitId):null;const pr=p&&p.site&&p.site.prix;const lib=dm.produit||(p?(p.site&&p.site.titre)||designation(p):"")||dm.prestation||"";openDevis(null,{client:dm.nom,email:dm.email,telephone:dm.telephone,lignes:[{libelle:lib,qte:1,prix:pr||""}]});current.demId=dm.id}return}
   if(a==="m-add"){pickMedia(b.dataset.g,"produit");return}
   if(a==="pg-media"){pickMedia(b.dataset.g==="video"?"video":"image","page");mediaTarget.group=b.dataset.g;return}
   if(a==="m-left"||a==="m-right"||a==="m-rm"){mediaAction(a,b);return}

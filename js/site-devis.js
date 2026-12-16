@@ -311,7 +311,7 @@ function openDevis(id,prefill){
     ${t("client","Nom et prénom")}
     <div class="two">${t("email","E-mail","",'type="email" autocomplete="off"')}${t("telephone","Téléphone","",'type="tel"')}</div>
     ${t("adresse","Adresse","Facultatif.")}${t("complement","Complément d'adresse","Bâtiment, appartement, résidence, lieu-dit…")}${t("ville","Code postal et ville")}</fieldset>
-   ${t("objet","Objet","ex. Création sur mesure, remise en forme…",'placeholder="Création sur mesure"')}
+   ${t("objet","Précision (facultatif)","Seulement ce que les lignes ne disent pas, par ex. « Création sur mesure pour un mariage le 12 juin ». Vide : rien ne s'affiche.",'placeholder="Laisser vide si les lignes suffisent"')}
    ${F("dv_date","Date",`<input id="dv_date" type="date" value="${esc(d.date||today())}">`,"Une fois envoyé, le devis est réservé 48 h à la cliente.")}<input id="dv_validite" type="hidden" value="${esc(d.validite||"")}">
    <fieldset><legend>Détail</legend><div class="lines" id="dvLines">${(d.lignes&&d.lignes.length?d.lignes:[{qte:1}]).map(dvLine).join("")}</div>
     ${ro?"":`<button type="button" class="linkbtn addline" data-act="dv-add">+ Ajouter une ligne</button>${(()=>{const A=S.produits.filter(p=>p.statut!=="Archivé");const pr=A.filter(isPrestation).sort((a,b)=>prestaNom(a).localeCompare(prestaNom(b)));
@@ -367,7 +367,7 @@ function pDevisListe(){
   <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="dvmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="dvmois" data-d="1" aria-label="Mois suivant">›</button></div>${db&&canWrite?`<button class="btn" data-act="dv-new">+ Nouveau devis</button>`:""}</div>
   <div class="vh" style="margin:0 0 12px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de devis, création…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les devis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":"Les devis à envoyer et les ventes à créer restent toujours visibles"}</span></div>
   ${filterBar("dvFilter",f,[["tous","Tous · "+L2.length],["À envoyer","À envoyer"+(cnt("À envoyer")?" · "+cnt("À envoyer"):"")],["Envoyé","Envoyé"+(cnt("Envoyé")?" · "+cnt("Envoyé"):"")],["En attente","En attente"+(cnt("En attente")?" · "+cnt("En attente"):"")],["Accepté","Accepté"+(cnt("Accepté")?" · "+cnt("Accepté"):"")]])}
-  ${sp(`<div class="list">${L3.map(d=>{const e=devisEtat(d);return`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · <span class="chip ${e[2]}">${e[0]}</span>${e[1]?" · "+esc(e[1]):""}${d.objet?" · "+esc(d.objet):""}</span></button>`}).join("")||`<div class="empty">Aucun devis ici.</div>`}</div>`,"devisv",L3[0]&&L3[0].id)}`;
+  ${sp(`<div class="list">${L3.map(d=>{const e=devisEtat(d);return`<button class="row" data-act="page" data-p="devisv" data-id="${esc(d.id)}"><span class="t">${esc(d.numero||"")} · ${esc(d.client||"")}</span><span class="v num">${eur(devisTotal(d))}</span><span class="s">${dfr(d.date)} · <span class="chip ${e[2]}">${e[0]}</span>${e[1]?" · "+esc(e[1]):""}${devisResume(d)?" · "+esc(devisResume(d)):""}</span></button>`}).join("")||`<div class="empty">Aucun devis ici.</div>`}</div>`,"devisv",L3[0]&&L3[0].id)}`;
 }
 function pDevis(id){
   const d=(S.devis||[]).find(x=>x.id===id);if(!d)return pageHead("Devis")+`<div class="empty">Devis introuvable.</div>`;
@@ -398,7 +398,7 @@ function pDevis(id){
   <article class="invoice">
    <header class="inv-h"><div><div class="inv-brand">${esc(s.denomination)}</div><div class="inv-small">${esc(s.forme)} au capital de ${eur(n(s.capital))}<br>${esc(s.adresse)}<br>${esc(s.cpVille)}<br>SIREN ${esc(s.siren)} · RCS ${esc(s.villeRcs)}<br>${esc(s.email)}${s.site?" · "+esc(s.site):""}</div></div>
     <div class="inv-meta"><div class="inv-title">Devis</div><div>N° <b>${esc(d.numero)}</b></div><div>Date : ${dfr(d.date)}</div><div>${d.limite?"Réservé jusqu'au "+dfr(String(new Date(d.limite).toISOString()).slice(0,10)):"Valable jusqu'au "+dfr(d.validite)}</div></div></header>
-   <section class="inv-client"><div class="inv-small">Pour</div><div><b>${esc(d.client)}</b>${d.adresse?"<br>"+esc(d.adresse):""}${d.complement?"<br>"+esc(d.complement):""}${d.ville?"<br>"+esc(d.ville):""}</div>${d.objet?`<div style="margin-top:8px">Objet : ${esc(d.objet)}</div>`:""}</section>
+   <section class="inv-client"><div class="inv-small">Pour</div><div><b>${esc(d.client)}</b>${d.adresse?"<br>"+esc(d.adresse):""}${d.complement?"<br>"+esc(d.complement):""}${d.ville?"<br>"+esc(d.ville):""}</div>${d.objet?`<div style="margin-top:8px">${esc(d.objet)}</div>`:""}</section>
    <table class="inv-tbl"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr></thead>
     <tbody>${(d.lignes||[]).map(l=>`<tr><td>${esc(l.libelle)}</td><td class="r">${String(n(l.qte||1)).replace(".",",")}</td><td class="r num">${eur(n(l.prix))}</td><td class="r num">${eur(n(l.qte||1)*n(l.prix))}</td></tr>${dvRemRows(l,eur)}`).join("")}
     ${dvGlob(d)?`<tr><td>${(d.lignes||[]).some(l=>n(l.rem)||n(l.remAuto))?"Remise sur l'ensemble":"Remise"}</td><td></td><td></td><td class="r num">− ${eur(dvGlob(d))}</td></tr>`:""}${n(d.port)?`<tr><td>Livraison</td><td></td><td></td><td class="r num">${eur(n(d.port))}</td></tr>`:""}</tbody>
@@ -607,3 +607,11 @@ async function lienSolde(b){
   }catch(_){b.disabled=false;box.innerHTML=`<p class="err">Le lien n'a pas pu être créé. Réessaie.</p>`}
 }
 
+
+/* résumé automatique des lignes d'un devis, pour la liste : « Pixie Curly 18″ ×2, 20″ · Coloration » ou « Straight 22″ + 3 autres » */
+function devisResume(d){const L=(d.lignes||[]).filter(l=>(l.libelle||"").trim());if(!L.length)return"";
+  const court=l=>{const p=l.produitId&&prod(l.produitId);let t=(l.libelle||"").split(" · ")[0].trim();if(p&&!isPrestation(p)&&p.modele&&p.longueur)t=p.modele+" "+p.longueur+"″";return t+(n(l.qte)>1?" ×"+n(l.qte):"")};
+  const parts=[];for(const l of L){const t=court(l);const m=t.match(/^(.*?) (\d+″.*)$/);const prev=parts[parts.length-1];
+    if(m&&prev&&prev.mod===m[1])prev.txt+=", "+m[2];else parts.push({mod:m?m[1]:null,txt:t})}
+  const r=parts.map(x=>x.txt).join(" · ");if(r.length<=60)return r;
+  const t0=parts[0].txt.length>40?parts[0].txt.slice(0,38)+"…":parts[0].txt;const k=L.length-1;return k>0?t0+" + "+k+" autre"+(k>1?"s":""):t0}
