@@ -1094,7 +1094,7 @@ function codeCouleur(nom){const c=refCouleurs().find(x=>x.nom===nom);return c?c.
 function bonusCouleur(nom){if(!nom||nom==="Naturelle")return 0;const c=refCouleurs().find(x=>x.nom===nom);if(c)return n(c.bonus);return (BONUS["Couleur spéciale"][nom])||0}
 
 /* ---------- société ---------- */
-const DEF_SOCIETE={denomination:"EUGCEO",forme:"SASU",capital:1000,adresse:"",cpVille:"",siren:"",villeRcs:"",tvaIntra:"",president:"",email:"",site:"",iban:"",bic:"",titulaire:"",
+const DEF_SOCIETE={denomination:"EUGCEO",forme:"SASU",capital:1000,adresse:"",cpVille:"",siren:"",siret:"",eori:"",villeRcs:"",tvaIntra:"",president:"",email:"",site:"",iban:"",bic:"",titulaire:"",
   debutExercice:"2026-10-12",finExercice:"2027-12-31",banqueDebut:0,apportNature:500,tva:"Non",tauxTva:0.2,isTauxReduit:0.15,isPlafond:42500,isTauxNormal:0.25,
   conditions:"Paiement à réception de la facture.",mention:""};
 function soc(){return{...DEF_SOCIETE,...(S.societe||{})}}
@@ -1262,3 +1262,6 @@ document.addEventListener("click",async e=>{const b=e.target.closest('[data-act=
     toast(data&&data.error==="non_configure"?"Clé La Poste absente":data&&data.colis?(data.changes?data.changes+" colis mis à jour":"Aucun changement")+" · "+data.colis+" suivi"+(data.colis>1?"s":""):"Aucun colis en cours à suivre")}catch(err){toast("Le suivi n'a pas pu être lu")}b.disabled=false;return}
   const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!db)return;const L=S.ventes.filter(x=>x.colisNotif&&(x.numeroSuivi&&x.numeroSuivi===v.numeroSuivi||x.id===v.id));
   try{for(const x of L){await db.collection("ventes").doc(x.id).update({colisNotif:false});x.colisNotif=false}render()}catch(err){toast(dbErr(err))}},true);
+/* copier une valeur (EORI, SIRET…) dans le presse-papiers */
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="copier"]');if(!b)return;e.stopPropagation();const v=b.dataset.v||"";
+  (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast("Copié : "+v)).catch(()=>toast(v))},true);

@@ -173,6 +173,7 @@ function pSociete(){
    <div class="two">${f("capital","Capital (€)","",'inputmode="decimal"')}${f("siren","SIREN")}</div>
    ${f("adresse","Adresse du siège")}${f("cpVille","Code postal et ville")}
    <div class="two">${f("villeRcs","Ville du greffe (RCS)")}${f("tvaIntra","N° TVA intracommunautaire","Seulement si la société en a un.")}</div>
+   <div class="two">${f("siret","SIRET","Le SIREN + les 5 chiffres du siège.")}${f("eori","N° EORI","Pour les envois hors Union européenne et outre-mer (déclaration en douane).")}</div>
    ${f("president","Président(e)")}
    <div class="two">${f("email","E-mail")}${f("site","Site internet")}</div>
    ${f("iban","IBAN","Celui du compte Qonto (commence par FR76). Affiché sur les factures pas encore payées.",'autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="FR76 …"')}
@@ -311,6 +312,7 @@ function pExpeditions(){
   const tbM=(L,top)=>BUREAU()?tb(L):cards(L,top);
   const majS=S.ventes.map(v=>v.colisMajLe||"").sort().pop();
   return`${pageHead(BUREAU()?"Expéditions":"Colis","Le protocole photo protège en cas de litige : avant emballage, après emballage, preuve de dépôt.")}
+  ${(()=>{const so=S.societe||{};return so.eori||so.siret?`<p class="note" style="margin:-6px 0 6px">Pour la douane : ${so.eori?`EORI <b class="mono">${esc(so.eori)}</b> <button type="button" class="linkbtn" data-act="copier" data-v="${esc(so.eori)}">Copier</button>`:""}${so.siret?` · SIRET <b class="mono">${esc(so.siret)}</b> <button type="button" class="linkbtn" data-act="copier" data-v="${esc(so.siret)}">Copier</button>`:""}</p>`:""})()}
   <p class="note" style="margin:-6px 0 12px">Suivi La Poste lu tout seul toutes les 3 heures${majS?" · dernière lecture "+depuis(majS):""} · <button type="button" class="linkbtn" data-act="colis-maj">Actualiser</button></p>
   <div class="vh"><div class="ag-bar" style="margin:0"><button type="button" class="iconbtn" data-act="xmois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="xmois" data-d="1" aria-label="Mois suivant">›</button></div>${nLit||f==="litiges"?`<button class="btn ghost small" data-act="filter" data-name="expFilter" data-val="${f==="litiges"?"mois":"litiges"}">${f==="litiges"?"‹ Retour aux colis":"Litiges · "+nLit}</button>`:""}</div>
   <div class="vh" style="margin:0 0 16px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de suivi, n° de facture…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les colis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":""}</span></div>
