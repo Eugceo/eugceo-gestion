@@ -73,11 +73,11 @@ const devisTotalD = (D: any) => r2((Array.isArray(D.lignes) ? D.lignes : []).red
 const devisPayeD = (D: any) => Array.isArray(D.paiementsRecus) ? r2(D.paiementsRecus.reduce((t: number, x: any) => t + num(x.montant), 0)) : D.acomptePaye ? num(D.acomptePaye.montant) : 0;
 
 // --- connexion Qonto : OAuth (prioritaire) ou ancienne clé API, renvoie l'en-tête Authorization ---
-async function qontoAuth(admin: any): Promise<{ h: string; oauth: boolean } | null> {
+async function qontoAuth(admin: any, avance = 60000): Promise<{ h: string; oauth: boolean } | null> {
   const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
   const d: any = data?.data;
   if (d?.access_token || d?.refresh_token) {
-    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > 60000) return { h: `Bearer ${d.access_token}`, oauth: true };
+    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > avance) return { h: `Bearer ${d.access_token}`, oauth: true };
     if (d.refresh_token) {
       const r = await fetch("https://oauth.qonto.com/oauth2/token", {
         method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -90,6 +90,10 @@ async function qontoAuth(admin: any): Promise<{ h: string; oauth: boolean } | nu
         return { h: `Bearer ${j.access_token}`, oauth: true };
       }
       console.error("refresh", r.status, (await r.text()).slice(0, 200));
+      // une autre fonction a pu renouveler l'accès au même moment : on relit
+      const { data: re } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
+      const n: any = re?.data;
+      if (n?.access_token && n.access_token !== d.access_token) return { h: `Bearer ${n.access_token}`, oauth: true };
     }
   }
   const login = (Deno.env.get("QONTO_LOGIN") || "").trim(), secret = (Deno.env.get("QONTO_SECRET_KEY") || "").trim();
@@ -285,11 +289,45 @@ La Maison EUGCEO`,
   }
 }
 
+const DEJA = new Map<string, number>();
+const J = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
+// vérifications sans la notification Qonto : la page « Paiement en cours » de la cliente, et la tâche automatique
+async function verifier(admin: any, raw: string, req: Request): Promise<Response | null> {
+  let b: any = null;
+  try { b = JSON.parse(raw); } catch { return null; }
+  if (b?.commande) {
+    const id = String(b.commande);
+    if (!/^qonto_[\w-]{20,60}$/.test(id)) return new Response("{}", { status: 400, headers: J });
+    const dernier = DEJA.get(id) || 0;
+    if (Date.now() - dernier > 4000) {
+      if (DEJA.size > 500) DEJA.clear();
+      DEJA.set(id, Date.now());
+      const { data: p } = await admin.from("paiements").select("id,data").eq("id", id).maybeSingle();
+      const D: any = p?.data;
+      if (D?.type === "commande" && ["en_attente", "en_cours"].includes(D.statut) && Date.now() - Date.parse(D.creeLe) < 3 * 3600e3) await traiter(admin, String(D.qontoId));
+    }
+    return new Response(JSON.stringify({ ok: true }), { headers: J });
+  }
+  if (b?.tache) {
+    const { data: k } = await admin.from("integrations").select("data").eq("id", "push").maybeSingle();
+    const s = req.headers.get("x-notif-secret") || "";
+    if (!s || !eq(s, String(k?.data?.hookSecret || ""))) return new Response("interdit", { status: 403 });
+    await qontoAuth(admin, 10 * 60000); // accès renouvelé en avance, par cette tâche seule
+    const depuis = new Date(Date.now() - (b.tout ? 7 * 24 : 3) * 3600e3).toISOString();
+    const { data: L } = await admin.from("paiements").select("id,data").eq("data->>fournisseur", "qonto").in("data->>statut", ["en_attente", "en_cours"]).gte("data->>creeLe", depuis).limit(30);
+    let n = 0;
+    for (const p of L || []) { try { await traiter(admin, String((p.data as any).qontoId)); n++; } catch (e) { console.error("tache", String(e)); } }
+    return new Response(JSON.stringify({ ok: true, verifies: n }), { headers: J });
+  }
+  return null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" } });
   if (req.method !== "POST") return new Response("ok");
   const raw = await req.text();
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  if (!req.headers.get("x-qonto-signature") && raw.length < 300) { const v = await verifier(admin, raw, req); if (v) return v; }
   // vérification de secours, demandée par l'app (membres) : relit les liens Qonto encore en attente
   if (!req.headers.get("x-qonto-signature") && req.headers.get("authorization")) {
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("authorization") || "" } } });
