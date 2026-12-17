@@ -424,6 +424,10 @@ const AIDE=[
   "Elle passe par « Renoncer au contrat ici », en bas du site. L'accusé de réception part tout seul et vous recevez une notification.",
   "Réglages › Le site › Demandes reçues : vérifiez le délai de 14 jours après la réception, et que la création n'est pas personnalisée.",
   "« Répondre » pour donner l'adresse de retour. Remboursez sous 14 jours ; vous pouvez attendre le retour du colis, ou la preuve de son envoi. Rien n'est remboursé tout seul."]],
+ ["Notifications","Le contrôle de nuit",[
+  "Chaque nuit, l'app vérifie les factures, le stock, les paiements, Qonto, Stripe, le site et le parcours d'achat.",
+  "Vous recevez une notification seulement s'il y a un problème. Rien n'est corrigé tout seul.",
+  "Réglages › Vérifications : le dernier résultat, et un bouton pour lancer le contrôle tout de suite."]],
  ["Notifications","Ce que veulent dire les notifications",[
   "Devis et demandes : une cliente attend une réponse ou un devis est à envoyer.",
   "Justificatif manquant : une facture à joindre.",

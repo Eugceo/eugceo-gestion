@@ -212,7 +212,7 @@ async function sendAnnonce(b){
 }
 
 /* demandes */
-const NOTIF_T=["paiement","devis"];
+const NOTIF_T=["paiement","devis","controle"];
 function pushOk(){return"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window}
 function pushIosHorsEcran(){return/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches)}
 function b64k(s){const p="=".repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
@@ -241,9 +241,9 @@ function pNotifs(){
   const vente=d=>d.paiementId&&S.ventes.find(v=>v.paiementId===d.paiementId||v.soldePaiementId===d.paiementId);
   return`${pageHead("Notifications","Paiements et réponses aux devis : ce qui se passe sans vous.")}
   <div id="pushBox" class="list" style="padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-  <div>${L2.map(d=>{const v=vente(d);const titre=d.type==="devis"?({attente:"Devis en attente",refus:"Devis décliné",renouvellement:"Renouvellement demandé"}[d.action]||"Devis"):/en cours chez Qonto/i.test(d.message||"")?"Paiement en cours":"Paiement reçu";
-    return`<div class="nt${(d.statut||"Nouvelle")==="Nouvelle"?" nv":""}"><b>${esc(titre)} · ${esc(d.nom||"")}${n(d.montant)?" · "+eur(n(d.montant)):""}</b><span>${d.envoyeLe?new Date(d.envoyeLe).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</span>${d.message?`<p>${esc(d.message)}</p>`:""}
-     <div class="ac">${d.devisId?`<button type="button" class="linkbtn" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}${v?`<button type="button" class="linkbtn" data-act="vfact" data-id="${esc(v.id)}">Voir la vente</button>`:""}</div></div>`}).join("")||`<div class="empty">Aucune notification pour l'instant.</div>`}</div>`}
+  <div>${L2.map(d=>{const v=vente(d);const titre=d.type==="controle"?"Contrôle de nuit":d.type==="devis"?({attente:"Devis en attente",refus:"Devis décliné",renouvellement:"Renouvellement demandé"}[d.action]||"Devis"):/en cours chez Qonto/i.test(d.message||"")?"Paiement en cours":"Paiement reçu";
+    return`<div class="nt${(d.statut||"Nouvelle")==="Nouvelle"?" nv":""}"><b>${esc(titre)} · ${esc(d.nom||"")}${n(d.montant)?" · "+eur(n(d.montant)):""}</b><span>${d.envoyeLe?new Date(d.envoyeLe).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}</span>${d.message?`<p style="white-space:pre-line">${esc(d.message)}</p>`:""}
+     <div class="ac">${d.type==="controle"?`<button type="button" class="linkbtn" data-act="page" data-p="controles">Ouvrir les vérifications</button>`:""}${d.devisId?`<button type="button" class="linkbtn" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}${v?`<button type="button" class="linkbtn" data-act="vfact" data-id="${esc(v.id)}">Voir la vente</button>`:""}</div></div>`}).join("")||`<div class="empty">Aucune notification pour l'instant.</div>`}</div>`}
 function pDemandes(){
   const f=S.demFilter||"nouvelles";let L2=(S.demandes||[]).filter(d=>d.type!=="liste"&&!NOTIF_T.includes(d.type)&&!(d.type==="rdv"&&d.date));
   if(f==="nouvelles")L2=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle");

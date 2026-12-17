@@ -49,6 +49,7 @@ function message(r: any) {
   if (t === "commande") return { title: "Nouvelle demande de commande", body: nom };
   if (t === "contact") return { title: "Nouveau message", body: `${nom} : ${msg.slice(0, 100)}` };
   if (t === "retractation") return { title: "Demande de rétractation", body: `${nom}${r.commande ? " · " + r.commande : ""}` };
+  if (t === "controle") return { title: "Contrôle de nuit : " + nom, body: msg.slice(0, 160) };
   if (t === "liste") return null;
   return { title: "Nouvelle demande", body: nom };
 }

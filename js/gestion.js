@@ -89,8 +89,16 @@ function controles(){
 function pControles(){
   const c=controles();const ico={bad:"bad",warn:"warn",info:""};
   const rows=c.map(x=>`<button class="row" ${x.col?`data-act="edit" data-col="${x.col}" data-id="${esc(x.id)}"`:x.act==="societe"?`data-act="page" data-p="societe"`:`data-act="goto" data-tab="frais" data-filter="abonnements"`}><span class="t">${x.t}</span><span class="v"><span class="chip ${ico[x.lvl]}">${x.lvl==="bad"?"à corriger":x.lvl==="warn"?"à vérifier":"info"}</span></span><span class="s">${x.s}</span></button>`).join("");
-  return`${pageHead("Contrôles","Ce qui manque ou paraît anormal. Touche une ligne pour la corriger.")}<div class="list">${rows||`<div class="empty">Tout est en ordre.</div>`}</div>`;
+  const k=S.controleNuit,kp=(k&&k.problemes)||[];
+  const nuit=`<h2 class="ah2" style="margin-top:24px">Contrôle de nuit</h2>
+   <p class="note">Chaque nuit, l'app vérifie les données, Qonto, Stripe, le site et le parcours d'achat. Elle vous prévient seulement s'il y a un problème.${k&&k.le?` Dernier passage : ${new Date(k.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}.`:""}</p>
+   <div class="list">${kp.map(x=>`<div class="row" style="cursor:default"><span class="t">${esc(x.titre)}</span><span class="v"><span class="chip ${x.niveau==="grave"?"bad":"warn"}">${x.niveau==="grave"?"à corriger":"à vérifier"}</span></span><span class="s">${esc(x.detail)}</span></div>`).join("")||`<div class="empty">${k?"Rien à signaler. Vérifié : "+esc((k.faits||[]).join(", "))+".":"Pas encore passé."}</div>`}</div>
+   ${db&&canWrite?`<button type="button" class="btn ghost" style="margin-top:12px" data-act="controle-go">Lancer le contrôle maintenant</button>`:""}`;
+  return`${pageHead("Vérifications","Ce qui manque ou paraît anormal. Touchez une ligne pour la corriger.")}<div class="list">${rows||`<div class="empty">Tout est en ordre.</div>`}</div>${nuit}`;
 }
+document.addEventListener("click",async e=>{const b=e.target.closest('[data-act="controle-go"]');if(!b)return;b.disabled=true;b.textContent="Contrôle en cours…";
+  const{data,error}=await sb.functions.invoke("controle",{body:{}});if(error||!data||!data.ok){b.disabled=false;b.textContent="Lancer le contrôle maintenant";toast("Le contrôle n'a pas pu se faire. Réessayez.");return}
+  S.controleNuit={...(S.controleNuit||{}),le:new Date().toISOString(),problemes:data.problemes,faits:data.faits};render();toast(data.problemes.length?data.problemes.length+" point"+(data.problemes.length>1?"s":"")+" à voir":"Rien à signaler")});
 function pFactures(){
   /* toutes les pièces : factures en cours, factures annulées et avoirs, pour vérifier que les numéros se suivent */
   const L=[];for(const v of S.ventes){if(v.numero)L.push({num:v.numero,html:`<button class="row" data-act="facture" data-id="${esc(v.id)}"><span class="t">${esc(v.numero)} · ${esc(v.client)}</span><span class="v num">${eur(venteTotal(v))}</span><span class="s">${dfr(v.dateFacture||v.date)} · ${esc(v.statut)}</span></button>`});

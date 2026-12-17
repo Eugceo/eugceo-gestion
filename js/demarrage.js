@@ -104,6 +104,7 @@ async function startData(session){
   }
   db.collection("site_contenu").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S.siteContenu=o;render()},()=>{});
   db.collection("banque").onSnapshot(snap=>{S.banque=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  db.doc("reglages/controle").onSnapshot(x=>{S.controleNuit=x.exists?x.data():null;render()},()=>{});
   db.doc("reglages/banque").onSnapshot(x=>{S.banqueCfg=x.exists?x.data():null;render()},()=>{});
   db.collection("stripe").onSnapshot(snap=>{S.stripe=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.doc("reglages/stripe").onSnapshot(x=>{S.stripeCfg=x.exists?x.data():null;render()},()=>{});
