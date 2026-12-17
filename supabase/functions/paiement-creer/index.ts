@@ -59,7 +59,8 @@ async function stripeSession(params: any) {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: form(params),
+    // carte seulement (Apple Pay et Google Pay compris) : pas de paiement en plusieurs fois sans les mentions obligatoires
+    body: form({ payment_method_types: { 0: "card" }, ...params }),
   });
   const j = await r.json();
   if (!r.ok) {
