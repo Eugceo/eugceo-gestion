@@ -73,6 +73,8 @@ const TRAVAUX={"Pose":2,"Remise en forme":1,"Préparation de base":1.5,"Colorati
 function prepBase(p){if(!p||isPrestation(p))return 0;if(p.construction==="Bundle (Tissage)")return 0;if(["Demi-tête (Half Wig)","Ponytail (Queue de cheval)"].includes(p.construction))return 0.5;return 1.5}
 
 /* ---------- état ---------- */
+/* médiateur de la consommation (adhésion du 17/12/2026 au 17/12/2029) : devis et factures */
+const MEDIATEUR="Médiateur de la consommation : CM2C, 49 rue de Ponthieu, 75008 Paris · www.cm2c.net";
 const S={banque:[],banqueCfg:null,devis:[],demandes:[],codes:[],referentiel:null,societe:null,page:null,pageId:null,produits:[],ventes:[],achats:[],depenses:[],financement:[],abonnements:[],mouvements:[],matieres:[],reglages:{...DEF_REGLAGES},loaded:new Set(),tab:"accueil",carnetTab:"clientes",month:ym(today()),fraisFilter:"mois",ventesFilter:"tout",stockFilter:"dispo",q:""};
 NAV_KEYS=["tab","page","pageId","month","fraisFilter","ventesFilter","stockFilter","carnetTab"];navRestore();
 let db=null,assets=null,user=null,myId=null,canWrite=true,dbState="wait";

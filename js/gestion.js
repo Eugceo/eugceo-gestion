@@ -159,7 +159,7 @@ function pFacture(id,mode){
    <footer class="iv-f"><div class="iv-rule"></div>
     ${paid?"":`${s.conditions?`<p>${esc(s.conditions)}</p>`:""}${s.iban&&!(reste>0&&v.statut==="En attente de paiement")?`<p>IBAN : ${esc(ibanEspaces(s.iban))}${s.bic?" · BIC "+esc(s.bic):""}</p>`:""}`}
     <p>${esc(s.denomination)} · ${esc(s.forme)} au capital de ${eur(n(s.capital))} · ${esc(s.adresse)}, ${esc(s.cpVille)}</p>
-    <p>SIREN ${esc(s.siren)} · RCS ${esc(s.villeRcs)}${s.tvaIntra?" · TVA "+esc(s.tvaIntra):""}${tvaLine?" · "+tvaLine:""}</p>
+    <p>SIREN ${esc(s.siren)} · RCS ${esc(s.villeRcs)}${s.tvaIntra?" · TVA "+esc(s.tvaIntra):""}${tvaLine?" · "+tvaLine:""}</p>${(v.date||"")>="2026-12-17"&&!AV?`<p>${MEDIATEUR}</p>`:""}
     <p>${esc(s.email)}${s.site?" · "+esc(s.site):""}</p>
     ${s.mention?`<p>${esc(s.mention)}</p>`:""}</footer>
   </article>`;

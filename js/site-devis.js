@@ -404,7 +404,7 @@ function pDevis(id){
     <tbody>${(d.lignes||[]).map(l=>`<tr><td>${esc(l.libelle)}</td><td class="r">${String(n(l.qte||1)).replace(".",",")}</td><td class="r num">${eur(n(l.prix))}</td><td class="r num">${eur(n(l.qte||1)*n(l.prix))}</td></tr>${dvRemRows(l,eur)}`).join("")}
     ${dvGlob(d)?`<tr><td>${(d.lignes||[]).some(l=>n(l.rem)||n(l.remAuto))?"Remise sur l'ensemble":"Remise"}</td><td></td><td></td><td class="r num">− ${eur(dvGlob(d))}</td></tr>`:""}${n(d.port)?`<tr><td>Livraison</td><td></td><td></td><td class="r num">${eur(n(d.port))}</td></tr>`:""}</tbody>
     <tfoot><tr><td colspan="3" class="r"><b>Total${s.tva==="Oui"?" TTC":""}</b></td><td class="r num"><b>${eur(tot)}</b></td></tr>${n(d.acompte)?`<tr><td colspan="3" class="r">Acompte à la commande</td><td class="r num">${eur(n(d.acompte))}</td></tr>`:""}</tfoot></table>
-   <footer class="inv-f">${d.delai?`<p>Délai : ${esc(d.delai)}</p>`:""}${d.conditions?`<p>${esc(d.conditions)}</p>`:""}${tvaLine?`<p>${tvaLine}</p>`:""}<p class="inv-small">Devis gratuit. Bon pour accord : acceptation en ligne ou signature précédée de la mention « Bon pour accord ».</p></footer>
+   <footer class="inv-f">${d.delai?`<p>Délai : ${esc(d.delai)}</p>`:""}${d.conditions?`<p>${esc(d.conditions)}</p>`:""}${tvaLine?`<p>${tvaLine}</p>`:""}<p class="inv-small">${MEDIATEUR}</p><p class="inv-small">Devis gratuit. Bon pour accord : acceptation en ligne ou signature précédée de la mention « Bon pour accord ».</p></footer>
   </article>`;
 }
 const RAISONS_REFUS=[["stock","cette création n'est malheureusement plus disponible"],["prix","le prix de cette création a évolué"],["delai","le délai souhaité n'est plus réalisable"],["autre",""]];
