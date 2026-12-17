@@ -249,7 +249,7 @@ function pDemandes(){
   if(f==="nouvelles")L2=L2.filter(d=>(d.statut||"Nouvelle")==="Nouvelle");
   if(f==="traitees")L2=L2.filter(d=>d.statut==="Traitée");
   L2.sort((a,b)=>(b.envoyeLe||"").localeCompare(a.envoyeLe||""));
-  const typ={commande:"Commande",rdv:"Rendez-vous",contact:"Message",paiement:"Paiement en ligne",devis:"Devis"};
+  const typ={retractation:"Rétractation",commande:"Commande",rdv:"Rendez-vous",contact:"Message",paiement:"Paiement en ligne",devis:"Devis"};
   return`${pageHead("Demandes reçues","Envoyées depuis le site. Réponds par e-mail ou par téléphone, puis marque la demande comme traitée.")}
   ${filterBar("demFilter",f,[["nouvelles","Nouvelles"],["traitees","Traitées"],["toutes","Toutes"]])}
   <div class="list">${L2.map(d=>{const p=d.produitId?prod(d.produitId):null;return`<div class="dem row" style="cursor:default">
@@ -258,10 +258,11 @@ function pDemandes(){
      <span class="sel">${d.email?esc(d.email):""}${d.email&&d.telephone?" · ":""}${d.telephone?esc(d.telephone):""}</span>
      ${d.disponibilites?`<span>Disponibilités : ${esc(d.disponibilites)}</span>`:""}
      ${d.message?`<p class="msg">${esc(d.message)}</p>`:""}
+     ${d.type==="retractation"?`<span>${d.accuseLe?"Accusé de réception envoyé à la cliente.":"Accusé de réception non parti : répondez-lui vite par e-mail."} À vérifier : moins de 14 jours depuis la réception, création non personnalisée. Si elle est valable, remboursement au plus tard le ${new Date(new Date(d.envoyeLe).getTime()+14*864e5).toLocaleDateString("fr-FR")}, ou dès le retour du colis.</span>`:""}${d.type==="retractation"&&d.venteId&&S.ventes.some(x=>x.id===d.venteId)?`<button type="button" class="linkbtn" style="align-self:flex-start;padding-left:0" data-act="vfact" data-id="${esc(d.venteId)}">Voir la vente</button>`:""}
      ${(d.messages||[]).map(m=>`<p class="msg rep"><b>Réponse du ${new Date(m.le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</b><br>${esc(m.texte)}</p>`).join("")}
      ${d.devisId?`<button type="button" class="linkbtn" style="align-self:flex-start;padding-left:0" data-act="page" data-p="devisv" data-id="${esc(d.devisId)}">Voir le devis</button>`:""}</div>
     <div class="docctl">${(d.statut||"Nouvelle")==="Nouvelle"?`<span class="chip warn">nouvelle</span>`:`<span class="chip ok">${esc(d.statut)}</span>`}
-     ${db&&canWrite?`${d.email?`<button type="button" class="btn small" data-act="dem-reply" data-id="${esc(d.id)}">Répondre</button>`:""}${d.devisId||["paiement","devis"].includes(d.type)?"":`<button type="button" class="btn ghost small" data-act="dem-devis" data-id="${esc(d.id)}">Faire un devis</button>`}${d.type==="commande"&&p?`<button type="button" class="btn ghost small" data-act="dem-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${(d.statut||"Nouvelle")==="Nouvelle"?`<button type="button" class="btn ghost small" data-act="dem-ok" data-id="${esc(d.id)}">Marquer traitée</button>`:`<button type="button" class="linkbtn" data-act="dem-re" data-id="${esc(d.id)}">Remettre en nouvelle</button>`}`:""}</div></div>`}).join("")||`<div class="empty">Aucune demande ${f==="nouvelles"?"nouvelle":"ici"}.</div>`}</div>
+     ${db&&canWrite?`${d.email?`<button type="button" class="btn small" data-act="dem-reply" data-id="${esc(d.id)}">Répondre</button>`:""}${d.devisId||["paiement","devis","retractation"].includes(d.type)?"":`<button type="button" class="btn ghost small" data-act="dem-devis" data-id="${esc(d.id)}">Faire un devis</button>`}${d.type==="commande"&&p?`<button type="button" class="btn ghost small" data-act="dem-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${(d.statut||"Nouvelle")==="Nouvelle"?`<button type="button" class="btn ghost small" data-act="dem-ok" data-id="${esc(d.id)}">Marquer traitée</button>`:`<button type="button" class="linkbtn" data-act="dem-re" data-id="${esc(d.id)}">Remettre en nouvelle</button>`}`:""}</div></div>`}).join("")||`<div class="empty">Aucune demande ${f==="nouvelles"?"nouvelle":"ici"}.</div>`}</div>
   <p class="note">Les demandes de plus de trois ans doivent être effacées (règle annoncée dans la page Confidentialité du site).</p>`;
 }
 async function demStatut(id,statut){try{await db.collection("demandes").doc(id).update({statut,traiteLe:new Date().toISOString()});toast(statut==="Traitée"?"Marquée traitée":"Remise en nouvelle")}catch(e){toast(dbErr(e))}}
@@ -463,7 +464,7 @@ function mailtoUrl(to,subject,body){return"mailto:"+encodeURIComponent(to)+"?sub
 function openReply(id){
   const dm=(S.demandes||[]).find(x=>x.id===id);if(!dm)return;
   current={col:"reply",id,orig:dm};const prenom=salut(dm.nom);
-  const sujet=dm.type==="commande"?"Votre demande pour "+(dm.produit||"une création EUGCEO"):dm.type==="rdv"?"Votre demande de rendez-vous":"Votre message à EUGCEO";
+  const sujet=dm.type==="commande"?"Votre demande pour "+(dm.produit||"une création EUGCEO"):dm.type==="rdv"?"Votre demande de rendez-vous":dm.type==="retractation"?"Votre demande de rétractation":"Votre message à EUGCEO";
   const sh=$("#sheet");
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>Répondre</h2><button class="linkbtn" data-act="rp-send">Envoyer</button></div></div>
   <div class="wrap"><form class="f" id="rpForm" novalidate>
