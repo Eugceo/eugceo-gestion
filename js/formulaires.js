@@ -1214,8 +1214,8 @@ function pAmbassadrices(){
     <span class="s">−${e.pf} % cliente · ${e.pg} % pour elle · dès ${eur(e.min)}<br>${e.commandes.length?`${e.commandes.length} commande${e.commandes.length>1?"s":""} · ${eur(e.ca)} de ventes apportées`:"Pas encore de commande"} · cagnotte <b>${eur(e.solde)}</b>${e.enAttente?` · ${e.enAttente} en attente`:""}${e.utilise?` · ${eur(e.utilise)} déjà utilisés`:""}</span></button>`).join("")||`<div class="empty">Aucune ambassadrice pour l'instant.</div>`}</div>
   <p class="note">Les taux par défaut se changent dans Réglages des prix ; chaque ambassadrice peut avoir les siens.</p>`;
 }
-/* ce qui figure sur la facture : si l'un de ces éléments change, il faut un avoir */
-function factChange(a,b){const k=v=>JSON.stringify([v.client,v.adresse||"",v.complement||"",v.ville||"",v.date,v.produitId||"",v.designation||"",n(v.quantite)||1,n(v.prixTTC),(v.supDetail||[]).map(x=>[x.nom,n(x.montant)]),(v.articles||[]).map(x=>[x.produitId,n(x.qte),n(x.prixU)]),n(v.remise),n(v.port),venteTotal(v),v.dateEncaissement||"",v.paiement||""]);return k(a)!==k(b)}
+/* cliente, articles, date ou montants de la facture : si l'un d'eux change, il faut un avoir (pas pour la date d'encaissement ni le moyen de paiement) */
+function factChange(a,b){const k=v=>JSON.stringify([v.client,v.adresse||"",v.complement||"",v.ville||"",v.date,v.produitId||"",v.designation||"",n(v.quantite)||1,n(v.prixTTC),(v.supDetail||[]).map(x=>[x.nom,n(x.montant)]),(v.articles||[]).map(x=>[x.produitId,n(x.qte),n(x.prixU)]),n(v.remise),n(v.port),venteTotal(v)]);return k(a)!==k(b)}
 function nextAvoir(date){const y=(date||today()).slice(0,4);let max=0;for(const v of S.ventes)for(const a of (v.avoirs||[])){const m=String(a.numero||"").match(new RegExp("^AV-"+y+"-(\\d+)$"));if(m)max=Math.max(max,Number(m[1]))}return"AV-"+y+"-"+String(max+1).padStart(3,"0")}
 function nextFacture(date){const y=(date||today()).slice(0,4);return nextRef("ventes","EC-"+y+"-",3)}
 
