@@ -376,3 +376,12 @@ function banner(){
   return"";
 }
 function loadingOr(key,html){if(S.loaded.has(key))return html;return dbState==="ok"||dbState==="wait"?`<div class="empty">Chargement…</div>`:""}
+/* « Enregistrer » touché juste après une saisie : le formulaire peut bouger sous le doigt et l'appui se perdre.
+   On retient le bouton touché et on l'actionne une seule fois. */
+(function(){let p=null;const SEL='#sheet button[type="submit"],#sheet [data-act="save"],#sheet [data-act="dv-save"],#sheet [data-act="vente-go"]';
+  const fini=()=>{if(p){clearTimeout(p.t);p=null}};
+  document.addEventListener("pointerdown",e=>{fini();const b=e.target.closest&&e.target.closest(SEL);if(b)p={b,x:e.clientX,y:e.clientY}},true);
+  document.addEventListener("pointercancel",fini,true);
+  document.addEventListener("pointerup",e=>{if(!p)return;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>14){fini();return}
+    const q=p;q.t=setTimeout(()=>{if(p!==q)return;q.fait=true;if(q.b.isConnected&&!q.b.disabled)q.b.click();setTimeout(()=>{if(p===q)p=null},600)},250)},true);
+  document.addEventListener("click",e=>{if(!p||!e.isTrusted)return;if(p.fait||!p.b.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();return}fini()},true)})();

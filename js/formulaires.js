@@ -619,7 +619,8 @@ async function save(){
       if(ex.statut==="Archivé"){try{await db.collection("produits").doc(ex.id).update({statut:"Actif",modifieLe:new Date().toISOString()});toast("Cette référence existait (archivée) : elle est réactivée");afterProduct(ex.id)}catch(e){eb.textContent=dbErr(e);eb.hidden=false}return}
       eb.textContent="Ce produit existe déjà : "+ex.code+". Choisis-le dans la liste au lieu de le recréer.";eb.hidden=false;return}
     d.code=codeFor(d,id,orig.code);const st=readSiteFields();if(st){if(st.prix===""&&n(d.prixBase)>0)st.prix=n(d.prixBase);d.site=st}}
-  if(col==="ventes"){const p=prod(d.produitId);d.designation=p?designation(p):"";if(d.statut!=="Payée")d.dateEncaissement="";
+  if(col==="ventes"){const p=prod(d.produitId);/* facture déjà numérotée, même article : on garde le nom écrit dessus, même si la fiche produit a été renommée depuis */
+    const fige=orig.numero&&orig.produitId===d.produitId&&orig.designation;d.designation=fige?orig.designation:p?designation(p):"";if(d.statut!=="Payée")d.dateEncaissement="";
     if(!d.produitId){d.quantite=1;d.prixTTC=0;d.designation=[...(d.articles||[]).map(artNom),...(d.prestas||[]).map(x=>x.nom)].filter(Boolean).join(" + ")}
     let cv=coutVente(p,d);
     if(/^lot/.test(d.produitId||"")){const L0=d.produitId===orig.produitId&&Array.isArray(orig.lotItems)?{nom:orig.designation,items:orig.lotItems}:lotDeVente(d);
@@ -627,7 +628,7 @@ async function save(){
       d.designation=L0.nom;d.lotItems=L0.items;let rv=0,pl=0;for(const it of L0.items){const pi=prod(it.produitId);const c=pi&&coutVente(pi,{...d,produitId:pi.id,quantite:1,heures:0,travaux:[],matieres:[],packaging:"Aucun"});if(c){rv+=c.revient*it.qte;pl+=c.plancher*it.qte}}
       rv+=d.packaging==="Bundle"?n(S.reglages.packBundle):0;cv={revient:r2(rv),plancher:Math.round(pl)}}else d.lotItems=null;
     if(cv){d.revient=cv.revient;d.plancher=cv.plancher}if(!orig.numero||(estTest(d.client)&&!/^TEST-/.test(orig.numero)))d.numero=estTest(d.client)?"TEST-"+Date.now().toString(36).toUpperCase():nextFacture(d.date);
-    {const det=p?prixVenteDetail(p,d):null;const sp=d._supField!==undefined?n(d._supField):n(d.supplements);d.supDetail=(sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]).concat((d.articles||[]).map((x,k)=>{const q=n(x.qte)||1;const pa=prod(x.produitId);return{nom:artNom(x),qte:q,pu:n(x.prixU),montant:r2(q*n(x.prixU)),code:pa?pa.code:"",cible:"a:"+k,presta:true,article:true}})).concat((d.prestas||[]).map((x,k)=>({nom:x.nom,montant:x.prix,cible:"ps:"+k,presta:true})));delete d._supField}
+    {const det=p?prixVenteDetail(p,d):null;const sp=d._supField!==undefined?n(d._supField):n(d.supplements);d.supDetail=(sp>0?(det&&Math.abs(det.supTotal-sp)<0.01?det.sup:[{nom:"Suppléments",montant:sp}]):[]).concat((d.articles||[]).map((x,k)=>{const q=n(x.qte)||1;const pa=prod(x.produitId);const o=(orig.numero&&orig.supDetail||[]).find(y=>y.cible==="a:"+k&&((orig.articles||[])[k]||{}).produitId===x.produitId);return{nom:o?o.nom:artNom(x),qte:q,pu:n(x.prixU),montant:r2(q*n(x.prixU)),code:pa?pa.code:"",cible:"a:"+k,presta:true,article:true}})).concat((d.prestas||[]).map((x,k)=>({nom:x.nom,montant:x.prix,cible:"ps:"+k,presta:true})));delete d._supField}
     if(d.etape==="Expédiée"&&orig.etape!=="Expédiée"&&!d.expedieLe)d.expedieLe=today();
     if(["Livrée","Retirée en main propre"].includes(d.etape)&&!orig.livreLe)d.livreLe=today();
     d.codePromo=normCode(d.codePromo);

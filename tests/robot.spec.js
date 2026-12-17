@@ -1,0 +1,218 @@
+// Robot de l'app de gestion : il fait les gestes du quotidien à votre place, sur une fausse base.
+import { test, expect } from "@playwright/test";
+import { ouvrirApp, donnees, AN } from "./faux.js";
+
+const PAGES = "aide ambassadrices banque bilan caisse compta controles demandes dettes devis encaisser expeditions factures inventaire justificatifs notifs plus prix rdv rdvreglages referentiel reglages resultat securite services site societe stripe tresorerie tva vendre visuels".split(" ");
+const tel = (i) => i.project.name === "telephone";
+const page_ = (page, p, id) => page.evaluate(([p, id]) => { closeSheet(true); S.page = p; S.pageId = id || null; render(); }, [p, id]);
+const enregistrer = (page) => page.locator("#sheet form button[type=submit]").last().click();
+const sansErreur = (env) => expect(env.erreurs, "erreurs dans l'app").toEqual([]);
+const nouvelle = (env) => Object.entries(env.base.ventes).find(([id]) => !["v1", "v2"].includes(id))?.[1];
+
+async function remplirPanier(page, i, cat, nom) {
+  await page_(page, "vendre");
+  await page.locator(`[data-act="k-cat"][data-c="${cat}"]`).click();
+  await page.locator('[data-act="k-add"]', { hasText: nom }).first().click();
+  if (tel(i)) await page.locator('.kbar[data-act="k-vue"]').click();
+}
+async function modifierVente(page, id, f) {
+  await page.evaluate((id) => openForm("ventes", id), id);
+  await f();
+  await enregistrer(page);
+}
+
+test("connexion : adresse non autorisée refusée", async ({ page }) => {
+  const base = donnees(); base.membres = {};
+  await ouvrirApp(page, { base, accueil: false });
+  await expect(page.locator("#view")).toContainText("n'est pas autorisée");
+  expect(await page.evaluate(() => [dbState, S.ventes.length])).toEqual(["refus", 0]);
+});
+
+test("accueil : les chiffres du mois sont justes", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await expect(page.locator("#view")).toContainText("104 €");
+  sansErreur(env);
+});
+
+test("espace protégé : fermé sans le code, ouvert avec", async ({ page }) => {
+  const env = await ouvrirApp(page, { verrou: true });
+  await page_(page, "reglages");
+  await expect(page.locator("#lkCode")).toBeVisible();
+  await expect(page.locator("#view")).not.toContainText("Se déconnecter");
+  await page.fill("#lkCode", "123456");
+  await expect(page.locator("#view")).toContainText("Se déconnecter");
+  sansErreur(env);
+});
+
+test("caisse : vendre un bundle", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Bundles", "18″");
+  await page.locator('[data-act="k-suite"]').click();
+  await page.fill("#client", "Clara Test");
+  await enregistrer(page);
+  await expect.poll(() => nouvelle(env)?.numero).toBe(`EC-${AN}-003`);
+  expect(nouvelle(env)).toMatchObject({ client: "Clara Test", produitId: "b18", quantite: 1, prixTTC: 75 });
+  await expect.poll(() => page.evaluate(() => stockQty(prod("b18")))).toBe(3);
+  sansErreur(env);
+});
+
+test("caisse : vendre un lot retire chaque bundle du stock", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Lots", "Pixie");
+  await expect(page.locator("#view")).toContainText("220 €");
+  await page.locator('[data-act="k-suite"]').click();
+  await page.fill("#client", "Clara Test");
+  await enregistrer(page);
+  await expect.poll(() => nouvelle(env)?.prixTTC).toBe(220);
+  expect(nouvelle(env).lotItems).toEqual([{ produitId: "b18", qte: 2 }, { produitId: "b20", qte: 1 }]);
+  await expect.poll(() => page.evaluate(() => [stockQty(prod("b18")), stockQty(prod("b20"))])).toEqual([2, 0]);
+  sansErreur(env);
+});
+
+test("caisse : une remise baisse le total et apparaît sur la facture", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Bundles", "18″");
+  await page.locator('[data-act="k-rem"][data-i="0"]').click();
+  await page.fill('[data-krem="0"]', "10");
+  await expect(page.locator("#kTot")).toContainText("65 €");
+  await page.locator('[data-act="k-suite"]').click();
+  await page.fill("#client", "Clara Test");
+  await enregistrer(page);
+  await expect.poll(() => nouvelle(env)?.remise).toBe(10);
+  const id = Object.keys(env.base.ventes).find((k) => !["v1", "v2"].includes(k));
+  await page_(page, "facture", id);
+  await expect(page.locator("#invoice .iv-total")).toContainText("65,00 €");
+  sansErreur(env);
+});
+
+test("vente sans nom de cliente : refusée", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Bundles", "18″");
+  await page.locator('[data-act="k-suite"]').click();
+  await enregistrer(page);
+  await expect(page.locator("#formErr")).toBeVisible();
+  expect(nouvelle(env)).toBeUndefined();
+});
+
+test("facture payée : compléter la date d'encaissement ne crée pas d'avoir", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await modifierVente(page, "v1", () => page.fill("#dateEncaissement", `${AN}-12-01`));
+  await expect.poll(() => env.base.ventes.v1.dateEncaissement).toBe(`${AN}-12-01`);
+  expect(env.base.ventes.v1.numero).toBe(`EC-${AN}-001`);
+  expect(env.base.ventes.v1.avoirs).toBeUndefined();
+  sansErreur(env);
+});
+
+test("facture payée : corriger le moyen de paiement ne crée pas d'avoir", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await modifierVente(page, "v1", () => page.selectOption("#paiement", "Espèces"));
+  await expect.poll(() => env.base.ventes.v1.paiement).toBe("Espèces");
+  expect(env.base.ventes.v1.numero).toBe(`EC-${AN}-001`);
+  expect(env.base.ventes.v1.avoirs).toBeUndefined();
+});
+
+test("facture payée : changer le prix crée un avoir et une nouvelle facture", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await modifierVente(page, "v1", () => page.fill("#prixTTC", "70"));
+  await expect.poll(() => env.base.ventes.v1.numero).toBe(`EC-${AN}-003`);
+  const v = env.base.ventes.v1;
+  expect(v.avoirs).toHaveLength(1);
+  expect(v.avoirs[0]).toMatchObject({ numero: `AV-${AN}-001`, facture: `EC-${AN}-001`, montant: 87.99 });
+  await page_(page, "avoir", `v1|AV-${AN}-001`);
+  sansErreur(env);
+});
+
+test("facture payée : renommer la fiche produit ne touche pas aux factures déjà faites", async ({ page }) => {
+  const base = donnees(); base.produits.b18.modele = "Deep Wave";
+  const env = await ouvrirApp(page, { base });
+  await modifierVente(page, "v1", () => page.selectOption("#etape", "Livrée"));
+  await expect.poll(() => env.base.ventes.v1.etape).toBe("Livrée");
+  expect(env.base.ventes.v1.designation).toBe("Pixie Curly 18″");
+  expect(env.base.ventes.v1.avoirs).toBeUndefined();
+});
+
+test("enregistrer du premier coup, même juste après une saisie", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await page.evaluate(() => openForm("ventes", "v1"));
+  await page.fill("#prixTTC", "70");
+  const b = page.locator("#sheet form button[type=submit]").last();
+  if (tel(i)) await b.tap(); else await b.click();
+  await expect.poll(() => env.base.ventes.v1.remise).toBe(5);
+  await page.waitForTimeout(900);
+  expect(Object.keys(env.base.ventes)).toHaveLength(2);
+  expect(env.base.ventes.v1.avoirs).toHaveLength(1); // une seule fois, pas deux
+});
+
+test("facture en attente : la passer en payée garde son numéro", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await modifierVente(page, "v2", async () => { await page.selectOption("#statut", "Payée"); await page.fill("#dateEncaissement", `${AN}-12-02`); });
+  await expect.poll(() => env.base.ventes.v2.statut).toBe("Payée");
+  expect(env.base.ventes.v2.numero).toBe(`EC-${AN}-002`);
+  expect(env.base.ventes.v2.avoirs).toBeUndefined();
+});
+
+test("facture : total, société, TVA et médiateur affichés", async ({ page }) => {
+  const base = donnees(); base.ventes.v1.date = `${Number(AN) + 1}-01-05`;
+  const env = await ouvrirApp(page, { base });
+  await page_(page, "facture", "v1");
+  const f = page.locator("#invoice");
+  for (const t of ["Anna Test", "87,99 €", "131 506 990", "article 293 B", "CM2C", `EC-${AN}-001`]) await expect(f).toContainText(t);
+  sansErreur(env);
+});
+
+test("devis : le créer, l'afficher, rien n'est envoyé", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await page.evaluate(() => openDevis());
+  await page.fill("#dv_client", "Dora Test"); await page.fill("#dv_email", "dora@example.com");
+  await page.selectOption("#dvPrestaAdd", "b18");
+  await page.fill("#dv_port", "19");
+  await expect(page.locator("#dvTot")).toContainText("94,00 €");
+  await enregistrer(page);
+  await expect.poll(() => Object.values(env.base.devis).length).toBe(1);
+  expect(Object.values(env.base.devis)[0]).toMatchObject({ numero: `DV-${AN}-001`, statut: "Brouillon", total: 94 });
+  const d = page.locator("#view article.invoice");
+  for (const t of ["Dora Test", "94,00 €", "CM2C"]) await expect(d).toContainText(t);
+  expect(env.appels.filter((a) => /mail/.test(a.f))).toEqual([]);
+  sansErreur(env);
+});
+
+test("devis sans ligne : refusé", async ({ page }) => {
+  const env = await ouvrirApp(page);
+  await page.evaluate(() => openDevis());
+  await page.fill("#dv_client", "Dora Test");
+  await enregistrer(page);
+  await expect(page.locator("#formErr")).toBeVisible();
+  expect(Object.keys(env.base.devis)).toHaveLength(0);
+});
+
+test("devis accepté : il devient une vente au bon montant", async ({ page }) => {
+  const base = donnees();
+  base.devis.q1 = { numero: `DV-${AN}-001`, date: new Date().toISOString().slice(0, 10), client: "Dora Test", email: "dora@example.com", ville: "35000 Rennes", lignes: [{ qte: 1, libelle: "Pixie Curly 18″", prix: 75, produitId: "b18" }], port: 12.99, remise: "", total: 87.99, statut: "Accepté", accepteLe: new Date().toISOString(), token: "t" };
+  const env = await ouvrirApp(page, { base });
+  await page_(page, "devisv", "q1");
+  await page.locator('#view [data-act="dv-vente"]').first().click();
+  await expect(page.locator("#sheet #client")).toHaveValue("Dora Test");
+  await enregistrer(page);
+  await expect.poll(() => nouvelle(env)?.client).toBe("Dora Test");
+  await expect.poll(() => page.evaluate(() => venteTotal(S.ventes.find((v) => v.client === "Dora Test") || {}))).toBe(87.99);
+  await expect.poll(() => env.base.devis.q1.venteId).toBeTruthy();
+  sansErreur(env);
+});
+
+test("tous les écrans s'ouvrent sans erreur et sans déborder", async ({ page }) => {
+  test.setTimeout(90000);
+  const env = await ouvrirApp(page);
+  const soucis = [];
+  const ecrans = [["", "accueil"], ["", "ventes"], ["", "stock"], ["", "frais"], ["", "carnet"], ...PAGES.map((p) => [p, "accueil"])];
+  for (const [p, t] of ecrans) {
+    await page.evaluate(([p, t]) => { closeSheet(true); S.page = p || null; S.tab = t; S.pageId = null; render(); }, [p, t]);
+    await page.waitForTimeout(120);
+    const r = await page.evaluate(() => ({ txt: document.querySelector("#view").innerText.trim(), large: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    const nom = p || t;
+    if (r.txt.length < 5) soucis.push(nom + " : vide");
+    if (/undefined|NaN|\[object/.test(r.txt)) soucis.push(nom + " : " + r.txt.match(/.{0,30}(undefined|NaN|\[object).{0,30}/)[0]);
+    if (r.large > 2) soucis.push(`${nom} : déborde de ${r.large} px`);
+    for (const e of env.erreurs.splice(0)) soucis.push(nom + " : " + e);
+  }
+  expect(soucis).toEqual([]);
+});

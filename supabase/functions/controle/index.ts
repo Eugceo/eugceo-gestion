@@ -66,16 +66,19 @@ Deno.serve(async (req: Request) => {
     } catch (e) { pb("page-" + u, "grave", `${nom} inaccessible`, String(e).slice(0, 100)); }
   }
 
-  // robot client (GitHub) : dernier passage
-  try {
-    const r = await lire("https://api.github.com/repos/Eugceo/eugceo-site/actions/workflows/robot.yml/runs?branch=main&status=completed&per_page=1", { headers: { "User-Agent": "eugceo-controle", Accept: "application/vnd.github+json" } });
-    if (r.ok) {
-      const w = (await r.json())?.workflow_runs?.[0];
-      if (w && w.conclusion !== "success") pb("robot-" + w.id, "grave", "Le robot client a trouvé un problème sur le site", String(w.html_url));
-      else if (w && Date.now() - Date.parse(w.created_at) > 4 * 864e5) pb("robot-arret", "moyen", "Le robot client ne passe plus", "Dernier passage : " + String(w.created_at).slice(0, 10));
-      if (w) faits.push("Robot client");
-    }
-  } catch { /* GitHub injoignable : sans gravité */ }
+  // robots (GitHub) : dernier passage de chacun
+  for (const [depot, nom, quoi] of [["eugceo-site", "Robot client", "sur le site"], ["eugceo-gestion", "Robot de l'app", "dans l'app"]]) {
+    try {
+      const r = await lire(`https://api.github.com/repos/Eugceo/${depot}/actions/workflows/robot.yml/runs?branch=main&status=completed&per_page=5`, { headers: { "User-Agent": "eugceo-controle", Accept: "application/vnd.github+json" } });
+      if (!r.ok) continue;
+      // un passage annulé (remplacé par un plus récent) ne compte pas
+      const w = ((await r.json())?.workflow_runs || []).find((x: { conclusion: string }) => x.conclusion !== "cancelled");
+      if (!w) continue;
+      if (w.conclusion !== "success") pb("robot-" + w.id, "grave", `${nom} : un problème trouvé ${quoi}`, String(w.html_url));
+      else if (Date.now() - Date.parse(w.created_at) > 4 * 864e5) pb("robot-arret-" + depot, "moyen", `${nom} : il ne passe plus`, "Dernier passage : " + String(w.created_at).slice(0, 10));
+      faits.push(nom);
+    } catch { /* GitHub injoignable : sans gravité */ }
+  }
 
   // on prévient pour ce qui est nouveau, et on rappelle au bout de 7 jours ce qui dure
   const { data: av } = await admin.from("reglages").select("data").eq("id", "controle").maybeSingle();
