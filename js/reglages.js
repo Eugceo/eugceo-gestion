@@ -423,7 +423,7 @@ const AIDE=[
  ["Ventes","Une cliente se rétracte",[
   "Elle passe par « Renoncer au contrat ici », en bas du site. L'accusé de réception part tout seul et vous recevez une notification.",
   "Réglages › Le site › Demandes reçues : vérifiez le délai de 14 jours après la réception, et que la création n'est pas personnalisée.",
-  "« Répondre » pour donner l'adresse de retour. Remboursez sous 14 jours, ou dès le retour du colis. Rien n'est remboursé tout seul."]],
+  "« Répondre » pour donner l'adresse de retour. Remboursez sous 14 jours ; vous pouvez attendre le retour du colis, ou la preuve de son envoi. Rien n'est remboursé tout seul."]],
  ["Notifications","Ce que veulent dire les notifications",[
   "Devis et demandes : une cliente attend une réponse ou un devis est à envoyer.",
   "Justificatif manquant : une facture à joindre.",
