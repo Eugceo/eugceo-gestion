@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- rendez-vous pris sur le site ---------- */
-const RDV_DEF={actif:true,ville:"Cesson-Sévigné",prestations:[{nom:"Pose de perruque",duree:120},{nom:"Pose de tissage",duree:180}],jours:{},fermes:[],pas:30,delaiH:24,horizonJ:45,marge:30,domicile:true,km:{tranche:5,prix:3,allerRetour:false,max:0}};
+const RDV_DEF={actif:true,ville:"Cesson-Sévigné",prestations:[{nom:"Pose simple",duree:90},{nom:"Pose avec Layers",duree:150},{nom:"Pose de tissage",duree:240}],jours:{},fermes:[],pas:30,delaiH:24,horizonJ:45,marge:30,domicile:true,km:{tranche:5,prix:3,allerRetour:false,max:0}};
 const JOURS_SEM=[[1,"Lundi"],[2,"Mardi"],[3,"Mercredi"],[4,"Jeudi"],[5,"Vendredi"],[6,"Samedi"],[7,"Dimanche"]];
 /* frais de déplacement : forfait s'il est rempli, sinon prix par tranche de km */
 function fraisDep(km){const k=rdvCfg().km;km=n(km);if(!(km>0))return 0;if(n(k.forfait)>0)return n(k.forfait);return Math.ceil((k.allerRetour?km*2:km)/(n(k.tranche)||5))*n(k.prix)}

@@ -272,7 +272,7 @@ function livPossible(v){if(!v||v.statut!=="Payée")return false;const sib=v.paie
 async function ajouterLivraison(b){
   const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v||!livPossible(v))return;
   if(!v.adresse){toast("Ajoute d'abord son adresse dans « Coordonnées et adresse », enregistre, puis recommence.",8000);return}
-  const dom=v.destination&&v.destination!=="France métropolitaine";const R=S.reglages||{};const frais=n(dom?R.livraisonDOM:R.livraisonFR)||(dom?16.99:12.99);
+  const dom=v.destination&&v.destination!=="France métropolitaine";const R=S.reglages||{};const frais=n(dom?R.livraisonDOM:R.livraisonFR)||(dom?19:12.99);
   if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer : ajouter "+eur(frais)+" de livraison";return}
   b.disabled=true;const deja=venteTotal(v);
   try{await db.collection("ventes").doc(v.id).update({port:frais,avanceType:"Acompte",avanceMontant:deja,avanceDate:v.dateEncaissement||v.date,avanceDetail:[],statut:"En attente de paiement",dateEncaissement:"",livraisonAjoutee:frais,
