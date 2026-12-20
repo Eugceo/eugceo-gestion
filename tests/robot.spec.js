@@ -110,6 +110,7 @@ test("caisse : espèces ou pas encore payée, bien notés", async ({ page }, i) 
     await expect.poll(() => Object.values(env.base.ventes).find((x) => x.client === "Test " + v)?.statut).toBe(statut);
     const x = Object.values(env.base.ventes).find((x) => x.client === "Test " + v);
     if (moyen) expect(x.paiement).toBe(moyen); else expect(x.dateEncaissement).toBe("");
+    await page.waitForFunction(() => S.page !== "vendre" && !CAISSE.items.length); // la caisse a fini de se vider
   }
   sansErreur(env);
 });
