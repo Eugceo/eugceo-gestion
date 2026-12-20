@@ -15,6 +15,7 @@ async function remplirPanier(page, i, cat, nom) {
   await page.locator('[data-act="k-add"]', { hasText: nom }).first().click();
   if (tel(i)) await page.locator('.kbar[data-act="k-vue"]').click();
 }
+const payer = (page, v) => page.locator(`#sheet [data-act="pay-choix"][data-v="${v}"]`).click();
 async function modifierVente(page, id, f) {
   await page.evaluate((id) => openForm("ventes", id), id);
   await f();
@@ -49,6 +50,7 @@ test("caisse : vendre un bundle", async ({ page }, i) => {
   await remplirPanier(page, i, "Bundles", "18″");
   await page.locator('[data-act="k-suite"]').click();
   await page.fill("#client", "Clara Test");
+  await payer(page, "Carte bancaire");
   await enregistrer(page);
   await expect.poll(() => nouvelle(env)?.numero).toBe(`EC-${AN}-003`);
   expect(nouvelle(env)).toMatchObject({ client: "Clara Test", produitId: "b18", quantite: 1, prixTTC: 75 });
@@ -62,6 +64,7 @@ test("caisse : vendre un lot retire chaque bundle du stock", async ({ page }, i)
   await expect(page.locator("#view")).toContainText("220 €");
   await page.locator('[data-act="k-suite"]').click();
   await page.fill("#client", "Clara Test");
+  await payer(page, "Carte bancaire");
   await enregistrer(page);
   await expect.poll(() => nouvelle(env)?.prixTTC).toBe(220);
   expect(nouvelle(env).lotItems).toEqual([{ produitId: "b18", qte: 2 }, { produitId: "b20", qte: 1 }]);
@@ -77,11 +80,51 @@ test("caisse : une remise baisse le total et apparaît sur la facture", async ({
   await expect(page.locator("#kTot")).toContainText("65 €");
   await page.locator('[data-act="k-suite"]').click();
   await page.fill("#client", "Clara Test");
+  await payer(page, "Carte bancaire");
   await enregistrer(page);
   await expect.poll(() => nouvelle(env)?.remise).toBe(10);
   const id = Object.keys(env.base.ventes).find((k) => !["v1", "v2"].includes(k));
   await page_(page, "facture", id);
   await expect(page.locator("#invoice .iv-total")).toContainText("65,00 €");
+  sansErreur(env);
+});
+
+test("caisse : enregistrer sans choisir le paiement est refusé", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Bundles", "18″");
+  await page.locator('[data-act="k-suite"]').click();
+  await page.fill("#client", "Clara Test");
+  await enregistrer(page);
+  await expect(page.locator("#formErr")).toContainText("comment la cliente paie");
+  expect(nouvelle(env)).toBeUndefined();
+});
+
+test("caisse : espèces ou pas encore payée, bien notés", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  for (const [v, statut, moyen] of [["Espèces", "Payée", "Espèces"], ["Pas encore payée", "En attente de paiement", null]]) {
+    await remplirPanier(page, i, "Bundles", "18″");
+    await page.locator('[data-act="k-suite"]').click();
+    await page.fill("#client", "Test " + v);
+    await payer(page, v);
+    await enregistrer(page);
+    await expect.poll(() => Object.values(env.base.ventes).find((x) => x.client === "Test " + v)?.statut).toBe(statut);
+    const x = Object.values(env.base.ventes).find((x) => x.client === "Test " + v);
+    if (moyen) expect(x.paiement).toBe(moyen); else expect(x.dateEncaissement).toBe("");
+  }
+  sansErreur(env);
+});
+
+test("caisse : Tap to Pay propose d'ouvrir Qonto avec le montant", async ({ page }, i) => {
+  const env = await ouvrirApp(page);
+  await remplirPanier(page, i, "Bundles", "18″");
+  await page.locator('[data-act="k-suite"]').click();
+  await page.fill("#client", "Clara Test");
+  await page.locator('[data-act="vente-go"][data-m="tap"]').click();
+  await expect(page.locator('#sheet [data-act="tap-qonto"]')).toHaveAttribute("data-m", "75,00");
+  expect(nouvelle(env).statut).toBe("En attente de paiement");
+  await page.locator('#sheet [data-act="tap-ok"]').click();
+  await expect.poll(() => nouvelle(env).statut).toBe("Payée");
+  expect(nouvelle(env).paiement).toBe("Carte bancaire");
   sansErreur(env);
 });
 
@@ -192,8 +235,10 @@ test("devis accepté : il devient une vente au bon montant", async ({ page }) =>
   await page_(page, "devisv", "q1");
   await page.locator('#view [data-act="dv-vente"]').first().click();
   await expect(page.locator("#sheet #client")).toHaveValue("Dora Test");
+  await expect(page.locator("#sheet #payBox")).toHaveCount(0); // déjà « à encaisser » : pas de question
   await enregistrer(page);
   await expect.poll(() => nouvelle(env)?.client).toBe("Dora Test");
+  expect(nouvelle(env).statut).toBe("En attente de paiement");
   await expect.poll(() => page.evaluate(() => venteTotal(S.ventes.find((v) => v.client === "Dora Test") || {}))).toBe(87.99);
   await expect.poll(() => env.base.devis.q1.venteId).toBeTruthy();
   sansErreur(env);

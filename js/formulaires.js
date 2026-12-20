@@ -399,8 +399,9 @@ function fVente(d){
   </div></details>
   ${d.id?"":`<button type="button" class="btn ghost small" data-act="vente-devis" style="align-self:flex-start">Générer un devis</button>`}
   ${F("commentaire","Commentaire",`<textarea id="commentaire" name="commentaire">${esc(d.commentaire||"")}</textarea>`)}
-  ${d.id||!(db&&canWrite)?"":`<div class="vgo"><span class="lbl">Enregistrer et encaisser</span>
-    <button type="button" class="btn vgo-tap" data-act="vente-go" data-m="tap">Payer maintenant · Tap to Pay</button>
+  ${d.id||d.statut?"":`<div class="field" id="payBox"><span class="lbl">Comment la cliente paie ?</span><div class="kmods">${[...L.paiements,"Pas encore payée"].map(x=>`<button type="button" class="chip" data-act="pay-choix" data-v="${esc(x)}" aria-pressed="false">${esc(x)}</button>`).join("")}</div><span class="hint" id="payHint">À choisir avant « Enregistrer ».</span></div>`}
+  ${d.id||!(db&&canWrite)?"":`<div class="vgo"><span class="lbl">Ou encaisser maintenant</span>
+    <button type="button" class="btn vgo-tap" data-act="vente-go" data-m="tap">Encaisser avec Tap to Pay (Qonto)</button>
     <span class="vgo-ou">ou envoyer la facture pour paiement</span>
     <div class="vgo-3"><button type="button" class="btn ghost" data-act="vente-go" data-m="mail">E-mail</button><button type="button" class="btn ghost" data-act="vente-go" data-m="sms">SMS</button><button type="button" class="btn ghost" data-act="vente-go" data-m="wa">WhatsApp</button></div>
     <span class="hint">« Enregistrer » plus bas garde la vente sans rien envoyer.</span></div>`}`;
@@ -611,7 +612,8 @@ function validate(col,d){
 }
 async function save(){
   if(!current||!db)return;const {col,id,orig}=current;const d=formData();
-  const err=validate(col,d);const eb=$("#formErr");
+  const err=validate(col,d)||(col==="ventes"&&!id&&!current.apres&&$("#payBox")&&!current.payChoix?"Choisissez comment la cliente paie (ou « Pas encore payée »).":"");const eb=$("#formErr");
+  if(err&&!validate(col,d)){const h=$("#payHint");if(h){h.textContent="À choisir avant d'enregistrer.";h.classList.add("err")}const pb=$("#payBox");if(pb)pb.scrollIntoView({block:"center",behavior:"smooth"})}
   if(err){eb.textContent=err;eb.hidden=false;return}
   if(col==="produits"){d.type=n(d.prixAchat)===0?"Prestation":"Marchandise";if(n(d.densite)>=10)d.densite=n(d.densite)/100;
     const base=baseCode(d);const same=S.produits.filter(x=>x.id!==id&&(x.code===base||(x.code||"").startsWith(base+"-")&&/^\d+$/.test(x.code.slice(base.length+1))));
@@ -803,6 +805,11 @@ document.addEventListener("click",e=>{
   if(a==="bq-auto"){bqAuto(false);return}
   if(a==="bq-pasbesoin"){const t=(S.banque||[]).find(x=>x.id===b.dataset.id);if(t)bqMaj(t,{sansJustif:b.dataset.v!=="0"},b.dataset.v!=="0"?"Marqué : pas besoin de justificatif":"Justificatif de nouveau demandé");return}
   if(a==="vfiche"){vFiche(b.dataset.id);return}
+  if(a==="pay-choix"){if(!current||current.col!=="ventes")return;const v=b.dataset.v;current.payChoix=v;
+    document.querySelectorAll('[data-act="pay-choix"]').forEach(x=>{const on=x===b;x.classList.toggle("ink",on);x.setAttribute("aria-pressed",on)});
+    const st=$("#statut"),pm=$("#paiement"),de=$("#dateEncaissement");
+    if(v==="Pas encore payée"){if(st)st.value="En attente de paiement";if(de)de.value=""}else{if(st)st.value="Payée";if(pm)pm.value=v;if(de&&!de.value)de.value=today()}
+    const h=$("#payHint");if(h){h.textContent=v==="Pas encore payée"?"La vente restera « à encaisser ».":"Payée aujourd'hui, "+v.toLowerCase()+".";h.classList.remove("err")}return}
   if(a==="vente-go"){if(!current||current.col!=="ventes")return;const m=b.dataset.m;const st=$("#statut");if(st)st.value="En attente de paiement";const de=$("#dateEncaissement");if(de)de.value="";
     if(m!=="tap"&&m!=="mail"){const t=($("#telephone")||{}).value||"";if(!t.trim()){const det=$("#telephone")&&$("#telephone").closest("details");if(det)det.open=true;toast("Ajoutez le téléphone de la cliente");$("#telephone")&&$("#telephone").focus();return}}
     if(m==="mail"){const e=($("#email")||{}).value||"";if(!e.trim()){const det=$("#email")&&$("#email").closest("details");if(det)det.open=true;toast("Ajoutez l'e-mail de la cliente");$("#email")&&$("#email").focus();return}}
@@ -813,6 +820,9 @@ document.addEventListener("click",e=>{
     (d.prestas||[]).forEach(x=>lignes.push({libelle:x.libelle||x.nom||"Prestation",qte:n(x.qte)||1,prix:n(x.prix)}));
     closeSheet();openDevis(null,{client:d.client,email:d.email,telephone:d.telephone,lignes:lignes.length?lignes:[{libelle:"",qte:1,prix:""}],remise:n(d.remise)||"",port:n(d.port)||""});toast("Devis prêt : vérifiez puis envoyez-le");return}
   if(a==="vpay"){closeSheet();venteApres(b.dataset.id,b.dataset.m);return}
+  if(a==="tap-qonto"){const go=()=>{location.href="shortcuts://run-shortcut?name="+encodeURIComponent("Qonto")};
+    try{navigator.clipboard.writeText(b.dataset.m).then(go,go)}catch(_){go()}
+    setTimeout(()=>{if(document.visibilityState==="visible")toast("Qonto ne s'est pas ouvert ? Créez le raccourci « Qonto » dans l'app Raccourcis (voir Aide).",7000)},2500);return}
   if(a==="tap-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const up={statut:"Payée",paiement:"Carte bancaire",tapToPay:true,dateEncaissement:today(),modifieLe:new Date().toISOString()};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);closeSheet();toast("Paiement enregistré : vente payée");render()}).catch(e=>{b.disabled=false;toast(dbErr(e))});return}
   if(a==="bqmois"){const k=S.bqMois||today().slice(0,7);S.bqMois=addMonths(k,Number(b.dataset.d));render();return}
   if(a==="xmois"){const k=S.xMois||today().slice(0,7);S.xMois=addMonths(k,Number(b.dataset.d));render();return}
@@ -1226,8 +1236,9 @@ async function venteApres(id,m){const v=S.ventes.find(x=>x.id===id);if(!v){setTi
   const tot=venteReste(v)>0?venteReste(v):venteTotal(v);const partiel=tot<venteTotal(v);
   if(m==="tap"){current={col:"tap"};const sh=$("#sheet");sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Plus tard</button><h2>Tap to Pay</h2></div></div>
     <div class="wrap" style="display:flex;flex-direction:column;gap:16px;padding-top:20px"><span class="dk-l">À encaisser · ${esc(v.client||"")}</span><b class="tap-m">${eurC(tot)}</b>
-    <ol class="note" style="margin:0;padding-left:20px;line-height:1.9"><li>Ouvrez l'app Qonto, puis <b>Tap to Pay</b>.</li><li>Tapez ce montant.</li><li>La cliente pose sa carte ou son téléphone.</li><li>Quand Qonto affiche ✓, touchez le bouton ci-dessous.</li></ol>
-    <button class="btn" data-act="tap-ok" data-id="${esc(v.id)}">Paiement accepté</button><p class="note">« Plus tard » : la vente reste à encaisser.</p></div>`;sh.hidden=false;document.body.style.overflow="hidden";return}
+    <button class="btn" data-act="tap-qonto" data-m="${esc(String(r2(tot).toFixed(2)).replace(".",","))}">Ouvrir Qonto</button>
+    <ol class="note" style="margin:0;padding-left:20px;line-height:1.9"><li>Dans Qonto, touchez <b>Tap to Pay</b>.</li><li>Entrez ce montant (il est aussi copié : collez-le si Qonto le permet).</li><li>La cliente pose sa carte ou son téléphone.</li><li>Quand Qonto affiche ✓, touchez le bouton ci-dessous.</li></ol>
+    <button class="btn ghost" data-act="tap-ok" data-id="${esc(v.id)}">Paiement accepté</button><p class="note">« Plus tard » : la vente reste à encaisser.</p></div>`;sh.hidden=false;document.body.style.overflow="hidden";return}
   if(m==="mail"){S.page="facture";S.pageId=v.id;window.scrollTo(0,0);render();toast("Facture prête : touchez « Envoyer par e-mail »",6000);return}
   const t=await assurerJeton(v);const url=t?PAY_SITE+t:"";const prenom=String(v.client||"").split(/\s+/).find(x=>x&&x!==x.toUpperCase())||"";
   const txt=`Bonjour${prenom?" "+prenom:""}, voici votre facture EUGCEO ${v.numero||""} ${partiel?"(reste à régler : "+eur(tot)+")":"d'un montant de "+eur(tot)}.${url?" Vous pouvez la régler ici : "+url:""} Merci pour votre confiance. La Maison EUGCEO`;

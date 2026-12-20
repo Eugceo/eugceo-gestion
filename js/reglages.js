@@ -379,6 +379,7 @@ const AIDE=[
   "Ouvrez la vente, puis « Encaisser ou modifier ».",
   "Lien de paiement par WhatsApp, SMS ou e-mail : la cliente paie par carte ou Apple Pay (Qonto). Le paiement est reconnu tout seul.",
   "Tap to Pay : sur le téléphone, la carte est posée sur votre téléphone.",
+  "« Ouvrir Qonto » passe par un raccourci iPhone à créer une fois : app Raccourcis → + → Ajouter une action → « Ouvrir l'app » → choisir Qonto → nommer le raccourci exactement Qonto.",
   "Espèces ou virement reçu à part : « Encaisser », choisissez le moyen, enregistrez.",
   "« Demander le solde » ou « Rappel de paiement » : un message prêt, qui ne part que si vous le touchez."]],
  ["Encaisser","Ne pas payer une vente test par carte",[
