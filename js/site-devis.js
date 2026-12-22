@@ -596,21 +596,23 @@ async function slSend(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)ret
     const box=$("#slBox-"+v.id)||$("#soldeBox");if(box)box.innerHTML=`<p class="note">E-mail envoyé à ${esc(v.email)}. Dès que la cliente aura payé, la vente passera toute seule en « Payée ».</p>`}
   catch(e){b.disabled=false;b.textContent="Envoyer";toast(e&&e.code==="non_configure"?"L'envoi d'e-mails n'est pas configuré":e&&e.code==="jeton"?"Le lien de paiement n'a pas pu être préparé.":"L'envoi a échoué. Réessayez.")}}
 function slAskHtml(v){return`${db&&canWrite&&factAPayer(v)>0?`<div class="slask" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" class="btn ghost" data-act="sl-ask" data-k="ask" data-id="${esc(v.id)}">Demander le solde (${eur(factAPayer(v))})</button><button type="button" class="linkbtn" data-act="sl-ask" data-k="rappel" data-id="${esc(v.id)}">Rappel de paiement</button>${v.soldeDemandeLe?`<span class="hint">Demandé le ${dfr(String(v.soldeDemandeLe).slice(0,10))}${v.rappelLe?" · rappel le "+dfr(String(v.rappelLe).slice(0,10)):""}</span>`:""}</div><div id="slBox-${esc(v.id)}"></div>`:""}`}
+/* message court pour WhatsApp ou SMS (les *astérisques* mettent en gras dans WhatsApp) */
+function lienTexte(v,liv,url){const pr=salut(v.client),m="*"+eur(factAPayer(v))+"*",g=venteGenre(v),av=v.avanceType&&v.avanceType!=="Aucune"&&n(v.avanceMontant)>0;
+  const intro=liv?`Comme convenu, voici le règlement des frais de livraison : ${m}. Nous expédions votre création dès le paiement reçu.`
+    :g==="prestation"?`Merci pour votre confiance. Le ${av?"solde":"montant"} de votre prestation est de ${m}.`
+    :`Votre création est prête ! Le solde à régler avant ${g==="retrait"?"le retrait":"l'expédition"} est de ${m}.`;
+  return`*EUGCEO · La Maison*\n\nBonjour ${pr},\n${intro}\n\nPour le régler en toute sécurité :\n${url}\n\nÀ très vite,\nLa Maison EUGCEO`}
 async function lienSolde(b){
   const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;const box=$("#"+(b.dataset.box||"soldeBox"));box.innerHTML=`<p class="note">Création du lien…</p>`;
   try{
-    const{data,error}=await sb.functions.invoke("paiement-creer",{body:{type:"solde",venteId:v.id}});
-    let d=data;if(error){try{d=await error.context.json()}catch(_){d={}}}
-    b.disabled=false;
-    if(!d||!d.url){box.innerHTML=`<p class="err">${d&&d.error==="non_configure"?"Le paiement en ligne n'est pas encore activé (clé Stripe manquante).":d&&d.error==="rien_a_payer"?"Il n'y a plus rien à payer sur cette vente.":"Le lien n'a pas pu être créé. Réessaie."}</p>`;return}
-    const prenom=salut(v.client),g=venteGenre(v),val=lienValidite(d.expire),va=val?val+" ":"";
-    const txt=b.dataset.liv?`Bonjour ${prenom},\n\nComme convenu, voici le lien pour régler les frais de livraison de ${eur(d.montant)} :\n${d.url}\n\n${va}Nous expédions votre création dès le paiement reçu.\n\nÀ très vite,\nEUGCEO`
-      :g==="prestation"?`Bonjour ${prenom},\n\nMerci pour votre confiance. Voici le lien pour régler ${v.avanceType&&v.avanceType!=="Aucune"&&n(v.avanceMontant)>0?"le solde":"le montant"} de votre prestation, ${eur(d.montant)} :\n${d.url}\n${val?"\n"+val+"\n":""}\nÀ très vite,\nEUGCEO`
-      :`Bonjour ${prenom},\n\nVotre création est prête ! Voici le lien pour régler le solde de ${eur(d.montant)} avant ${g==="retrait"?"le retrait":"l'expédition"} :\n${d.url}\n${val?"\n"+val+"\n":""}\nÀ très vite,\nEUGCEO`;
+    const t=await assurerJeton(v);b.disabled=false;
+    if(!t){box.innerHTML=`<p class="err">${factAPayer(v)>0?"Le lien n'a pas pu être préparé. Réessayez.":"Il n'y a plus rien à payer sur cette vente."}</p>`;return}
+    /* lien vers la page de paiement EUGCEO (aperçu avec le logo, ne périme pas) ; le paiement Qonto n'est créé qu'au clic sur « Payer » */
+    const d={url:PAY_SITE+t,montant:factAPayer(v)};const txt=lienTexte(v,!!b.dataset.liv,d.url);
     window.__slShare={title:"Solde EUGCEO",text:txt,url:d.url};
-    box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Lien prêt (${eur(d.montant)})</b>${lienValidite(d.expire)?`<span class="hint">${esc(lienValidite(d.expire))}</span>`:""}
+    box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Lien prêt (${eur(d.montant)})</b><span class="hint">Lien vers votre page eugceo.fr : la cliente y voit la facture et paie par carte ou par virement. Il reste valable tant que la facture n'est pas réglée.</span>
       ${navigator.share?`<button type="button" class="btn" data-act="sl-share">Partager (WhatsApp, SMS…)</button>`:""}
-      ${v.email?`<a class="btn ghost" href="${esc(mailtoUrl(v.email,"EUGCEO · Solde de votre commande",txt))}">Envoyer par e-mail</a>`:""}
+      ${v.email?`<a class="btn ghost" href="${esc(mailtoUrl(v.email,venteGenre(v)==="prestation"?"EUGCEO · Solde de votre prestation":"EUGCEO · Solde de votre commande",txt.replace(/\*/g,"")))}">Envoyer par e-mail</a>`:""}
       ${v.telephone?`<a class="btn ghost" href="https://wa.me/${esc(waNum(v.telephone))}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>`:""}
       <button type="button" class="linkbtn" data-act="sl-copy">Copier le lien</button><span class="hint" style="overflow-wrap:anywhere">${esc(d.url)}</span>
       <span class="hint">Quand la cliente aura payé, la vente passera toute seule en « Payée ».</span></div>`;

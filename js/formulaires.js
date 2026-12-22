@@ -902,7 +902,7 @@ document.addEventListener("click",e=>{
   if(a==="sl-ask"){slAsk(b);return}
   if(a==="sl-send"){slSend(b);return}
   if(a==="sl-cancel"){const x=$("#slBox-"+b.dataset.id)||$("#soldeBox");if(x)x.innerHTML="";return}
-  if(a==="sl-share"){if(navigator.share&&window.__slShare)navigator.share(window.__slShare).catch(()=>{});return}
+  if(a==="sl-share"){if(navigator.share&&window.__slShare)navigator.share({text:window.__slShare.text}).catch(()=>{}) /* le lien est déjà dans le texte : pas de doublon */;return}
   if(a==="sl-copy"){if(window.__slShare&&navigator.clipboard)navigator.clipboard.writeText(window.__slShare.url).then(()=>toast("Lien copié"),()=>{});return}
   if(a==="tf-open"){openTransfo(b.dataset.id);return}
   if(a==="tf-back"){openForm("produits",b.dataset.id);return}

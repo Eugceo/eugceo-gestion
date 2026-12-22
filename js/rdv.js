@@ -18,7 +18,10 @@ function rdvMemePers(a,b){const ea=String(a.email||"").trim().toLowerCase(),eb=S
   const ta=telSimple(a.telephone),tb=telSimple(b.telephone);if(ta&&ta===tb)return true;return!!nomSimple(a.nom)&&nomSimple(a.nom)===nomSimple(b.nom)}
 function rdvAbsences(x){return rdvListe().filter(r=>rdvCliente(r)&&r.honore===false&&rdvMemePers(r,x)).sort((a,b)=>a.date.localeCompare(b.date))}
 function clientesASurveiller(){const out=[];for(const r of rdvListe().filter(r=>rdvCliente(r)&&r.honore===false)){if(out.some(o=>rdvMemePers(o.d,r)))continue;const X=rdvAbsences(r);if(X.length>=2)out.push({d:X[X.length-1],X})}return out}
-function rdvVente(d){return d.venteId?(S.ventes||[]).find(v=>v.id===d.venteId)||null:null}
+/* vente liée au rendez-vous ; à défaut, une vente de la même cliente le même jour (vente faite sans passer par le bouton du rendez-vous) */
+function rdvVente(d){const V=S.ventes||[];if(d.venteId)return V.find(v=>v.id===d.venteId)||null;
+  if(!rdvCliente(d)||!d.date||nomSimple(d.nom).length<2)return null;
+  return V.find(v=>v.date===d.date&&v.statut!=="Annulée"&&nomSimple(v.client)===nomSimple(d.nom))||null}
 /* honoré : ce qui a été noté ; sinon, une fois l'heure passée, une vente liée payée vaut « honoré » */
 function rdvHon(d){if(d.honore!=null)return d.honore;const v=rdvVente(d);return rdvPasse(d)&&v&&v.statut==="Payée"?true:null}
 function rdvAMarquer(d){return rdvCliente(d)&&rdvSt(d)==="Confirmé"&&rdvPasse(d)&&rdvHon(d)==null}

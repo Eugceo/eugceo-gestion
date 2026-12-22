@@ -386,6 +386,18 @@ test("lien de solde : le message parle de prestation pour une pose, de création
   expect(await page.evaluate(() => [venteGenre(S.ventes.find((v) => v.id === "v3")), venteGenre(S.ventes.find((v) => v.id === "v2"))])).toEqual(["prestation", "envoi"]);
   expect(await page.evaluate(() => slTexte(S.ventes.find((v) => v.id === "v3"), "ask"))).not.toContain("création est prête");
   expect(await page.evaluate(() => slTexte(S.ventes.find((v) => v.id === "v2"), "ask"))).toContain("création est prête");
+  await page.evaluate(() => openForm("ventes", "v3"));
+  await page.locator('#sheet [data-act="solde-link"]').first().click();
+  await expect(page.locator("#sheet")).toContainText("Lien prêt (35,00");
+  const t = await page.evaluate(() => window.__slShare.text);
+  expect(t).toContain("eugceo.fr/#/regler/"); expect(t).toContain("*35,00"); expect(t).toContain("prestation"); expect(t).not.toContain("qonto");
+  expect(env.appels.filter((a) => a.f === "paiement-creer")).toEqual([]); // aucun paiement créé tant que la cliente n'a pas cliqué
   sansErreur(env);
 });
 
+test("rendez-vous : une vente faite à part, même cliente même jour, le sort aussi du calendrier", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Anna Test", { date: base.ventes.v1.date, honore: true });
+  const env = await ouvrirApp(page, { base });
+  expect(await page.evaluate(() => { const d = rdvListe()[0]; return [rdvVente(d)?.id, rdvHorsCal(d)]; })).toEqual(["v1", true]);
+  sansErreur(env);
+});
