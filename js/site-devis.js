@@ -574,13 +574,19 @@ function transfoBloc(p){
 
 /* ---------- lien de paiement du solde (Stripe) ---------- */
 const BOUTON_LIGNE="[ Bouton : Régler le solde ]";
-function slTexte(v,k){const pr=salut(v.client),r=eur(factAPayer(v)),p=prod(v.produitId),exp=!!v.produitId&&!(p&&isPrestation(p))&&!/retrait/i.test(v.etape||"");
+/* ce que la cliente reçoit : une prestation (pose, coloration…), une création à retirer, ou une création à expédier */
+function venteGenre(v){const p=prod(v.produitId);const objet=(!!v.produitId&&!(p&&isPrestation(p)))||(Array.isArray(v.articles)&&v.articles.length>0);
+  return!objet?"prestation":/retrait/i.test((v.adresse||"")+" "+(v.etape||""))?"retrait":"envoi"}
+function lienValidite(e){const t=Date.parse(e||"");if(!t)return"";const h=Math.round((t-Date.now())/3600e3);if(h<1)return"";
+  return h<=48?`Le lien est valable ${h} heure${h>1?"s":""}.`:`Le lien est valable jusqu'au ${new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}.`}
+function slTexte(v,k){const pr=salut(v.client),r=eur(factAPayer(v)),g=venteGenre(v),exp=g==="envoi";
+  if(k!=="rappel"&&g==="prestation")return`Bonjour ${pr},\n\nNous vous remercions de votre confiance. Voici le lien pour régler le solde de votre prestation${v.numero?" (facture "+v.numero+")":""}, d'un montant de ${r}.\n\n${BOUTON_LIGNE}\n\nNous restons à votre entière disposition pour toute question.\n\nAvec toute notre attention,\nLa Maison EUGCEO`;
   return k==="rappel"?`Bonjour ${pr},\n\nNous nous permettons de revenir vers vous au sujet de votre commande${v.numero?" "+v.numero:""}. Le solde de ${r} reste à régler.\n\nVous pouvez le faire dès à présent, en toute simplicité :\n\n${BOUTON_LIGNE}\n\nSi votre règlement a croisé ce message, nous vous prions de ne pas en tenir compte.\n\nAvec toute notre attention,\nLa Maison EUGCEO`
    :`Bonjour ${pr},\n\nNous avons le plaisir de vous annoncer que votre création est prête.\n\nAfin que nous puissions ${exp?"organiser son expédition":"finaliser votre commande"}, nous vous remercions de bien vouloir régler le solde de ${r} sous 48 heures.\n\n${BOUTON_LIGNE}\n\nNous restons à votre entière disposition pour toute question.\n\nAvec toute notre attention,\nLa Maison EUGCEO`}
 async function slAsk(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;const box=$("#slBox-"+v.id)||$("#soldeBox");if(!box)return;const k=b.dataset.k;
   if(!v.email){box.innerHTML=`<p class="err">Ajoutez l'e-mail de la cliente dans la vente pour lui écrire.</p>`;return}
   box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>${k==="rappel"?"Rappel de paiement":"Demander le solde"} · à ${esc(v.email)}</b>
-   <input id="slSujet" value="${esc(k==="rappel"?"EUGCEO · Le solde de votre commande":"EUGCEO · Votre création est prête")}">
+   <input id="slSujet" value="${esc(k==="rappel"?"EUGCEO · Le solde de votre commande":venteGenre(v)==="prestation"?"EUGCEO · Le solde de votre prestation":"EUGCEO · Votre création est prête")}">
    <textarea id="slTxt" rows="12">${esc(slTexte(v,k))}</textarea><span class="hint">La ligne « ${BOUTON_LIGNE} » devient un bouton « Régler le solde » dans l'e-mail : le lien n'apparaît pas en entier. Rien ne part tant que vous n'appuyez pas sur Envoyer.</span>
    <div style="display:flex;gap:10px"><button type="button" class="btn" data-act="sl-send" data-k="${k}" data-id="${esc(v.id)}">Envoyer</button><button type="button" class="linkbtn" data-act="sl-cancel" data-id="${esc(v.id)}">Annuler</button></div></div>`}
 async function slSend(b){const v=S.ventes.find(x=>x.id===b.dataset.id);if(!v)return;b.disabled=true;b.textContent="Envoi…";
@@ -597,9 +603,12 @@ async function lienSolde(b){
     let d=data;if(error){try{d=await error.context.json()}catch(_){d={}}}
     b.disabled=false;
     if(!d||!d.url){box.innerHTML=`<p class="err">${d&&d.error==="non_configure"?"Le paiement en ligne n'est pas encore activé (clé Stripe manquante).":d&&d.error==="rien_a_payer"?"Il n'y a plus rien à payer sur cette vente.":"Le lien n'a pas pu être créé. Réessaie."}</p>`;return}
-    const prenom=salut(v.client);const txt=b.dataset.liv?`Bonjour ${prenom},\n\nComme convenu, voici le lien pour régler les frais de livraison de ${eur(d.montant)} :\n${d.url}\n\nLe lien est valable 23 heures. Nous expédions votre création dès le paiement reçu.\n\nÀ très vite,\nEUGCEO`:`Bonjour ${prenom},\n\nVotre création est prête ! Voici le lien pour régler le solde de ${eur(d.montant)} avant l'expédition :\n${d.url}\n\nLe lien est valable 23 heures.\n\nÀ très vite,\nEUGCEO`;
+    const prenom=salut(v.client),g=venteGenre(v),val=lienValidite(d.expire),va=val?val+" ":"";
+    const txt=b.dataset.liv?`Bonjour ${prenom},\n\nComme convenu, voici le lien pour régler les frais de livraison de ${eur(d.montant)} :\n${d.url}\n\n${va}Nous expédions votre création dès le paiement reçu.\n\nÀ très vite,\nEUGCEO`
+      :g==="prestation"?`Bonjour ${prenom},\n\nMerci pour votre confiance. Voici le lien pour régler ${v.avanceType&&v.avanceType!=="Aucune"&&n(v.avanceMontant)>0?"le solde":"le montant"} de votre prestation, ${eur(d.montant)} :\n${d.url}\n${val?"\n"+val+"\n":""}\nÀ très vite,\nEUGCEO`
+      :`Bonjour ${prenom},\n\nVotre création est prête ! Voici le lien pour régler le solde de ${eur(d.montant)} avant ${g==="retrait"?"le retrait":"l'expédition"} :\n${d.url}\n${val?"\n"+val+"\n":""}\nÀ très vite,\nEUGCEO`;
     window.__slShare={title:"Solde EUGCEO",text:txt,url:d.url};
-    box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Lien prêt (${eur(d.montant)}, valable 23 h)</b>
+    box.innerHTML=`<div class="list" style="padding:12px;gap:10px;display:flex;flex-direction:column"><b>Lien prêt (${eur(d.montant)})</b>${lienValidite(d.expire)?`<span class="hint">${esc(lienValidite(d.expire))}</span>`:""}
       ${navigator.share?`<button type="button" class="btn" data-act="sl-share">Partager (WhatsApp, SMS…)</button>`:""}
       ${v.email?`<a class="btn ghost" href="${esc(mailtoUrl(v.email,"EUGCEO · Solde de votre commande",txt))}">Envoyer par e-mail</a>`:""}
       ${v.telephone?`<a class="btn ghost" href="https://wa.me/${esc(waNum(v.telephone))}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>`:""}

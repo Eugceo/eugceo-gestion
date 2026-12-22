@@ -378,3 +378,14 @@ test("acompte : rendez-vous refusé par nous, acompte à rembourser", async ({ p
   sansErreur(env);
 });
 
+test("lien de solde : le message parle de prestation pour une pose, de création pour un article", async ({ page }) => {
+  const base = donnees();
+  base.produits.pose = { code: "PS-POSE", type: "Prestation", modele: "Pose simple", statut: "Actif", prixBase: 35, site: { mode: "auto", prix: 35 } };
+  base.ventes.v3 = { ...base.ventes.v2, numero: `EC-${AN}-003`, produitId: "pose", designation: "Pose simple", prixTTC: 35, port: 0, adresse: "", ville: "" };
+  const env = await ouvrirApp(page, { base });
+  expect(await page.evaluate(() => [venteGenre(S.ventes.find((v) => v.id === "v3")), venteGenre(S.ventes.find((v) => v.id === "v2"))])).toEqual(["prestation", "envoi"]);
+  expect(await page.evaluate(() => slTexte(S.ventes.find((v) => v.id === "v3"), "ask"))).not.toContain("création est prête");
+  expect(await page.evaluate(() => slTexte(S.ventes.find((v) => v.id === "v2"), "ask"))).toContain("création est prête");
+  sansErreur(env);
+});
+
