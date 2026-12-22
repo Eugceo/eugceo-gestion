@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { rdvAcompte, rdvExpire } from "./rdv-acompte.ts";
+import { signatureStripe } from "./signature.ts";
 
 const num = (v: unknown) => {
   const x = Number(String(v ?? "").replace(",", "."));
@@ -28,43 +30,6 @@ const PAYS: Record<string, string> = {
   YT: "Mayotte",
 };
 
-async function hmacHex(secret: string, msg: string) {
-  const k = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign(
-    "HMAC",
-    k,
-    new TextEncoder().encode(msg),
-  );
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-function eq(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-async function verify(raw: string, header: string, secret: string) {
-  const parts = Object.fromEntries(
-    header.split(",").map((p) => p.split("=") as [string, string]).filter((p) =>
-      p.length === 2
-    ),
-  ) as any;
-  const sigs = header.split(",").filter((p) => p.startsWith("v1=")).map((p) =>
-    p.slice(3)
-  );
-  const t = parts.t;
-  if (!t || !sigs.length) return false;
-  if (Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
-  const exp = await hmacHex(secret, `${t}.${raw}`);
-  return sigs.some((s) => eq(s, exp));
-}
 // ---- modèle d'e-mail EUGCEO (mise en page « maison ») ----
 // Dans le texte : [[Libellé|https://…]] sur sa propre ligne devient un bouton ; le lien n'apparaît jamais en entier.
 const SIG_IMG = "https://eugceo.fr/img/signature-mail-v2.png";
@@ -111,43 +76,12 @@ async function mail(to: string, subject: string, text: string) {
 const devisTotalD = (D: any) => r2((Array.isArray(D.lignes) ? D.lignes : []).reduce((t: number, l: any) => t + (num(l.qte) || 1) * num(l.prix), 0) - num(D.remise) + num(D.port));
 const devisPayeD = (D: any) => Array.isArray(D.paiementsRecus) ? r2(D.paiementsRecus.reduce((t: number, x: any) => t + num(x.montant), 0)) : D.acomptePaye ? num(D.acomptePaye.montant) : 0;
 
-// ---- rendez-vous réservé sur le site : acompte reçu ----
-const jourRdv = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const minRdv = (h: string) => { const [a, b] = String(h || "0:0").split(":"); return Number(a) * 60 + Number(b || 0); };
-async function rdvAcompte(admin: any, P: any, pid: string, recu: number) {
-  const { data: r } = await admin.from("demandes").select("id,data").eq("id", P.rdvId).maybeSingle();
-  if (!r) return;
-  const D: any = r.data;
-  if (D.acomptePaye) return;
-  const now = new Date().toISOString();
-  // payé après les 30 minutes : le créneau a pu être pris entre-temps
-  const { data: memeJour } = await admin.from("demandes").select("id,data").eq("data->>type", "rdv").eq("data->>date", D.date);
-  const t = minRdv(D.heure), fin = t + (num(D.duree) || 60);
-  const conflit = (memeJour || []).some((o: any) => o.id !== r.id && ["À confirmer", "Confirmé"].includes(o.data?.rdvStatut || "À confirmer") &&
-    minRdv(o.data.heure) < fin && t < minRdv(o.data.heure) + (num(o.data.duree) || 60));
-  await admin.from("demandes").update({ data: { ...D, rdvStatut: "À confirmer", statut: "Nouvelle", expireLe: null,
-    acomptePaye: { montant: recu, le: now, paiementId: pid }, ...(conflit ? { conflit: true } : {}) }, updated_at: now }).eq("id", r.id);
-  await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom: D.nom || "Cliente", email: D.email || "", telephone: D.telephone || "", statut: "Nouvelle", envoyeLe: now,
-    paiementId: pid, montant: recu, rdvId: r.id, alerte: conflit,
-    message: `Acompte de ${eur(recu)} reçu : rendez-vous de ${D.nom || "la cliente"}, ${D.prestation || ""}, ${jourRdv(D.date)} à ${D.heure}. À confirmer dans l'Agenda.` +
-      (conflit ? " Attention : le paiement est arrivé après les 30 minutes et ce créneau a été pris entre-temps. Proposez un autre horaire, ou remboursez l'acompte." : "") } });
-  try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notifier-rdv`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }); } catch (_) { /* facultatif */ }
-  await mail(D.email || "", "EUGCEO · Acompte reçu pour votre rendez-vous",
-    `Bonjour ${salut(D.nom || "")},\n\nNous avons bien reçu votre acompte de ${eur(recu)} pour votre rendez-vous : ${D.prestation || ""}, ${jourRdv(D.date)} à ${String(D.heure).replace(":", " h ")}.\n\nNous vous confirmons ce rendez-vous très vite, par WhatsApp ou par e-mail${D.lieu === "domicile" ? "" : ", avec l'adresse exacte"}. L'acompte sera déduit du prix le jour du rendez-vous.\n\nEn cas d'empêchement, prévenez-nous au moins 48 heures avant : l'acompte vous est remboursé. Pour une annulation moins de 48 heures avant, ou une absence, il reste acquis. Si nous ne pouvons pas vous recevoir, il vous est remboursé en totalité.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
-}
-async function rdvExpire(admin: any, P: any) {
-  const { data: r } = await admin.from("demandes").select("id,data").eq("id", P.rdvId).maybeSingle();
-  if (r && r.data?.rdvStatut === "Attente acompte") await admin.from("demandes").update({ data: { ...r.data, rdvStatut: "Expirée", statut: "Traitée" }, updated_at: new Date().toISOString() }).eq("id", r.id);
-}
+const OUTILS = { num, eur, salut, mail };
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("ok");
-  const secret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
   const raw = await req.text();
-  if (
-    !secret ||
-    !(await verify(raw, req.headers.get("stripe-signature") || "", secret))
-  ) return new Response("signature", { status: 400 });
+  if (!(await signatureStripe(raw, req.headers.get("stripe-signature") || ""))) return new Response("signature", { status: 400 });
   const ev = JSON.parse(raw);
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -209,7 +143,7 @@ Deno.serve(async (req: Request) => {
   const now = new Date().toISOString(), d0 = today();
   const prenom = salut(P.client?.nom || cd.name || "");
 
-  if (P.type === "rdv") { await rdvAcompte(admin, P, s.id, r2(num(s.amount_total) / 100)); return new Response("ok"); }
+  if (P.type === "rdv") { await rdvAcompte(admin, P, s.id, r2(num(s.amount_total) / 100), OUTILS); return new Response("ok"); }
   if (P.type === "commande") {
     const a = ship?.address || {};
     const adresse = P.livraison === "retrait"

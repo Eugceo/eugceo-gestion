@@ -401,3 +401,63 @@ test("rendez-vous : une vente faite à part, même cliente même jour, le sort a
   expect(await page.evaluate(() => { const d = rdvListe()[0]; return [rdvVente(d)?.id, rdvHorsCal(d)]; })).toEqual(["v1", true]);
   sansErreur(env);
 });
+
+test("retrait en main propre : la cliente signe, la remise est notée", async ({ page }, i) => {
+  const base = donnees(); base.ventes.v1 = { ...base.ventes.v1, adresse: "Retrait sur rendez-vous", ville: "", port: 0 };
+  const env = await ouvrirApp(page, { base });
+  await page_(page, "expedition", "v1");
+  await expect(page.locator("#view")).toContainText("Retrait en main propre");
+  await expect(page.locator("#view")).not.toContainText("Numéro de suivi");
+  await page.waitForTimeout(600);
+  const c = page.locator("#sigPad"); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();
+  await page.mouse.move(bb.x + 20, bb.y + 40); await page.mouse.down();
+  for (let k = 1; k <= 12; k++) await page.mouse.move(bb.x + 20 + k * 15, bb.y + 40 + (k % 2) * 30);
+  await page.mouse.up();
+  await page.evaluate(() => render()); // l'écran se redessine : la signature doit rester
+  expect(await page.evaluate(() => SIG.traits > 5 && !!SIG.img)).toBe(true);
+  await page.locator('[data-act="remise-ok"]').click();
+  await expect.poll(() => env.base.ventes.v1.etape).toBe("Retirée en main propre");
+  expect(env.base.ventes.v1.exp.signature.p).toMatch(/^v1\/signature-/);
+  expect(env.base.ventes.v1.remiseLe).toBeTruthy();
+  await expect(page.locator("#view")).toContainText("Remis le");
+  sansErreur(env);
+});
+
+test("retrait sans signature : il faut confirmer une seconde fois", async ({ page }) => {
+  const base = donnees(); base.ventes.v1 = { ...base.ventes.v1, adresse: "Retrait sur rendez-vous", ville: "", port: 0 };
+  const env = await ouvrirApp(page, { base });
+  await page_(page, "expedition", "v1");
+  const b = page.locator('[data-act="remise-ok"]');
+  await b.click(); await expect(b).toContainText("sans signature");
+  expect(env.base.ventes.v1.etape).toBe("À préparer");
+  await b.click();
+  await expect.poll(() => env.base.ventes.v1.remiseSansSignature).toBe(true);
+});
+
+test("rendez-vous : ambiance enregistrée, temps bloqué respecté", async ({ page }) => {
+  const base = donnees();
+  base.site_contenu.rdv = { prestations: [{ nom: "Pose simple", duree: 90, bloc: 180 }, { nom: "Pose de tissage", duree: 240, heures: ["10:00", "14:00"] }], jours: {}, marge: 0 };
+  base.demandes.r1 = rdv("Lina Test", { date: "2030-03-04", heure: "10:00", bloc: 180 });
+  const env = await ouvrirApp(page, { base });
+  expect(await page.evaluate(() => [!!rdvChevauche("2030-03-04", "12:00", 90, null), !!rdvChevauche("2030-03-04", "13:00", 90, null)])).toEqual([true, false]);
+  await page.evaluate(() => openRdvNouveau());
+  await page.fill("#rn_nom", "Mia Test"); await page.fill("#rn_date", "2030-03-05"); await page.fill("#rn_heure", "10:00");
+  await page.selectOption("#rn_amb", "Un petit Papotin");
+  await enregistrer(page);
+  await expect.poll(() => Object.values(env.base.demandes).find((d) => d.nom === "Mia Test")?.ambiance).toBe("Un petit Papotin");
+  expect(Object.values(env.base.demandes).find((d) => d.nom === "Mia Test").bloc).toBe(180);
+  sansErreur(env);
+});
+
+test("réglages des rendez-vous : temps bloqué et heures imposées gardés", async ({ page }) => {
+  const base = donnees();
+  base.site_contenu.rdv = { prestations: [{ nom: "Pose simple", duree: 90, bloc: 180 }, { nom: "Pose de tissage", duree: 240, heures: ["10:00", "14:00"] }], jours: {}, marge: 0 };
+  const env = await ouvrirApp(page, { base });
+  await page_(page, "rdvreglages");
+  await expect(page.locator(".rdvp .rpH").nth(1)).toHaveValue("10:00, 14:00");
+  await page.locator(".rdvp .rpH").nth(1).fill("10h, 14h30");
+  await page.locator("#rdvForm button[type=submit], #rdvForm [data-act=save]").first().click();
+  await expect.poll(() => env.base.site_contenu.rdv.prestations?.[1]?.heures).toEqual(["10:00", "14:30"]);
+  expect(env.base.site_contenu.rdv.prestations[0]).toMatchObject({ nom: "Pose simple", duree: 90, bloc: 180 });
+});
+

@@ -837,6 +837,9 @@ document.addEventListener("click",e=>{
   if(a==="lit-open"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const now=new Date().toISOString();litMaj(v,{litige:{motif:$("#l_motif").value,desc:$("#l_desc").value.trim(),statut:"Ouvert",ouvertLe:now,notes:[]}},"Litige ouvert")}return}
   if(a==="lit-note"){const v=S.ventes.find(x=>x.id===b.dataset.id);const t=($("#l_note")||{}).value.trim();if(v&&t){const L=litDe(v);litMaj(v,{litige:{...L,notes:[...(L.notes||[]),{t,le:new Date().toISOString()}]}},"Note ajoutée")}return}
   if(a==="lit-statut"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const L=litDe(v);litMaj(v,{litige:{...L,statut:b.dataset.s,...(b.dataset.s==="Résolu"?{resoluLe:new Date().toISOString()}:{})}},b.dataset.s==="Résolu"?"Litige marqué résolu":"Litige rouvert")}return}
+  if(a==="remise-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v)remiseOk(v,b);return}
+  if(a==="remise-annuler"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v)remiseAnnuler(v,b);return}
+  if(a==="sig-effacer"){sigEffacer();return}
   if(a==="exp-ok"){const v=S.ventes.find(x=>x.id===b.dataset.id);if(v)expConfirmer(v,b);return}
   if(a==="exp-annuler"){if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Touchez encore : la vente repasse en « Préparée »";return}const v=S.ventes.find(x=>x.id===b.dataset.id);if(v){const up={etape:"Préparée",expedieLe:null};db.collection("ventes").doc(v.id).update(up).then(()=>{Object.assign(v,up);render();toast("Confirmation annulée (l'e-mail déjà envoyé ne peut pas être repris)",6000)}).catch(()=>toast("Refusé. Réessayez."))}return}
   if(a==="vexp"){closeSheet(true);S.page="expedition";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}

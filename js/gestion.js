@@ -299,7 +299,7 @@ const EXPE=[["prepa","Prêt à emballer","Les articles et la facture, avant de f
 const EXP_URL={};
 function expDe(v){return v.exp&&typeof v.exp==="object"?v.exp:{}}
 function expPhotos(v,k){const x=expDe(v)[k]||{};return Array.isArray(x.ps)&&x.ps.length?x.ps:x.p?[x.p]:[]}
-function expEtapes(v){if(etapeVente(v)==="Livrée")return 4;return EXPE.filter(([k])=>expPhotos(v,k).length).length+(etapeVente(v)==="Expédiée"?1:0)}
+function expEtapes(v){if(etapeVente(v)==="Livrée"||etapeVente(v)==="Retirée en main propre")return 4;if(estRetrait(v))return(expPhotos(v,"prepa").length?1:0)+(expPhotos(v,"remise").length?1:0);return EXPE.filter(([k])=>expPhotos(v,k).length).length+(etapeVente(v)==="Expédiée"?1:0)}
 function expAFaire(v){const p=prod(v.produitId);return v.statut!=="Annulée"&&!!v.produitId&&!(p&&isPrestation(p))&&!/^\s*\[test\]/i.test(v.client||"")&&["À préparer","Préparée"].includes(etapeVente(v))}
 function suiviLien(v){if(!v.numeroSuivi)return"";const u=suiviUrl(v.transporteur,v.numeroSuivi);return u?`<a class="suivi" data-act="suivi-ext" href="${esc(u)}" target="_blank" rel="noopener" title="${esc((v.transporteur||"")+" "+v.numeroSuivi)}">Suivre le colis ›</a>`:`<span class="suivi">${esc(v.numeroSuivi)}</span>`}
 function expPoints(v){const liv=etapeVente(v)==="Livrée",fait=liv||etapeVente(v)==="Expédiée";
@@ -326,8 +326,56 @@ function pExpeditions(){
   <div class="vh" style="margin:0 0 16px"><input class="search" id="q" type="search" placeholder="Rechercher : cliente, n° de suivi, n° de facture…" value="${esc(S.q||"")}" aria-label="Rechercher dans tous les colis" style="max-width:460px"><span class="note">${q?"Résultats dans tous les mois":""}</span></div>
   ${loadingOr("ventes",`${!q&&f!=="litiges"?`<p class="dk-l" style="margin:0 0 10px">À expédier · toujours en haut ${aF.length?`<span class="chip warn">${aF.length}</span>`:""}</p>${aF.length?tbM(aF,true):`<div class="empty" style="margin-bottom:8px">Rien à expédier.</div>`}<p class="dk-l" style="margin:26px 0 10px">Partis en ${esc(monthName(k))}</p>`:""}${parties.length?tbM(parties,false):`<div class="empty">${q?"Aucun colis ne correspond.":"Aucun colis parti ce mois-ci."}</div>`}`)}`;
 }
+/* ---------- retrait en main propre : remise notée, avec photo et signature de la cliente ---------- */
+function estRetrait(v){return /retrait/i.test(v.adresse||"")||etapeVente(v)==="Retirée en main propre"}
+function pRemise(v){
+  const e=expDe(v),r=venteReste(v),fait=etapeVente(v)==="Retirée en main propre",ro=!(db&&canWrite)||fait;setTimeout(expVignettes,0);setTimeout(sigInit,0);
+  const dh=s=>s?new Date(s).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):"";
+  const p=prod(v.produitId);const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+(pp?designation(pp):"")}).join(" + "):"";
+  const photos=(k,t,sub,i)=>{const ps=expPhotos(v,k);const ok=ps.length||fait;return`<section class="xstep${ok?" ok":""}"><div class="xn">${ok?"✓":i}</div><div class="xb"><b>${t}</b><small>${ps.length?ps.length+" / 4 · "+dh((e[k]||{}).le):sub}</small>
+    ${ps.length?`<div class="xphs">${ps.map(pp=>`<img class="xph" data-xp="${esc(pp)}" alt="${esc(t)}">`).join("")}</div>`:""}
+    ${ro||ps.length>=4?"":`<label class="btn ${ps.length?"ghost":""} small xup"><input type="file" accept="image/*" multiple capture="environment" data-xstep="${k}" data-id="${esc(v.id)}" hidden>${ps.length?"Ajouter une photo ("+ps.length+"/4)":"Prendre une photo (facultatif)"}</label>`}</div></section>`};
+  const sig=(e.signature||{}).p;
+  return`<div class="pagehead noprint"><button class="linkbtn back" data-act="page" data-p="expeditions">‹ Expéditions</button></div>
+  <div class="ph"><div><h1 class="pt">Retrait en main propre</h1><p class="note">${esc(v.client||"")} · facture ${esc(v.numero||"—")}</p></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost phb" data-act="page" data-p="facture" data-id="${esc(v.id)}">Voir la facture</button></span></div>
+  ${r&&!fait?`<div class="banner warn">Le solde n'est pas réglé : <b>${eur(r)}</b> restent à payer. Encaissez-le avant de remettre la création.</div>`:""}
+  <dl class="kv xkv"><dt>Contenu</dt><dd>${esc(v.designation||(p?designation(p):""))}${comp?`<small>${esc(comp)}</small>`:""}</dd><dt>Cliente</dt><dd>${esc(v.client||"")}${v.telephone?`<br><a href="tel:${esc(String(v.telephone).replace(/[^\d+]/g,""))}">${esc(v.telephone)}</a>`:""}</dd></dl>
+  ${photos("prepa","Prête à remettre","Les articles et la facture, avant la remise.",1)}
+  ${photos("remise","Au moment de la remise","Par exemple la création entre les mains de la cliente, si elle est d'accord.",2)}
+  <section class="xstep${fait?" ok":""}"><div class="xn">${fait?"✓":3}</div><div class="xb"><b>Remis à la cliente</b>
+   ${fait?`<small>Remis le ${dh(v.remiseLe||v.livreLe)}${v.remiseSansSignature?" · sans signature":""}</small>${sig?`<div class="xphs"><img class="xph" data-xp="${esc(sig)}" alt="Signature de la cliente" style="background:#fff"></div>`:""}${db&&canWrite?`<button class="linkbtn" data-act="remise-annuler" data-id="${esc(v.id)}">Annuler la remise</button>`:""}`
+   :ro?"":`<small>La cliente signe avec le doigt pour confirmer qu'elle a bien reçu sa création.</small>
+    <canvas id="sigPad" data-id="${esc(v.id)}" width="900" height="300" style="width:100%;height:150px;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none;margin-top:8px"></canvas>
+    <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap"><button type="button" class="linkbtn" data-act="sig-effacer">Effacer la signature</button></div>
+    <button class="btn" style="margin-top:10px" data-act="remise-ok" data-id="${esc(v.id)}">${r?"Remis malgré le solde non réglé":"Remis à la cliente"}</button>`}
+  </div></section>`}
+let SIG=null;
+function sigInit(){const c=$("#sigPad");if(!c||c.dataset.ok)return;c.dataset.ok="1";const g=c.getContext("2d");g.lineWidth=5;g.lineCap="round";g.lineJoin="round";g.strokeStyle="#111";
+  /* l'écran peut se redessiner pendant la signature (données mises à jour) : on reprend le dessin déjà fait */
+  const avant=SIG&&SIG.vid===c.dataset.id?SIG:null;SIG={c,vid:c.dataset.id,traits:avant?avant.traits:0,img:avant?avant.img:""};
+  if(SIG.img){const im=new Image();im.onload=()=>g.drawImage(im,0,0);im.src=SIG.img}let actif=false,dernier=null;
+  const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.addEventListener("pointerdown",e=>{actif=true;dernier=pt(e);c.setPointerCapture(e.pointerId);e.preventDefault()});
+  c.addEventListener("pointermove",e=>{if(!actif)return;const p=pt(e);g.beginPath();g.moveTo(...dernier);g.lineTo(...p);g.stroke();dernier=p;SIG.traits++});
+  const fin=()=>{if(actif&&SIG&&SIG.c===c)SIG.img=c.toDataURL();actif=false};c.addEventListener("pointerup",fin);c.addEventListener("pointercancel",fin)}
+function sigEffacer(){if(!SIG)return;SIG.c.getContext("2d").clearRect(0,0,SIG.c.width,SIG.c.height);SIG.traits=0;SIG.img=""}
+async function remiseOk(v,b){
+  const signe=SIG&&SIG.c.isConnected&&SIG.traits>5;
+  if(!signe&&b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Pas de signature : touchez encore pour noter la remise sans signature";return}
+  if(venteReste(v)&&b.dataset.solde!=="1"&&signe){b.dataset.solde="1";b.textContent="Le solde n'est pas réglé : touchez encore pour confirmer";return}
+  b.disabled=true;b.textContent="Enregistrement…";const now=new Date().toISOString();
+  try{const up={etape:"Retirée en main propre",livreLe:now,remiseLe:now,remisePar:myId||""};
+    if(signe){const bl=await new Promise(r=>SIG.c.toBlob(r,"image/png"));const path=`${v.id}/signature-${Date.now()}.png`;
+      const{error}=await sb.storage.from("expeditions").upload(path,bl,{contentType:"image/png"});if(error)throw error;EXP_URL[path]=URL.createObjectURL(bl);up.exp={...expDe(v),signature:{p:path,le:now}}}
+    else up.remiseSansSignature=true;
+    await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);SIG=null;toast("Remise notée");render()}
+  catch(e){b.disabled=false;b.textContent="Remis à la cliente";toast("La remise n'a pas pu être enregistrée. Réessayez.",5000)}}
+async function remiseAnnuler(v,b){if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Touchez encore pour annuler la remise";return}
+  const exp={...expDe(v)};delete exp.signature;const up={etape:"Préparée",livreLe:null,remiseLe:null,remiseSansSignature:null,exp};
+  try{await db.collection("ventes").doc(v.id).update(up);Object.assign(v,up);toast("Remise annulée");render()}catch(e){toast(dbErr(e))}}
 function pExpedition(id){
   const v=S.ventes.find(x=>x.id===id);if(!v)return pageHead("Expédition")+`<div class="empty">Vente introuvable.</div>`;
+  if(estRetrait(v))return pRemise(v);
   const e=expDe(v),r=venteReste(v),et=etapeVente(v),fait=et==="Expédiée"||et==="Livrée",ro=!(db&&canWrite)||fait;
   const p=prod(v.produitId);const comp=Array.isArray(v.lotItems)&&v.lotItems.length?v.lotItems.map(x=>{const pp=prod(x.produitId);return(x.qte>1?x.qte+" × ":"")+(pp?designation(pp):"")}).join(" + "):"";
   const dh=s=>s?new Date(s).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}):"";
