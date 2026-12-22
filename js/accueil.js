@@ -34,7 +34,7 @@ function vAccueil(){
   const dep=card("",`<span class="dk-l">Dépenses · ${monthName(k)}</span><span class="dk-2"><span><b class="dk-v">${eurC(X.tAbos)}</b><small>Charges fixes</small></span><span><b class="dk-v">${eurC(X.tAchats)}</b><small>Achats de marchandise</small></span></span>${tAv>0?`<span class="dk-f"><span>À venir : <b>${eurC(tAv)}</b>${prochain&&prochain.j?` · ${esc(prochain.a.fournisseur||"")} le ${prochain.j}`:""}</span></span>`:""}`,'data-act="goto" data-tab="frais" data-filter="sorties"');
   /* petit calendrier du mois */
   const [Y,M]=k.split("-").map(Number);const first=new Date(Y,M-1,1),nbj=new Date(Y,M,0).getDate();const dec=(first.getDay()+6)%7;
-  const R=rdvListe().filter(d=>["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvFini(d));
+  const R=rdvListe().filter(d=>["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvHorsCal(d));
   const par={};R.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
   const col=d=>d.avec==="fournisseur"?"var(--fg)":d.avec==="autre"?"#6b625b":"var(--marron)";
   let cells="";for(let i=0;i<dec;i++)cells+=`<span></span>`;
@@ -225,7 +225,7 @@ function vAccueilTel(){
   const k=S.month;const enc=r2(entreesMois(k).filter(x=>x.k==="ventes").reduce((t,x)=>t+x.m,0));
   const att=S.ventes.filter(v=>v.statut==="En attente de paiement"&&!/^\s*\[test\]/i.test(v.client||""));const reste=r2(att.reduce((t,v)=>t+venteReste(v),0));
   const nx=S.ventes.filter(expAFaire).length;const t0=today();const cfg=S.banqueCfg;
-  const rdv=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvFini(d)).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));
+  const rdv=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvHorsCal(d)).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));
   const h=new Date().getHours();const jour=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
   const {dem,dv,J,dRows,jRows}=notifData();const nTot=dem.length+dv.length+J.length;
   const col=d=>d.avec==="fournisseur"?"var(--fg)":d.avec==="autre"?"#6b625b":"var(--marron)";
@@ -240,7 +240,7 @@ function vAccueilTel(){
    ${nTot?"":`<div class="aempty">Rien à traiter. Tout est à jour.</div>`}</section>`}
 /* téléphone : tout ce qui n'est pas dans le menu du bas */
 function pPlus(){const nDv=(S.devis||[]).filter(d=>!["Refusé","Annulé"].includes(d.statut)&&!d.venteId).length;const cfg=S.banqueCfg;
-  const t0=today();const nR=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvFini(d)).length;
+  const t0=today();const nR=rdvListe().filter(d=>d.date===t0&&["Confirmé","À confirmer"].includes(rdvSt(d))&&!rdvHorsCal(d)).length;
   const nP=S.produits.filter(p=>p.statut!=="Archivé"&&n(p.remisePct)>0).length;const nL=lotsDef().length;
   const it=(attrs,t,sub)=>`<button class="row" ${attrs}><span class="t">${t}</span><span class="v">›</span><span class="s">${sub}</span></button>`;
   const g=(t,rows)=>`<div class="grp"><span class="dk-l">${t}</span><div class="list">${rows.join("")}</div></div>`;

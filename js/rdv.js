@@ -19,17 +19,21 @@ function rdvMemePers(a,b){const ea=String(a.email||"").trim().toLowerCase(),eb=S
 function rdvAbsences(x){return rdvListe().filter(r=>rdvCliente(r)&&r.honore===false&&rdvMemePers(r,x)).sort((a,b)=>a.date.localeCompare(b.date))}
 function clientesASurveiller(){const out=[];for(const r of rdvListe().filter(r=>rdvCliente(r)&&r.honore===false)){if(out.some(o=>rdvMemePers(o.d,r)))continue;const X=rdvAbsences(r);if(X.length>=2)out.push({d:X[X.length-1],X})}return out}
 function rdvVente(d){return d.venteId?(S.ventes||[]).find(v=>v.id===d.venteId)||null:null}
-function rdvAMarquer(d){return rdvCliente(d)&&rdvSt(d)==="Confirmé"&&rdvPasse(d)&&d.honore==null}
+/* honoré : ce qui a été noté ; sinon, une fois l'heure passée, une vente liée payée vaut « honoré » */
+function rdvHon(d){if(d.honore!=null)return d.honore;const v=rdvVente(d);return rdvPasse(d)&&v&&v.statut==="Payée"?true:null}
+function rdvAMarquer(d){return rdvCliente(d)&&rdvSt(d)==="Confirmé"&&rdvPasse(d)&&rdvHon(d)==null}
 /* passé, honoré et payé : il sort du calendrier (il reste dans « Passés ») */
-function rdvFini(d){const v=rdvVente(d);return rdvCliente(d)&&rdvPasse(d)&&d.honore===true&&!!v&&v.statut==="Payée"}
+function rdvFini(d){const v=rdvVente(d);return rdvCliente(d)&&rdvPasse(d)&&rdvHon(d)===true&&!!v&&v.statut==="Payée"}
+/* retiré du calendrier : terminé (honoré et payé) ou non honoré ; il reste dans « Passés » */
+function rdvHorsCal(d){return rdvFini(d)||(rdvCliente(d)&&d.honore===false)}
 function rdvAlerte(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);if(!X.length)return"";
   const dates=X.map(r=>dfr(r.date)).join(", ");
   return X.length>=2?`<div class="banner" style="background:var(--bad-bg);color:var(--bad)"><b>Cliente à surveiller</b> : ${X.length} rendez-vous non honorés (${dates}). Pensez à demander un acompte.</div>`:`<div class="banner">Cette cliente n'est pas venue à un rendez-vous (${dates}).</div>`}
 function rdvPuces(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);return(rdvAMarquer(d)?'<span class="chip warn">honoré ?</span>':"")+(d.honore===false?'<span class="chip bad">non honoré</span>':"")+(X.length>=2&&d.honore!==false?'<span class="chip bad">à surveiller</span>':"")}
 function rdvSuivi(d){if(!rdvCliente(d))return"";const ro=!(db&&canWrite);const st=rdvSt(d);let h=rdvAlerte(d);
   if(st==="Confirmé"&&rdvPasse(d)){
-    if(d.honore==null)h+=ro?"":`<div class="field"><span class="lbl">Le rendez-vous a-t-il été honoré ?</span><span class="chips"><button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Oui, elle est venue</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Non, pas venue</button></span></div>`;
-    else if(d.honore===true)h+=`<p><span class="chip ok">honoré</span></p>`;
+    if(rdvHon(d)==null)h+=ro?"":`<div class="field"><span class="lbl">Le rendez-vous a-t-il été honoré ?</span><span class="chips"><button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Oui, elle est venue</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Non, pas venue</button></span></div>`;
+    else if(rdvHon(d)===true)h+=`<p><span class="chip ok">honoré</span></p>`;
     else h+=`<p><span class="chip bad">non honoré</span>${ro?"":` <button type="button" class="linkbtn" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Corriger : elle est venue</button>`}</p>`}
   if(st==="Confirmé"&&d.honore!==false){const v=rdvVente(d);
     h+=v?`<p class="kvline"><span>Vente ${esc(v.numero||"")} · ${v.statut==="Payée"?"payée":"à encaisser"}</span><button type="button" class="btn ghost small" data-act="edit" data-col="ventes" data-id="${esc(v.id)}">Voir la vente</button></p>`
@@ -121,7 +125,7 @@ function openRdvNouveau(d,pre){d=d||null;pre=pre||{};const avec=(d&&d.avec)||pre
 function rdvSemaine(){const off=S.rdvWk||0;const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7)+off*7);
   const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return iso(d)});
-  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvFini(d));const t=today();
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvHorsCal(d));const t=today();
   const lab=x=>new Date(x+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
   return`<div class="wkbar"><button class="btn ghost small" data-act="rdv-wk" data-d="-1">‹ Semaine précédente</button><button class="btn ghost small" data-act="rdv-wk" data-d="0"${off?"":" disabled"}>Cette semaine</button><button class="btn ghost small" data-act="rdv-wk" data-d="1">Semaine suivante ›</button></div>
   ${days.map(d=>{const X=L.filter(x=>x.date===d).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));const w=new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long"});
@@ -211,7 +215,7 @@ function rdvCouleur(d){return d.avec==="fournisseur"?"var(--fg)":d.avec==="autre
 function rdvMoisVue(){
   const k=S.rdvMois||today().slice(0,7);const sel=S.rdvJour&&S.rdvJour.startsWith(k)?S.rdvJour:(today().startsWith(k)?today():k+"-01");
   const [Y,M]=k.split("-").map(Number);const first=new Date(Y,M-1,1),nbj=new Date(Y,M,0).getDate(),dec=(first.getDay()+6)%7;
-  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvFini(d));const par={};L.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvHorsCal(d));const par={};L.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
   Object.values(par).forEach(x=>x.sort((a,b)=>String(a.heure).localeCompare(String(b.heure))));
   let c="";for(let i=0;i<dec;i++)c+=`<span class="ag-v"></span>`;
   for(let j=1;j<=nbj;j++){const iso=k+"-"+String(j).padStart(2,"0");const X=par[iso]||[];

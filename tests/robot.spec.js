@@ -304,6 +304,8 @@ test("rendez-vous non honoré : avertissement, puis cliente à surveiller au 2e"
   await page.locator('#sheet [data-act="rdv-honore"][data-v="0"]').click();
   await expect.poll(() => env.base.demandes.r2.honore).toBe(false);
   expect(msgs[1]).toContain("clientes à surveiller");
+  await ouvrirJour(page);
+  await expect(page.locator('#view [data-act="rdv-edit"][data-id="r2"]')).toHaveCount(0); // non honoré : sorti du calendrier
   await page_(page, "rdv"); await page.evaluate(() => { S.rdvFilter = "surveiller"; render(); });
   await expect(page.locator("#view .cards")).toContainText("Nina Test");
   await page.evaluate(() => openRdvNouveau());
@@ -312,3 +314,11 @@ test("rendez-vous non honoré : avertissement, puis cliente à surveiller au 2e"
   sansErreur(env);
 });
 
+test("rendez-vous passé dont la vente est payée : honoré tout seul et sorti du calendrier", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Paula Test", { venteId: "v1" });
+  const env = await ouvrirApp(page, { base });
+  expect(await page.evaluate(() => { const d = rdvListe()[0]; return [rdvHon(d), rdvAMarquer(d), rdvHorsCal(d)]; })).toEqual([true, false, true]);
+  await ouvrirJour(page);
+  await expect(page.locator('#view [data-act="rdv-edit"][data-id="r1"]')).toHaveCount(0);
+  sansErreur(env);
+});
