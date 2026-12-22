@@ -262,3 +262,53 @@ test("tous les écrans s'ouvrent sans erreur et sans déborder", async ({ page }
   }
   expect(soucis).toEqual([]);
 });
+
+// ---------- rendez-vous ----------
+const hier = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - 864e5));
+const rdv = (nom, extra = {}) => ({ type: "rdv", avec: "cliente", nom, telephone: "06 11 22 33 44", email: nom.split(" ")[0].toLowerCase() + "@example.com", prestation: "Pose simple", duree: 90, date: hier, heure: "10:00", lieu: "salon", rdvStatut: "Confirmé", statut: "Traitée", ...extra });
+const ouvrirJour = (page, id) => page.evaluate(([j, id]) => { closeSheet(true); S.page = "rdv"; S.rdvFilter = "mois"; S.rdvMois = j.slice(0, 7); S.rdvJour = j; render(); }, [hier, id]);
+
+test("rendez-vous passé ouvert depuis le calendrier : honoré, vente créée, il sort du calendrier", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Rita Test");
+  const env = await ouvrirApp(page, { base });
+  await ouvrirJour(page);
+  const ligne = page.locator('#view .ag-j [data-act="rdv-edit"][data-id="r1"]');
+  await expect(ligne).toContainText("honoré ?");
+  await ligne.click();
+  await expect(page.locator("#sheet")).toContainText("Le rendez-vous a-t-il été honoré ?");
+  await page.locator('#sheet [data-act="rdv-vente"]').click();
+  await expect(page.locator("#sheet #client")).toHaveValue("Rita Test");
+  await expect(page.locator("#sheet .psPrix").first()).toHaveValue("35");
+  await payer(page, "Carte bancaire");
+  await enregistrer(page);
+  await expect.poll(() => env.base.demandes.r1.venteId).toBeTruthy();
+  expect(env.base.demandes.r1.honore).toBe(true);
+  expect(env.base.ventes[env.base.demandes.r1.venteId]).toMatchObject({ client: "Rita Test", statut: "Payée" });
+  await ouvrirJour(page);
+  await expect(page.locator('#view [data-act="rdv-edit"][data-id="r1"]')).toHaveCount(0);
+  await page.evaluate(() => { S.rdvFilter = "passes"; render(); });
+  await expect(page.locator("#view")).toContainText("Rita Test");
+  sansErreur(env);
+});
+
+test("rendez-vous non honoré : avertissement, puis cliente à surveiller au 2e", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Nina Test", { date: "2026-11-02" }); base.demandes.r2 = rdv("Nina Test");
+  const env = await ouvrirApp(page, { base });
+  const msgs = []; page.on("dialog", (d) => { msgs.push(d.message()); d.accept(); });
+  await page.evaluate(() => openRdvNouveau(rdvListe().find((x) => x.id === "r1")));
+  await page.locator('#sheet [data-act="rdv-honore"][data-v="0"]').click();
+  await expect.poll(() => env.base.demandes.r1.honore).toBe(false);
+  expect(msgs[0]).toContain("Au 2e rendez-vous non honoré");
+  await page.evaluate(() => openRdvNouveau(rdvListe().find((x) => x.id === "r2")));
+  await expect(page.locator("#sheet")).toContainText("n'est pas venue à un rendez-vous");
+  await page.locator('#sheet [data-act="rdv-honore"][data-v="0"]').click();
+  await expect.poll(() => env.base.demandes.r2.honore).toBe(false);
+  expect(msgs[1]).toContain("clientes à surveiller");
+  await page_(page, "rdv"); await page.evaluate(() => { S.rdvFilter = "surveiller"; render(); });
+  await expect(page.locator("#view .cards")).toContainText("Nina Test");
+  await page.evaluate(() => openRdvNouveau());
+  await page.fill("#rn_nom", "Nina Test");
+  await expect(page.locator("#rn_alerte")).toContainText("Cliente à surveiller");
+  sansErreur(env);
+});
+

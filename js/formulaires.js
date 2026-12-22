@@ -643,7 +643,7 @@ async function save(){
   if((col==="achats"||col==="depenses")&&d.datePaiement)d.echeance=d.echeance||"";
   if(col==="achats"){const pa=prod(d.produitId);if(pa&&pa.statut==="Archivé"){try{await db.collection("produits").doc(pa.id).update({statut:"Actif",modifieLe:new Date().toISOString()})}catch(_){}}}
   if(col==="depenses"&&!orig.ref)d.ref=nextRef("depenses","D-",5);
-  const demId=current.demId,devisId=current.devisId;const body={...orig,...d};delete body.id;
+  const demId=current.demId,devisId=current.devisId,rdvId=current.rdvId;const body={...orig,...d};delete body.id;
   body.excel=orig.excel==="ok"?"modifié":(orig.excel||"nouveau");
   body.modifieLe=new Date().toISOString();if(!orig.id){body.creeLe=body.modifieLe;if(myId)body.par=myId}
   const btns=document.querySelectorAll('[data-act="save"],#form .btn[type="submit"]');btns.forEach(b=>b.disabled=true);
@@ -658,6 +658,7 @@ async function save(){
     const ref=id?db.collection(col).doc(id):col==="codes_promo"?db.collection(col).doc(d.code):db.collection(col).doc();
     await ref.set(body);
     if(demId){try{await db.collection("demandes").doc(demId).update({statut:"Traitée",traiteLe:new Date().toISOString()})}catch(_){}}
+    if(rdvId){try{const r=rdvListe().find(x=>x.id===rdvId);await db.collection("demandes").doc(rdvId).update({venteId:ref.id,...(r&&rdvPasse(r)&&r.honore==null?{honore:true,honoreLe:new Date().toISOString()}:{})})}catch(_){}}
     if(devisId){try{await db.collection("devis").doc(devisId).update({venteId:ref.id})}catch(_){}}
     if(col==="ventes"&&!id&&current&&current.caisse){caisseVider();if(S.page==="vendre"){S.page=null;S.tab="ventes"}}
     if(col==="ventes"&&!id&&current&&current.apres){const m=current.apres;setTimeout(()=>venteApres(ref.id,m),500)}
@@ -871,7 +872,8 @@ document.addEventListener("click",e=>{
   if(a==="rdv-st"){rdvStatut(b);return}
   if(a==="rdv-mail"){rdvMail(b);return}
   if(a==="rdvp-add"){const bx=$("#rdvPrest");if(bx){bx.insertAdjacentHTML("beforeend",rdvPrestLigne({}));const fm=bx.closest("form");if(fm)fm.dataset.dirty="1"}return}
-  if(a==="rdv-vente"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d)openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});return}
+  if(a==="rdv-honore"){rdvHonore(b);return}
+  if(a==="rdv-vente"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d){rdvVersVente(d);return}if(d)openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});return}
   if(a==="page"){if(b.dataset.p==="visuel"||b.dataset.p==="fichePrix")VIS.gal=null;if(b.dataset.f)S.rdvFilter=b.dataset.f;S.page=b.dataset.p||null;if(b.dataset.id)S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="facture"){if(current)closeSheet();S.page="facture";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="avoir"||a==="fancienne"){if(current)closeSheet();S.page=a;S.pageId=b.dataset.id+"|"+b.dataset.k;window.scrollTo(0,0);render();return}

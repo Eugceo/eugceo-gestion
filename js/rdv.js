@@ -12,6 +12,40 @@ function rdvFin(d){const[a,b]=String(d.heure||"0:0").split(":");const m=Number(a
 function rdvPasse(d){return(d.date+" "+rdvFin(d))<(today()+" "+new Date().toTimeString().slice(0,5))}
 function rdvJour(s){return new Date(s+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}
 function rdvDuree(m){m=Number(m)||0;const h=Math.floor(m/60),r=m%60;return h?(h+" h"+(r?" "+String(r).padStart(2,"0"):"")):r+" min"}
+/* suivi après le rendez-vous : honoré ou non, vente liée, clientes qui ne viennent pas */
+function rdvCliente(d){return!d.avec||d.avec==="cliente"}
+function rdvMemePers(a,b){const ea=String(a.email||"").trim().toLowerCase(),eb=String(b.email||"").trim().toLowerCase();if(ea&&ea===eb)return true;
+  const ta=telSimple(a.telephone),tb=telSimple(b.telephone);if(ta&&ta===tb)return true;return!!nomSimple(a.nom)&&nomSimple(a.nom)===nomSimple(b.nom)}
+function rdvAbsences(x){return rdvListe().filter(r=>rdvCliente(r)&&r.honore===false&&rdvMemePers(r,x)).sort((a,b)=>a.date.localeCompare(b.date))}
+function clientesASurveiller(){const out=[];for(const r of rdvListe().filter(r=>rdvCliente(r)&&r.honore===false)){if(out.some(o=>rdvMemePers(o.d,r)))continue;const X=rdvAbsences(r);if(X.length>=2)out.push({d:X[X.length-1],X})}return out}
+function rdvVente(d){return d.venteId?(S.ventes||[]).find(v=>v.id===d.venteId)||null:null}
+function rdvAMarquer(d){return rdvCliente(d)&&rdvSt(d)==="Confirmé"&&rdvPasse(d)&&d.honore==null}
+/* passé, honoré et payé : il sort du calendrier (il reste dans « Passés ») */
+function rdvFini(d){const v=rdvVente(d);return rdvCliente(d)&&rdvPasse(d)&&d.honore===true&&!!v&&v.statut==="Payée"}
+function rdvAlerte(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);if(!X.length)return"";
+  const dates=X.map(r=>dfr(r.date)).join(", ");
+  return X.length>=2?`<div class="banner" style="background:var(--bad-bg);color:var(--bad)"><b>Cliente à surveiller</b> : ${X.length} rendez-vous non honorés (${dates}). Pensez à demander un acompte.</div>`:`<div class="banner">Cette cliente n'est pas venue à un rendez-vous (${dates}).</div>`}
+function rdvPuces(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);return(rdvAMarquer(d)?'<span class="chip warn">honoré ?</span>':"")+(d.honore===false?'<span class="chip bad">non honoré</span>':"")+(X.length>=2&&d.honore!==false?'<span class="chip bad">à surveiller</span>':"")}
+function rdvSuivi(d){if(!rdvCliente(d))return"";const ro=!(db&&canWrite);const st=rdvSt(d);let h=rdvAlerte(d);
+  if(st==="Confirmé"&&rdvPasse(d)){
+    if(d.honore==null)h+=ro?"":`<div class="field"><span class="lbl">Le rendez-vous a-t-il été honoré ?</span><span class="chips"><button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Oui, elle est venue</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Non, pas venue</button></span></div>`;
+    else if(d.honore===true)h+=`<p><span class="chip ok">honoré</span></p>`;
+    else h+=`<p><span class="chip bad">non honoré</span>${ro?"":` <button type="button" class="linkbtn" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Corriger : elle est venue</button>`}</p>`}
+  if(st==="Confirmé"&&d.honore!==false){const v=rdvVente(d);
+    h+=v?`<p class="kvline"><span>Vente ${esc(v.numero||"")} · ${v.statut==="Payée"?"payée":"à encaisser"}</span><button type="button" class="btn ghost small" data-act="edit" data-col="ventes" data-id="${esc(v.id)}">Voir la vente</button></p>`
+      :ro?"":`<button type="button" class="btn" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`}
+  return`<div id="rn_suivi" style="display:flex;flex-direction:column;gap:10px">${h}</div>`}
+async function rdvHonore(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;const oui=b.dataset.v==="1";
+  if(!oui){const deja=rdvAbsences(d).filter(r=>r.id!==d.id).length;
+    if(!confirm(`Noter que ${d.nom||"la cliente"} n'est pas venue au rendez-vous du ${dfr(d.date)} ?\n\n`+(deja>=1?`Ce sera son ${deja+1}e rendez-vous non honoré : elle sera ajoutée aux clientes à surveiller.`:"Au 2e rendez-vous non honoré, elle sera ajoutée aux clientes à surveiller.")))return}
+  b.disabled=true;
+  try{await db.collection("demandes").doc(d.id).update({honore:oui,honoreLe:new Date().toISOString()});d.honore=oui;
+    toast(oui?"Noté : honoré":"Noté : non honoré");const z=$("#rn_suivi");if(z&&current&&current.id===d.id)z.outerHTML=rdvSuivi(d);else render()}
+  catch(e){b.disabled=false;toast(dbErr(e))}}
+function rdvVersVente(d){const C=psCatalogue();const c=C.find(x=>sansAcc(x[0])===sansAcc(d.prestation));
+  openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:rdvPasse(d)?today():d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",
+    prestas:d.prestation?[{nom:c?c[0]:d.prestation,prix:c?c[1]:""}]:[],commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});
+  if(current)current.rdvId=d.id}
 function rdvAConfirmer(){return rdvListe().filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d))}
 function rdvMessage(d,kind){
   const pr=salut(d.nom);const quand=rdvJour(d.date)+" à "+String(d.heure).replace(":"," h ");const adr=(S.rdvPrive||{}).adresse||"";
@@ -24,23 +58,24 @@ function rdvCarte(d){
   const msg=kind?rdvMessage(d,kind):"";
   const prev=kind&&!rdvPasse(d)?`<span class="chips">${tel?`<a class="sitebtn" href="https://wa.me/${esc(tel)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Prévenir par WhatsApp</a>`:""}${d.email&&!ro?`<button type="button" class="sitebtn" data-act="rdv-mail" data-id="${esc(d.id)}" data-k="${kind}">Prévenir par e-mail</button>`:""}${d.prevenue?`<span class="chip ok">e-mail envoyé ${new Date(d.prevenue).toLocaleDateString("fr-FR")}</span>`:""}</span>`:"";
   const chip=st==="Confirmé"?"ok":st==="À confirmer"?"warn":"bad";
-  return`<div class="card"><span class="top"><b>${esc(d.prestation||"Rendez-vous")}</b><span class="chip ${chip}">${esc(st.toLowerCase())}</span></span>
+  return`<div class="card"><span class="top"><b>${esc(d.prestation||"Rendez-vous")}</b><span class="chips"><span class="chip ${chip}">${esc(st.toLowerCase())}</span>${rdvPuces(d)}</span></span>
     <span class="lines"><span style="color:var(--fg);font-size:14.5px;text-transform:capitalize">${esc(rdvJour(d.date))} · ${esc(d.heure)}–${esc(rdvFin(d))}</span>
     <span>${d.lieu==="domicile"?`Chez la cliente : ${esc(d.adresseCliente||"adresse à demander")}${d.kmEstime!=null&&d.kmEstime!==""?` · environ ${esc(d.kmEstime)} km`:""} · frais ${eur(n(d.fraisDeplacement))}`:"À "+esc(rdvCfg().ville)}</span>
     <span><b style="color:var(--fg);font-weight:500">${esc(d.nom||"")}</b>${d.telephone?` · <a href="tel:${esc(String(d.telephone).replace(/[^\d+]/g,""))}">${esc(d.telephone)}</a>`:""}${d.email?" · "+esc(d.email):""}</span>
-    ${d.message?`<span>« ${esc(d.message)} »</span>`:""}</span>
-    ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${st==="Confirmé"?`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`:""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
+    ${d.message?`<span>« ${esc(d.message)} »</span>`:""}</span>${rdvAlerte(d)}
+    ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${rdvAMarquer(d)?`<button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Honoré</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Pas venue</button>`:""}${st==="Confirmé"&&d.honore!==false?(rdvVente(d)?`<button type="button" class="btn ghost small" data-act="edit" data-col="ventes" data-id="${esc(d.venteId)}">Voir la vente</button>`:`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`):""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
     ${prev}</div>`}
 function pRdv(){
   const f=S.rdvFilter||"mois";const L=rdvListe();
-  let X=f==="confirmer"?L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)):f==="avenir"?L.filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)):f==="passes"?L.filter(d=>rdvSt(d)==="Confirmé"&&rdvPasse(d)):L.filter(d=>["Refusé","Annulé"].includes(rdvSt(d))||(rdvSt(d)==="À confirmer"&&rdvPasse(d)));
+  let X=f==="marquer"?L.filter(rdvAMarquer):f==="surveiller"?[]:f==="confirmer"?L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)):f==="avenir"?L.filter(d=>rdvSt(d)==="Confirmé"&&!rdvPasse(d)):f==="passes"?L.filter(d=>rdvSt(d)==="Confirmé"&&rdvPasse(d)):L.filter(d=>["Refusé","Annulé"].includes(rdvSt(d))||(rdvSt(d)==="À confirmer"&&rdvPasse(d)));
   X.sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));if(f==="passes"||f==="autres")X.reverse();
-  const nb=L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)).length;
+  const nb=L.filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d)).length,nm=L.filter(rdvAMarquer).length,SV=clientesASurveiller();
   const cfg=rdvCfg();const ouvert=Object.values(cfg.jours||{}).some(x=>x&&x.length);
   return`${pageHead("Agenda","Touchez un jour pour voir ses rendez-vous ou en ajouter un : cliente, fournisseur ou autre.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
-  ${filterBar("rdvFilter",f,[["mois","Mois"],["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],["autres","Refusés, annulés"]])}
-  ${f==="mois"?rdvMoisVue():f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
+  ${filterBar("rdvFilter",f,[["mois","Mois"],["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],...(nm||f==="marquer"?[["marquer","Honoré ? ("+nm+")"]]:[]),...(SV.length||f==="surveiller"?[["surveiller","À surveiller ("+SV.length+")"]]:[]),["autres","Refusés, annulés"]])}
+  ${nm&&f!=="marquer"?`<div class="banner">${nm} rendez-vous passé${nm>1?"s":""} à marquer : honoré ou non. <button class="linkbtn" data-act="filter" data-name="rdvFilter" data-val="marquer">Voir</button></div>`:""}
+  ${f==="surveiller"?`<p class="note">Clientes avec au moins 2 rendez-vous non honorés. Un avertissement s'affiche aussi sur chacun de leurs rendez-vous.</p><div class="cards">${SV.map(({d,X})=>`<div class="card"><span class="top"><b>${esc(d.nom||"")}</b><span class="chip bad">${X.length} non honorés</span></span><span class="lines"><span>${d.telephone?`<a href="tel:${esc(String(d.telephone).replace(/[^\d+]/g,""))}">${esc(d.telephone)}</a>`:""}${d.email?" · "+esc(d.email):""}</span><span>${X.map(r=>dfr(r.date)+" · "+esc(r.prestation||"")).join("<br>")}</span></span></div>`).join("")||`<div class="empty">Aucune.</div>`}</div>`:f==="mois"?rdvMoisVue():f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
 /* rendez-vous pris par téléphone, WhatsApp ou en direct : confirmé tout de suite, créneau bloqué sur le site */
 /* clientes connues : ventes, ambassadrices et anciens rendez-vous, sans doublon (même e-mail, téléphone ou nom) */
@@ -53,6 +88,7 @@ function clientesConnues(){const L=[];const deja=(nom,tel,em)=>L.find(x=>(em&&x.
 function openRdvNouveau(d,pre){d=d||null;pre=pre||{};const avec=(d&&d.avec)||pre.avec||"cliente";const c=rdvCfg();const P=(c.prestations||[]).filter(x=>x&&x.nom);current={col:"rdvNew",id:d?d.id:null,orig:d};const sh=$("#sheet");const p0=P[0]||{nom:"",duree:60};
   sh.innerHTML=`<div class="sheet-head"><div class="wrap"><button class="linkbtn" data-act="close">Annuler</button><h2>${d?"Modifier le rendez-vous":"Nouveau rendez-vous"}</h2></div></div>
   <div class="wrap"><form class="f" id="form" novalidate>
+   ${d?rdvSuivi(d):`<div id="rn_alerte"></div>`}
    ${(()=>{const PC=clientesConnues();VIS.rnPers=PC;return PC.length&&!d?F("rn_qui","Cliente déjà enregistrée",`<select id="rn_qui"><option value="">Nouvelle cliente (je remplis)</option>${PC.map((x,i)=>`<option value="${i}">${esc(x.nom)}${x.amb?" · ambassadrice":""}${x.tel?" · "+esc(x.tel):""}</option>`).join("")}</select>`,"Choisis-la pour remplir son nom, son téléphone et son e-mail tout seuls."):""})()}
    ${F("rn_nom","Nom de la cliente",inp("rn_nom","",'autocomplete="off" required'))}
    <div class="two">${F("rn_tel","Téléphone",inp("rn_tel","",'type="tel"'))}${F("rn_email","E-mail (facultatif)",inp("rn_email","",'type="email" autocomplete="off"'))}</div>
@@ -79,15 +115,17 @@ function openRdvNouveau(d,pre){d=d||null;pre=pre||{};const avec=(d&&d.avec)||pre
     const ps=$("#rn_prest");const known=[...ps.options].some(o=>o.value&&o.value===d.prestation);ps.value=known?d.prestation:"";$("#rn_autreBox").hidden=known;if(!known)set("rn_autre",d.prestation);
     set("rn_duree",String(n(d.duree)||60));set("rn_date",d.date);set("rn_heure",d.heure);set("rn_lieu",d.lieu==="domicile"?"domicile":"salon");$("#rn_domBox").hidden=d.lieu!=="domicile";
     if(d.lieu==="domicile"){set("rn_adr",d.adresseCliente);set("rn_km",d.kmEstime);set("rn_frais",d.fraisDeplacement)}set("rn_msg",d.message)}
-  else setTimeout(()=>{const e=$("#rn_nom");if(e)e.focus()},50)}
+  else{setTimeout(()=>{const e=$("#rn_nom");if(e)e.focus()},50);
+    const maj=()=>{const z=$("#rn_alerte");if(!z||avec!=="cliente")return;const x={nom:($("#rn_nom")||{}).value,telephone:($("#rn_tel")||{}).value,email:($("#rn_email")||{}).value};z.innerHTML=nomSimple(x.nom).length>=2||telSimple(x.telephone)||x.email?rdvAlerte(x):""};
+    $("#form").addEventListener("input",maj);$("#form").addEventListener("change",()=>setTimeout(maj,0))}}
 function rdvSemaine(){const off=S.rdvWk||0;const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7)+off*7);
   const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return iso(d)});
-  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d)));const t=today();
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvFini(d));const t=today();
   const lab=x=>new Date(x+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
   return`<div class="wkbar"><button class="btn ghost small" data-act="rdv-wk" data-d="-1">‹ Semaine précédente</button><button class="btn ghost small" data-act="rdv-wk" data-d="0"${off?"":" disabled"}>Cette semaine</button><button class="btn ghost small" data-act="rdv-wk" data-d="1">Semaine suivante ›</button></div>
   ${days.map(d=>{const X=L.filter(x=>x.date===d).sort((a,b)=>String(a.heure).localeCompare(String(b.heure)));const w=new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long"});
-    return`<div class="wday${d===t?" today":""}"><div class="wdn"><b>${w.charAt(0).toUpperCase()+w.slice(1)}</b><small>${lab(d)}${d===t?" · aujourd'hui":""}</small></div><div>${X.map(x=>`<button class="wslot" data-act="${rdvSt(x)==="À confirmer"?"filter\" data-name=\"rdvFilter\" data-val=\"confirmer":"rdv-edit"}" data-id="${esc(x.id)}"><span class="atime">${esc(x.heure||"")}</span><span class="at"><b>${esc(x.nom||"")} — ${esc(x.prestation||"")}</b><small>jusqu'à ${esc(rdvFin(x))} · ${x.lieu==="domicile"?"chez la cliente":"à "+esc(rdvCfg().ville||"")}</small></span>${rdvSt(x)==="À confirmer"?'<span class="chip warn">à confirmer</span>':""}</button>`).join("")||`<div class="wfree">Libre${d>=t&&db&&canWrite?` <button class="alnk" data-act="rdv-new">+ Ajouter</button>`:""}</div>`}</div></div>`}).join("")}`}
+    return`<div class="wday${d===t?" today":""}"><div class="wdn"><b>${w.charAt(0).toUpperCase()+w.slice(1)}</b><small>${lab(d)}${d===t?" · aujourd'hui":""}</small></div><div>${X.map(x=>`<button class="wslot" data-act="${rdvSt(x)==="À confirmer"?"filter\" data-name=\"rdvFilter\" data-val=\"confirmer":"rdv-edit"}" data-id="${esc(x.id)}"><span class="atime">${esc(x.heure||"")}</span><span class="at"><b>${esc(x.nom||"")} — ${esc(x.prestation||"")}</b><small>jusqu'à ${esc(rdvFin(x))} · ${x.lieu==="domicile"?"chez la cliente":"à "+esc(rdvCfg().ville||"")}</small></span>${rdvSt(x)==="À confirmer"?'<span class="chip warn">à confirmer</span>':""}${rdvPuces(x)}</button>`).join("")||`<div class="wfree">Libre${d>=t&&db&&canWrite?` <button class="alnk" data-act="rdv-new">+ Ajouter</button>`:""}</div>`}</div></div>`}).join("")}`}
 function rdvChevauche(date,heure,duree,sauf){const deb=h=>{const[a,b]=String(h).split(":");return Number(a)*60+Number(b||0)};const d0=deb(heure),d1=d0+duree;
   return rdvListe().find(x=>x.id!==sauf&&x.date===date&&["À confirmer","Confirmé"].includes(rdvSt(x))&&deb(x.heure)<d1&&d0<deb(x.heure)+(Number(x.duree)||60))}
 async function saveRdvNouveau(){const v=id=>String(($("#"+id)||{}).value||"").trim();const eb=$("#formErr");const err=t=>{eb.textContent=t;eb.hidden=false};
@@ -173,7 +211,7 @@ function rdvCouleur(d){return d.avec==="fournisseur"?"var(--fg)":d.avec==="autre
 function rdvMoisVue(){
   const k=S.rdvMois||today().slice(0,7);const sel=S.rdvJour&&S.rdvJour.startsWith(k)?S.rdvJour:(today().startsWith(k)?today():k+"-01");
   const [Y,M]=k.split("-").map(Number);const first=new Date(Y,M-1,1),nbj=new Date(Y,M,0).getDate(),dec=(first.getDay()+6)%7;
-  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d)));const par={};L.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
+  const L=rdvListe().filter(d=>["À confirmer","Confirmé"].includes(rdvSt(d))&&!rdvFini(d));const par={};L.forEach(d=>{(par[d.date]=par[d.date]||[]).push(d)});
   Object.values(par).forEach(x=>x.sort((a,b)=>String(a.heure).localeCompare(String(b.heure))));
   let c="";for(let i=0;i<dec;i++)c+=`<span class="ag-v"></span>`;
   for(let j=1;j<=nbj;j++){const iso=k+"-"+String(j).padStart(2,"0");const X=par[iso]||[];
@@ -184,6 +222,6 @@ function rdvMoisVue(){
   return`<div class="ag-bar"><button type="button" class="iconbtn" data-act="agenda-mois" data-d="-1" aria-label="Mois précédent">‹</button><strong>${esc(monthName(k))}</strong><button type="button" class="iconbtn" data-act="agenda-mois" data-d="1" aria-label="Mois suivant">›</button>${k!==today().slice(0,7)?`<button type="button" class="alnk" data-act="agenda-mois" data-d="0">Aujourd'hui</button>`:""}<span class="mc-leg" style="margin:0 0 0 auto"><span><em style="background:var(--marron)"></em>Cliente</span><span><em style="background:var(--fg)"></em>Fournisseur</span><span><em style="background:#6b625b"></em>Autre</span></span></div>
   <div class="ag"><div class="ag-g">${["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"].map(x=>`<span class="ag-h">${x}</span>`).join("")}${c}</div>
   <aside class="dk ag-j"><span class="dk-l">${esc(jl.charAt(0).toUpperCase()+jl.slice(1))}</span>
-   <div class="nlist">${J.map(d=>`<button type="button" class="arow" data-act="rdv-edit" data-id="${esc(d.id)}"><span class="dk-bar" style="background:${rdvCouleur(d)}"></span><span class="at"><b>${esc(d.heure||"")}${d.duree?" – "+esc(rdvFin(d)):""} · ${esc(d.prestation||"Rendez-vous")}</b><small>${esc(d.nom||"")}${rdvSt(d)==="À confirmer"?" · à confirmer":""}${d.lieu==="domicile"?" · chez la cliente":""}</small></span></button>`).join("")||`<div class="empty" style="padding:12px 0">Aucun rendez-vous ce jour-là.</div>`}</div>
+   <div class="nlist">${J.map(d=>`<button type="button" class="arow" data-act="rdv-edit" data-id="${esc(d.id)}"><span class="dk-bar" style="background:${rdvCouleur(d)}"></span><span class="at"><b>${esc(d.heure||"")}${d.duree?" – "+esc(rdvFin(d)):""} · ${esc(d.prestation||"Rendez-vous")}</b><small>${esc(d.nom||"")}${rdvSt(d)==="À confirmer"?" · à confirmer":""}${d.lieu==="domicile"?" · chez la cliente":""}</small></span>${rdvPuces(d)}</button>`).join("")||`<div class="empty" style="padding:12px 0">Aucun rendez-vous ce jour-là.</div>`}</div>
    ${ro?"":`<p class="dk-l" style="margin-top:14px">Ajouter un rendez-vous</p><div class="ag-avec"><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="cliente" data-d="${sel}"><em style="background:var(--marron)"></em>Cliente</button><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="fournisseur" data-d="${sel}"><em style="background:var(--fg)"></em>Fournisseur</button><button type="button" class="btn ghost small" data-act="rdv-new-avec" data-avec="autre" data-d="${sel}"><em style="background:#6b625b"></em>Autre</button></div>`}
   </aside></div>`}
