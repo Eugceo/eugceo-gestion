@@ -322,3 +322,59 @@ test("rendez-vous passé dont la vente est payée : honoré tout seul et sorti d
   await expect(page.locator('#view [data-act="rdv-edit"][data-id="r1"]')).toHaveCount(0);
   sansErreur(env);
 });
+
+// ---------- acompte des rendez-vous ----------
+const dans = (h) => { const d = new Date(Date.now() + h * 3600e3); const j = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d); return { date: j, heure: "10:00" }; };
+const acompte = { acomptePaye: { montant: 14, le: new Date().toISOString(), paiementId: "qonto_x" }, origine: "site" };
+
+test("acompte : déduit de la vente créée depuis le rendez-vous", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Alba Test", acompte);
+  const env = await ouvrirApp(page, { base });
+  await page.evaluate(() => openRdvNouveau(rdvListe()[0]));
+  await expect(page.locator("#sheet")).toContainText("acompte payé 14,00");
+  await page.locator('#sheet [data-act="rdv-vente"]').click();
+  await expect(page.locator("#sheet #payBox")).toHaveCount(0);
+  await enregistrer(page);
+  await expect.poll(() => env.base.demandes.r1.venteId).toBeTruthy();
+  const v = env.base.ventes[env.base.demandes.r1.venteId];
+  expect(v).toMatchObject({ statut: "En attente de paiement", avanceType: "Acompte", avanceMontant: 14 });
+  expect(await page.evaluate((id) => venteReste(S.ventes.find((x) => x.id === id)), env.base.demandes.r1.venteId)).toBe(21);
+  sansErreur(env);
+});
+
+test("acompte : annulation par la cliente, gardé à moins de 48 h, remboursé au-delà", async ({ page }) => {
+  const base = donnees();
+  base.demandes.tard = rdv("Tara Test", { ...acompte, ...dans(30) });
+  base.demandes.tot = rdv("Tina Test", { ...acompte, ...dans(24 * 5) });
+  const env = await ouvrirApp(page, { base });
+  page.on("dialog", (d) => d.accept());
+  await page_(page, "rdv"); await page.evaluate(() => { S.rdvFilter = "avenir"; render(); });
+  for (const id of ["tard", "tot"]) {
+    await page.evaluate(() => { S.rdvFilter = "avenir"; render(); });
+    await page.locator(`#view [data-act="rdv-st"][data-id="${id}"][data-par="cliente"]`).click();
+    await expect.poll(() => env.base.demandes[id].rdvStatut).toBe("Annulé");
+  }
+  await expect.poll(() => [env.base.demandes.tard.rdvStatut, env.base.demandes.tot.rdvStatut]).toEqual(["Annulé", "Annulé"]);
+  await expect.poll(() => page.evaluate(() => rdvListe().map((d) => [d.id, rdvAcompteEtat(d).etat]).sort())).toEqual([["tard", "garde"], ["tot", "rembourser"]]);
+  await page.evaluate(() => { S.rdvFilter = "autres"; render(); });
+  await expect(page.locator("#view")).toContainText("1 acompte à rembourser");
+  await page.locator('#view [data-act="rdv-rembourse"][data-id="tot"]').click();
+  await expect.poll(() => env.base.demandes.tot.rembourseLe).toBeTruthy();
+  await page.locator('#view [data-act="rdv-garde-vente"][data-id="tard"]').click();
+  await enregistrer(page);
+  await expect.poll(() => env.base.demandes.tard.venteId).toBeTruthy();
+  expect(env.base.ventes[env.base.demandes.tard.venteId]).toMatchObject({ statut: "Payée", client: "Tara Test" });
+  sansErreur(env);
+});
+
+test("acompte : rendez-vous refusé par nous, acompte à rembourser", async ({ page }) => {
+  const base = donnees(); base.demandes.r1 = rdv("Rosa Test", { ...acompte, ...dans(24 * 3), rdvStatut: "À confirmer" });
+  const env = await ouvrirApp(page, { base });
+  page.on("dialog", (d) => d.accept());
+  await page_(page, "rdv"); await page.evaluate(() => { S.rdvFilter = "confirmer"; render(); });
+  await page.locator('#view [data-act="rdv-st"][data-id="r1"][data-st="Refusé"]').click();
+  await expect.poll(() => env.base.demandes.r1.rdvStatut).toBe("Refusé");
+  await expect.poll(() => page.evaluate(() => rdvAcompteEtat(rdvListe()[0]).etat)).toBe("rembourser");
+  sansErreur(env);
+});
+

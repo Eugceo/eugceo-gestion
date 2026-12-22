@@ -30,7 +30,7 @@ function rdvAlerte(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);if(!X.le
   const dates=X.map(r=>dfr(r.date)).join(", ");
   return X.length>=2?`<div class="banner" style="background:var(--bad-bg);color:var(--bad)"><b>Cliente à surveiller</b> : ${X.length} rendez-vous non honorés (${dates}). Pensez à demander un acompte.</div>`:`<div class="banner">Cette cliente n'est pas venue à un rendez-vous (${dates}).</div>`}
 function rdvPuces(d){if(!rdvCliente(d))return"";const X=rdvAbsences(d);return(rdvAMarquer(d)?'<span class="chip warn">honoré ?</span>':"")+(d.honore===false?'<span class="chip bad">non honoré</span>':"")+(X.length>=2&&d.honore!==false?'<span class="chip bad">à surveiller</span>':"")}
-function rdvSuivi(d){if(!rdvCliente(d))return"";const ro=!(db&&canWrite);const st=rdvSt(d);let h=rdvAlerte(d);
+function rdvSuivi(d){if(!rdvCliente(d))return"";const ro=!(db&&canWrite);const st=rdvSt(d);let h=rdvAlerte(d)+rdvAcompteHtml(d);
   if(st==="Confirmé"&&rdvPasse(d)){
     if(rdvHon(d)==null)h+=ro?"":`<div class="field"><span class="lbl">Le rendez-vous a-t-il été honoré ?</span><span class="chips"><button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Oui, elle est venue</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Non, pas venue</button></span></div>`;
     else if(rdvHon(d)===true)h+=`<p><span class="chip ok">honoré</span></p>`;
@@ -48,7 +48,31 @@ async function rdvHonore(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!
   catch(e){b.disabled=false;toast(dbErr(e))}}
 function rdvVersVente(d){const C=psCatalogue();const c=C.find(x=>sansAcc(x[0])===sansAcc(d.prestation));
   openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:rdvPasse(d)?today():d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",
-    prestas:d.prestation?[{nom:c?c[0]:d.prestation,prix:c?c[1]:""}]:[],commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});
+    prestas:d.prestation?[{nom:c?c[0]:d.prestation,prix:c?c[1]:""}]:[],commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")+(d.acomptePaye?" · acompte payé en ligne":""),
+    ...(d.acomptePaye&&n(d.acomptePaye.montant)>0?{statut:"En attente de paiement",avanceType:"Acompte",avanceMontant:n(d.acomptePaye.montant),avanceDate:String(d.acomptePaye.le||"").slice(0,10),paiement:"Carte bancaire"}:{})});
+  if(current)current.rdvId=d.id}
+/* acompte payé à la réservation : déduit, gardé ou à rembourser selon ce qui s'est passé */
+function rdvDebut(d){return new Date(d.date+"T"+(d.heure||"00:00")+":00").getTime()}
+function rdvAcompteEtat(d){const a=d.acomptePaye;if(!a||!(n(a.montant)>0))return null;const m=n(a.montant),st=rdvSt(d);
+  if(d.rembourseLe)return{etat:"rembourse",m};
+  if(st==="Refusé")return{etat:"rembourser",m,pourquoi:"rendez-vous refusé"};
+  if(st==="Annulé"){if(d.annulePar==="eugceo")return{etat:"rembourser",m,pourquoi:"annulé par EUGCEO"};
+    const avance=d.annuleLe?rdvDebut(d)-Date.parse(d.annuleLe):0;
+    return avance>=48*3600e3?{etat:"rembourser",m,pourquoi:"annulé par la cliente au moins 48 h avant"}:{etat:"garde",m,pourquoi:"annulé par la cliente moins de 48 h avant"}}
+  if(d.honore===false)return{etat:"garde",m,pourquoi:"rendez-vous non honoré"};
+  return{etat:"deduire",m}}
+function rdvARembourser(){return rdvListe().filter(d=>(rdvAcompteEtat(d)||{}).etat==="rembourser")}
+function rdvAcompteHtml(d){const e=rdvAcompteEtat(d);if(!e)return"";const ro=!(db&&canWrite);const le=d.acomptePaye.le?" le "+new Date(d.acomptePaye.le).toLocaleDateString("fr-FR"):"";
+  if(e.etat==="deduire")return`<p><span class="chip ok">acompte payé ${eur(e.m)}${esc(le)}</span> <small class="note">déduit de la vente</small></p>`;
+  if(e.etat==="rembourse")return`<p><span class="chip">acompte de ${eur(e.m)} remboursé le ${esc(new Date(d.rembourseLe).toLocaleDateString("fr-FR"))}</span></p>`;
+  if(e.etat==="rembourser")return`<div class="banner"><b>Acompte à rembourser : ${eur(e.m)}</b> (${esc(e.pourquoi)}). Faites le remboursement dans Qonto, puis notez-le ici.${ro?"":` <button type="button" class="linkbtn" data-act="rdv-rembourse" data-id="${esc(d.id)}">Remboursement fait</button>`}</div>`;
+  return`<p><span class="chip">acompte gardé : ${eur(e.m)}</span> <small class="note">${esc(e.pourquoi)}</small>${!ro&&!d.venteId?` <button type="button" class="linkbtn" data-act="rdv-garde-vente" data-id="${esc(d.id)}">Enregistrer en vente</button>`:d.venteId?` <small class="note">enregistré en vente</small>`:""}</p>`}
+async function rdvRembourse(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;
+  if(!confirm(`Confirmer que l'acompte de ${eur(n(d.acomptePaye.montant))} a bien été remboursé à ${d.nom||"la cliente"} dans Qonto ?`))return;
+  b.disabled=true;try{await db.collection("demandes").doc(d.id).update({rembourseLe:new Date().toISOString()});d.rembourseLe=new Date().toISOString();toast("Remboursement noté");render()}catch(e){b.disabled=false;toast(dbErr(e))}}
+function rdvGardeVente(d){const a=d.acomptePaye;const le=String(a.le||"").slice(0,10)||today();
+  openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:le,prestas:[{nom:"Acompte conservé · rendez-vous du "+dfr(d.date),prix:n(a.montant)}],
+    statut:"Payée",paiement:"Carte bancaire",dateEncaissement:le,avanceType:"Aucune",commentaire:"Acompte gardé ("+(rdvAcompteEtat(d)||{}).pourquoi+")"});
   if(current)current.rdvId=d.id}
 function rdvAConfirmer(){return rdvListe().filter(d=>rdvSt(d)==="À confirmer"&&!rdvPasse(d))}
 function rdvMessage(d,kind){
@@ -66,8 +90,8 @@ function rdvCarte(d){
     <span class="lines"><span style="color:var(--fg);font-size:14.5px;text-transform:capitalize">${esc(rdvJour(d.date))} · ${esc(d.heure)}–${esc(rdvFin(d))}</span>
     <span>${d.lieu==="domicile"?`Chez la cliente : ${esc(d.adresseCliente||"adresse à demander")}${d.kmEstime!=null&&d.kmEstime!==""?` · environ ${esc(d.kmEstime)} km`:""} · frais ${eur(n(d.fraisDeplacement))}`:"À "+esc(rdvCfg().ville)}</span>
     <span><b style="color:var(--fg);font-weight:500">${esc(d.nom||"")}</b>${d.telephone?` · <a href="tel:${esc(String(d.telephone).replace(/[^\d+]/g,""))}">${esc(d.telephone)}</a>`:""}${d.email?" · "+esc(d.email):""}</span>
-    ${d.message?`<span>« ${esc(d.message)} »</span>`:""}</span>${rdvAlerte(d)}
-    ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`:""}${rdvAMarquer(d)?`<button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Honoré</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Pas venue</button>`:""}${st==="Confirmé"&&d.honore!==false?(rdvVente(d)?`<button type="button" class="btn ghost small" data-act="edit" data-col="ventes" data-id="${esc(d.venteId)}">Voir la vente</button>`:`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`):""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
+    ${d.message?`<span>« ${esc(d.message)} »</span>`:""}</span>${rdvAlerte(d)}${d.conflit?`<div class="banner" style="background:var(--bad-bg);color:var(--bad)">Acompte payé après les 30 minutes : ce créneau a été pris entre-temps. Proposez un autre horaire, ou refusez (l'acompte sera à rembourser).</div>`:""}${rdvAcompteHtml(d)}
+    ${ro?"":`<span class="chips">${st==="À confirmer"?`<button type="button" class="btn small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Confirmé">Confirmer</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Refusé">Refuser</button>`:""}${st==="Confirmé"&&!rdvPasse(d)?(d.acomptePaye?`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé" data-par="cliente">Annulé par la cliente</button><button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé" data-par="eugceo">Annulé par nous</button>`:`<button type="button" class="btn ghost small" data-act="rdv-st" data-id="${esc(d.id)}" data-st="Annulé">Annuler</button>`):""}${rdvAMarquer(d)?`<button type="button" class="btn small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="1">Honoré</button><button type="button" class="btn ghost small" data-act="rdv-honore" data-id="${esc(d.id)}" data-v="0">Pas venue</button>`:""}${st==="Confirmé"&&d.honore!==false?(rdvVente(d)?`<button type="button" class="btn ghost small" data-act="edit" data-col="ventes" data-id="${esc(d.venteId)}">Voir la vente</button>`:`<button type="button" class="btn ghost small" data-act="rdv-vente" data-id="${esc(d.id)}">Créer la vente</button>`):""}${st!=="À confirmer"&&!rdvPasse(d)?`<button type="button" class="linkbtn" data-act="rdv-st" data-id="${esc(d.id)}" data-st="À confirmer">Remettre à confirmer</button>`:""}<button type="button" class="linkbtn" data-act="rdv-edit" data-id="${esc(d.id)}">Modifier</button><button type="button" class="linkbtn" data-act="rdv-del" data-id="${esc(d.id)}">Supprimer</button></span>`}
     ${prev}</div>`}
 function pRdv(){
   const f=S.rdvFilter||"mois";const L=rdvListe();
@@ -78,6 +102,7 @@ function pRdv(){
   return`${pageHead("Agenda","Touchez un jour pour voir ses rendez-vous ou en ajouter un : cliente, fournisseur ou autre.")}
   ${ouvert?"":`<div class="banner">Aucun horaire n'est ouvert : le site affiche encore l'ancien formulaire. <button class="linkbtn" data-act="page" data-p="rdvreglages">Régler les jours et les heures</button></div>`}
   ${filterBar("rdvFilter",f,[["mois","Mois"],["semaine","Semaine"],["confirmer","À confirmer"+(nb?" ("+nb+")":"")],["avenir","À venir"],["passes","Passés"],...(nm||f==="marquer"?[["marquer","Honoré ? ("+nm+")"]]:[]),...(SV.length||f==="surveiller"?[["surveiller","À surveiller ("+SV.length+")"]]:[]),["autres","Refusés, annulés"]])}
+  ${(()=>{const R=rdvARembourser();return R.length?`<div class="banner"><b>${R.length} acompte${R.length>1?"s":""} à rembourser</b> : ${R.map(d=>esc(d.nom||"")+" "+eur(n(d.acomptePaye.montant))).join(", ")}. <button class="linkbtn" data-act="filter" data-name="rdvFilter" data-val="autres">Voir</button></div>`:""})()}
   ${nm&&f!=="marquer"?`<div class="banner">${nm} rendez-vous passé${nm>1?"s":""} à marquer : honoré ou non. <button class="linkbtn" data-act="filter" data-name="rdvFilter" data-val="marquer">Voir</button></div>`:""}
   ${f==="surveiller"?`<p class="note">Clientes avec au moins 2 rendez-vous non honorés. Un avertissement s'affiche aussi sur chacun de leurs rendez-vous.</p><div class="cards">${SV.map(({d,X})=>`<div class="card"><span class="top"><b>${esc(d.nom||"")}</b><span class="chip bad">${X.length} non honorés</span></span><span class="lines"><span>${d.telephone?`<a href="tel:${esc(String(d.telephone).replace(/[^\d+]/g,""))}">${esc(d.telephone)}</a>`:""}${d.email?" · "+esc(d.email):""}</span><span>${X.map(r=>dfr(r.date)+" · "+esc(r.prestation||"")).join("<br>")}</span></span></div>`).join("")||`<div class="empty">Aucune.</div>`}</div>`:f==="mois"?rdvMoisVue():f==="semaine"?rdvSemaine():`<div class="cards">${X.map(rdvCarte).join("")||`<div class="empty">Rien ici.</div>`}</div>`}
   ${moreLinks([['data-act="page" data-p="rdvreglages"',"Jours, heures et prestations"]])}`}
@@ -150,8 +175,11 @@ async function saveRdvNouveau(){const v=id=>String(($("#"+id)||{}).value||"").tr
       await db.collection("demandes").doc(current.id).update(patch);closeSheet();toast("Rendez-vous modifié");render()}
     else{await db.collection("demandes").doc().set(data);closeSheet();S.rdvFilter="avenir";toast("Rendez-vous enregistré");render()}}
   catch(e){if(bt)bt.disabled=false;err(dbErr(e))}}
-async function rdvStatut(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;const st=b.dataset.st;b.disabled=true;
-  try{await db.collection("demandes").doc(d.id).update({rdvStatut:st,statut:st==="À confirmer"?"Nouvelle":"Traitée",traiteLe:new Date().toISOString(),prevenue:null});
+async function rdvStatut(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d)return;const st=b.dataset.st;
+  if(d.acomptePaye&&(st==="Refusé"||b.dataset.par==="eugceo")&&!confirm(`L'acompte de ${eur(n(d.acomptePaye.montant))} sera à rembourser à ${d.nom||"la cliente"}. Continuer ?`))return;
+  if(d.acomptePaye&&b.dataset.par==="cliente"){const tard=rdvDebut(d)-Date.now()<48*3600e3;if(!confirm(tard?`Annulation moins de 48 h avant : l'acompte de ${eur(n(d.acomptePaye.montant))} est gardé. Continuer ?`:`Annulation au moins 48 h avant : l'acompte de ${eur(n(d.acomptePaye.montant))} sera à rembourser. Continuer ?`))return}
+  b.disabled=true;const now=new Date().toISOString();
+  try{await db.collection("demandes").doc(d.id).update({rdvStatut:st,statut:st==="À confirmer"?"Nouvelle":"Traitée",traiteLe:now,prevenue:null,...(st==="Annulé"||st==="Refusé"?{annuleLe:now,annulePar:st==="Refusé"?"eugceo":(b.dataset.par||"")}:{annuleLe:null,annulePar:null})});
     toast(st==="Confirmé"?"Confirmé : préviens la cliente":st==="Refusé"?"Refusé : préviens la cliente":st==="Annulé"?"Annulé : préviens la cliente":"Remis à confirmer");
     if(st==="Confirmé")S.rdvFilter="avenir";if(st==="Refusé"||st==="Annulé")S.rdvFilter="autres";render()}catch(e){b.disabled=false;toast(dbErr(e))}}
 async function rdvMail(b){const d=rdvListe().find(x=>x.id===b.dataset.id);if(!d||!d.email)return;const k=b.dataset.k;b.disabled=true;

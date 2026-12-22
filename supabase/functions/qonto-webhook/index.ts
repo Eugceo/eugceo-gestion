@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { qontoAuth } from "./qonto-auth.ts";
 
 const num = (v: unknown) => {
   const x = Number(String(v ?? "").replace(",", "."));
@@ -73,33 +74,6 @@ const devisTotalD = (D: any) => r2((Array.isArray(D.lignes) ? D.lignes : []).red
 const devisPayeD = (D: any) => Array.isArray(D.paiementsRecus) ? r2(D.paiementsRecus.reduce((t: number, x: any) => t + num(x.montant), 0)) : D.acomptePaye ? num(D.acomptePaye.montant) : 0;
 
 // --- connexion Qonto : OAuth (prioritaire) ou ancienne clé API, renvoie l'en-tête Authorization ---
-async function qontoAuth(admin: any, avance = 60000): Promise<{ h: string; oauth: boolean } | null> {
-  const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
-  const d: any = data?.data;
-  if (d?.access_token || d?.refresh_token) {
-    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > avance) return { h: `Bearer ${d.access_token}`, oauth: true };
-    if (d.refresh_token) {
-      const r = await fetch("https://oauth.qonto.com/oauth2/token", {
-        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: d.refresh_token, client_id: (Deno.env.get("QONTO_CLIENT_ID") || "").trim(), client_secret: (Deno.env.get("QONTO_CLIENT_SECRET") || "").trim() }),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        const nd = { ...d, access_token: j.access_token, refresh_token: j.refresh_token || d.refresh_token, expires_at: new Date(Date.now() + (j.expires_in || 3600) * 1000).toISOString(), majLe: new Date().toISOString() };
-        await admin.from("integrations").upsert({ id: "qonto", data: nd, updated_at: new Date().toISOString() });
-        return { h: `Bearer ${j.access_token}`, oauth: true };
-      }
-      console.error("refresh", r.status, (await r.text()).slice(0, 200));
-      // une autre fonction a pu renouveler l'accès au même moment : on relit
-      const { data: re } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
-      const n: any = re?.data;
-      if (n?.access_token && n.access_token !== d.access_token) return { h: `Bearer ${n.access_token}`, oauth: true };
-    }
-  }
-  const login = (Deno.env.get("QONTO_LOGIN") || "").trim(), secret = (Deno.env.get("QONTO_SECRET_KEY") || "").trim();
-  if (login && secret) return { h: `${login}:${secret}`, oauth: false };
-  return null;
-}
 
 // Reçoit les notifications Qonto (liens de paiement). Signature vérifiée avec le secret de l'abonnement.
 async function hmacHex2(secret: string, msg: string) {
@@ -199,6 +173,7 @@ async function traiter(admin: any, linkId: string) {
     if (["expired", "canceled"].includes(pl.status) && ["en_attente", "en_cours"].includes(P.statut)) {
       await admin.from("paiements").update({ data: { ...P, statut: pl.status === "expired" ? "expiré" : "annulé" }, updated_at: now0 }).eq("id", paiementId);
       if (P.type === "commande") await admin.from("reservations").update({ statut: "expiree" }).eq("session_id", paiementId).eq("statut", "active");
+      if (P.type === "rdv") await rdvExpire(admin, P);
       if (P.statut === "en_cours") await marquerCible(admin, P, null);
     }
     return;
@@ -214,6 +189,7 @@ async function traiter(admin: any, linkId: string) {
   const now = new Date().toISOString(), d0 = today();
   const prenom = salut(P.client?.nom || "");
   if (P.type === "commande") { await commande(admin, P, paiementId, num(pl.amount?.value) || num(P.total)); return; }
+  if (P.type === "rdv") { await rdvAcompte(admin, P, paiementId, num(pl.amount?.value) || num(P.total)); return; }
   if (P.type === "devis") {
     const { data: dv } = await admin.from("devis").select("id,data").eq("id", P.devisId).maybeSingle();
     let payeAvant = 0, totalD = 0, token = "";
@@ -289,6 +265,35 @@ La Maison EUGCEO`,
   }
 }
 
+// ---- rendez-vous réservé sur le site : acompte reçu ----
+const jourRdv = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const minRdv = (h: string) => { const [a, b] = String(h || "0:0").split(":"); return Number(a) * 60 + Number(b || 0); };
+async function rdvAcompte(admin: any, P: any, pid: string, recu: number) {
+  const { data: r } = await admin.from("demandes").select("id,data").eq("id", P.rdvId).maybeSingle();
+  if (!r) return;
+  const D: any = r.data;
+  if (D.acomptePaye) return;
+  const now = new Date().toISOString();
+  // payé après les 30 minutes : le créneau a pu être pris entre-temps
+  const { data: memeJour } = await admin.from("demandes").select("id,data").eq("data->>type", "rdv").eq("data->>date", D.date);
+  const t = minRdv(D.heure), fin = t + (num(D.duree) || 60);
+  const conflit = (memeJour || []).some((o: any) => o.id !== r.id && ["À confirmer", "Confirmé"].includes(o.data?.rdvStatut || "À confirmer") &&
+    minRdv(o.data.heure) < fin && t < minRdv(o.data.heure) + (num(o.data.duree) || 60));
+  await admin.from("demandes").update({ data: { ...D, rdvStatut: "À confirmer", statut: "Nouvelle", expireLe: null,
+    acomptePaye: { montant: recu, le: now, paiementId: pid }, ...(conflit ? { conflit: true } : {}) }, updated_at: now }).eq("id", r.id);
+  await admin.from("demandes").insert({ id: crypto.randomUUID(), data: { type: "paiement", nom: D.nom || "Cliente", email: D.email || "", telephone: D.telephone || "", statut: "Nouvelle", envoyeLe: now,
+    paiementId: pid, montant: recu, rdvId: r.id, alerte: conflit,
+    message: `Acompte de ${eur(recu)} reçu : rendez-vous de ${D.nom || "la cliente"}, ${D.prestation || ""}, ${jourRdv(D.date)} à ${D.heure}. À confirmer dans l'Agenda.` +
+      (conflit ? " Attention : le paiement est arrivé après les 30 minutes et ce créneau a été pris entre-temps. Proposez un autre horaire, ou remboursez l'acompte." : "") } });
+  try { await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notifier-rdv`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }); } catch (_) { /* facultatif */ }
+  await mail(D.email || "", "EUGCEO · Acompte reçu pour votre rendez-vous",
+    `Bonjour ${salut(D.nom || "")},\n\nNous avons bien reçu votre acompte de ${eur(recu)} pour votre rendez-vous : ${D.prestation || ""}, ${jourRdv(D.date)} à ${String(D.heure).replace(":", " h ")}.\n\nNous vous confirmons ce rendez-vous très vite, par WhatsApp ou par e-mail${D.lieu === "domicile" ? "" : ", avec l'adresse exacte"}. L'acompte sera déduit du prix le jour du rendez-vous.\n\nEn cas d'empêchement, prévenez-nous au moins 48 heures avant : l'acompte vous est remboursé. Pour une annulation moins de 48 heures avant, ou une absence, il reste acquis. Si nous ne pouvons pas vous recevoir, il vous est remboursé en totalité.\n\nAvec toute notre attention,\nLa Maison EUGCEO`);
+}
+async function rdvExpire(admin: any, P: any) {
+  const { data: r } = await admin.from("demandes").select("id,data").eq("id", P.rdvId).maybeSingle();
+  if (r && r.data?.rdvStatut === "Attente acompte") await admin.from("demandes").update({ data: { ...r.data, rdvStatut: "Expirée", statut: "Traitée" }, updated_at: new Date().toISOString() }).eq("id", r.id);
+}
+
 const DEJA = new Map<string, number>();
 const J = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
 // vérifications sans la notification Qonto : la page « Paiement en cours » de la cliente, et la tâche automatique
@@ -304,7 +309,7 @@ async function verifier(admin: any, raw: string, req: Request): Promise<Response
       DEJA.set(id, Date.now());
       const { data: p } = await admin.from("paiements").select("id,data").eq("id", id).maybeSingle();
       const D: any = p?.data;
-      if (D?.type === "commande" && ["en_attente", "en_cours"].includes(D.statut) && Date.now() - Date.parse(D.creeLe) < 3 * 3600e3) await traiter(admin, String(D.qontoId));
+      if (["commande", "rdv"].includes(D?.type) && ["en_attente", "en_cours"].includes(D.statut) && Date.now() - Date.parse(D.creeLe) < 3 * 3600e3) await traiter(admin, String(D.qontoId));
     }
     return new Response(JSON.stringify({ ok: true }), { headers: J });
   }

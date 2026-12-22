@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { qontoAuth } from "./qonto-auth.ts";
 
 const ORIGINS = [
   "https://eugceo.fr",
@@ -73,29 +74,6 @@ const DOM = ["GP", "MQ", "GF", "RE", "YT"];
 const fr = (x: number) => x.toFixed(2).replace(".", ",");
 
 // --- connexion Qonto : OAuth (prioritaire) ou ancienne clé API, renvoie l'en-tête Authorization ---
-async function qontoAuth(admin: any): Promise<{ h: string; oauth: boolean } | null> {
-  const { data } = await admin.from("integrations").select("data").eq("id", "qonto").maybeSingle();
-  const d: any = data?.data;
-  if (d?.access_token || d?.refresh_token) {
-    if (d.access_token && d.expires_at && Date.parse(d.expires_at) - Date.now() > 60000) return { h: `Bearer ${d.access_token}`, oauth: true };
-    if (d.refresh_token) {
-      const r = await fetch("https://oauth.qonto.com/oauth2/token", {
-        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: d.refresh_token, client_id: (Deno.env.get("QONTO_CLIENT_ID") || "").trim(), client_secret: (Deno.env.get("QONTO_CLIENT_SECRET") || "").trim() }),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        const nd = { ...d, access_token: j.access_token, refresh_token: j.refresh_token || d.refresh_token, expires_at: new Date(Date.now() + (j.expires_in || 3600) * 1000).toISOString(), majLe: new Date().toISOString() };
-        await admin.from("integrations").upsert({ id: "qonto", data: nd, updated_at: new Date().toISOString() });
-        return { h: `Bearer ${j.access_token}`, oauth: true };
-      }
-      console.error("refresh", r.status, (await r.text()).slice(0, 200));
-    }
-  }
-  const login = (Deno.env.get("QONTO_LOGIN") || "").trim(), secret = (Deno.env.get("QONTO_SECRET_KEY") || "").trim();
-  if (login && secret) return { h: `${login}:${secret}`, oauth: false };
-  return null;
-}
 
 // lien de paiement Qonto (si Qonto est connecté à l'app) ; sinon null et on passe par Stripe
 async function qontoLien(admin: any, titre: string, montant: number): Promise<{ id: string; url: string; expire: string } | null> {
@@ -567,6 +545,69 @@ Deno.serve(async (req: Request) => {
         },
       });
       return json(req, { url: s.url });
+    }
+    /* ---------- rendez-vous réservé sur le site : acompte de 40 %, créneau retenu 30 minutes ---------- */
+    if (b?.type === "rdv") {
+      const R0: any = b.rdv || {};
+      const s = (x: unknown, m: number) => String(x ?? "").trim().slice(0, m);
+      const nom = s(R0.nom, 120), tel = s(R0.telephone, 30), email = s(R0.email, 160), date = s(R0.date, 10), heure = s(R0.heure, 5), message = s(R0.message, 1000);
+      if (nom.length < 2 || tel.replace(/\D/g, "").length < 9 || (email && !EMAIL.test(email)) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(heure)) return json(req, { error: "invalide" }, 400);
+      const { data: sc } = await admin.from("site_contenu").select("data").eq("id", "rdv").maybeSingle();
+      const C: any = sc?.data || {};
+      const Pr = (Array.isArray(C.prestations) ? C.prestations : []).find((x: any) => x && x.nom === R0.prestation);
+      if (!Pr) return json(req, { error: "invalide" }, 400);
+      const { data: tarifs } = await admin.rpc("rdv_tarifs");
+      const prix = num((tarifs || {})[Pr.nom]);
+      if (!(prix > 0)) return json(req, { error: "sans_prix" });
+      const duree = num(Pr.duree) || 60;
+      const domicile = R0.lieu === "domicile";
+      let frais = 0, km = 0;
+      if (domicile) {
+        const K: any = { tranche: 5, prix: 3, allerRetour: false, max: 0, ...(C.km || {}) };
+        km = Math.round(num(R0.km));
+        if (!(km >= 1 && km <= 2000) || s(R0.adresse, 200).length < 6) return json(req, { error: "invalide" }, 400);
+        if (num(K.max) > 0 && km > num(K.max)) return json(req, { error: "indisponible" }, 409);
+        frais = num(K.forfait) > 0 ? num(K.forfait) : Math.ceil((K.allerRetour ? km * 2 : km) / (num(K.tranche) || 5)) * num(K.prix);
+      }
+      // créneau : ouvert, assez tôt, et libre (rendez-vous confirmés, à confirmer, ou en attente d'acompte)
+      const paris = (ms: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+      if (`${date} ${heure}` < paris(Date.now() + num(C.delaiH) * 3600e3)) return json(req, { error: "indisponible" }, 409);
+      const mn = (h: string) => { const [a, c] = String(h).split(":"); return Number(a) * 60 + Number(c || 0); };
+      const t = mn(heure), wd = new Date(date + "T12:00:00Z").getUTCDay() || 7;
+      const plages = ((C.jours || {})[wd] || []) as string[][];
+      if ((C.fermes || []).includes(date) || !plages.some((p) => p && p[0] && p[1] && mn(p[0]) <= t && t + duree <= mn(p[1]))) return json(req, { error: "indisponible" }, 409);
+      const { data: occ } = await admin.rpc("rdv_occupes");
+      const marge = num(C.marge);
+      if ((occ || []).some((o: any) => o.jour === date && t < mn(o.heure) + (num(o.duree) || 60) + marge && t + duree + marge > mn(o.heure))) return json(req, { error: "indisponible" }, 409);
+      const { data: rp } = await admin.from("reglages").select("data").eq("id", "prix").maybeSingle();
+      const pct = num(rp?.data?.acomptePct) || 40;
+      const acompte = Math.round((prix + frais) * pct) / 100;
+      const id = crypto.randomUUID(), maint = new Date().toISOString();
+      const D = { type: "rdv", origine: "site", nom, email, telephone: tel, message, statut: "Nouvelle", envoyeLe: maint, page: "#/rendezvous",
+        prestation: Pr.nom, duree, date, heure, lieu: domicile ? "domicile" : "cesson", rdvStatut: "Attente acompte", expireLe: new Date(Date.now() + 30 * 60e3).toISOString(),
+        prixPrestation: prix, acomptePct: pct, acompteDu: acompte, ...(domicile ? { adresseCliente: s(R0.adresse, 200), kmEstime: km, fraisDeplacement: frais } : {}) };
+      const { error: e1 } = await admin.from("demandes").insert({ id, data: D });
+      if (e1) throw new Error("rdv " + e1.message);
+      const lib = `Acompte · ${Pr.nom} · ${date.split("-").reverse().join("/")} à ${heure}`;
+      const client = { nom, email, telephone: tel };
+      try {
+        const ql = b?.via === "stripe" ? null : await qontoLien(admin, lib, acompte);
+        if (ql) {
+          await admin.from("paiements").insert({ id: "qonto_" + ql.id, data: { type: "rdv", fournisseur: "qonto", qontoId: ql.id, statut: "en_attente", rdvId: id, client, total: acompte, creeLe: maint, test: false } });
+          await admin.from("demandes").update({ data: { ...D, paiementId: "qonto_" + ql.id } }).eq("id", id);
+          return json(req, { url: ql.url, suivi: "qonto_" + ql.id, acompte });
+        }
+        const sp: any = { mode: "payment", locale: "fr", expires_at: expires, success_url: `${SITE}/#/rendezvous`, cancel_url: `${SITE}/#/rendezvous`,
+          line_items: { 0: { price_data: { currency: "eur", unit_amount: cents(acompte), product_data: { name: lib } }, quantity: 1 } }, metadata: { type: "rdv" }, payment_intent_data: { description: lib } };
+        if (EMAIL.test(email)) sp.customer_email = email;
+        const ss = await stripeSession(sp);
+        await admin.from("paiements").insert({ id: ss.id, data: { type: "rdv", statut: "en_attente", rdvId: id, client, total: acompte, creeLe: maint, test: (Deno.env.get("STRIPE_SECRET_KEY") || "").startsWith("sk_test") } });
+        await admin.from("demandes").update({ data: { ...D, paiementId: ss.id } }).eq("id", id);
+        return json(req, { url: ss.url, suivi: ss.id, acompte });
+      } catch (e) {
+        await admin.from("demandes").delete().eq("id", id);
+        throw e;
+      }
     }
     /* ---------- reste d'une facture (lien imprimé sur la facture, sans connexion) ---------- */
     if (b?.type === "facture") {

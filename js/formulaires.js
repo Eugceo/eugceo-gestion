@@ -873,6 +873,8 @@ document.addEventListener("click",e=>{
   if(a==="rdv-mail"){rdvMail(b);return}
   if(a==="rdvp-add"){const bx=$("#rdvPrest");if(bx){bx.insertAdjacentHTML("beforeend",rdvPrestLigne({}));const fm=bx.closest("form");if(fm)fm.dataset.dirty="1"}return}
   if(a==="rdv-honore"){rdvHonore(b);return}
+  if(a==="rdv-rembourse"){rdvRembourse(b);return}
+  if(a==="rdv-garde-vente"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d)rdvGardeVente(d);return}
   if(a==="rdv-vente"){const d=rdvListe().find(x=>x.id===b.dataset.id);if(d){rdvVersVente(d);return}if(d)openForm("ventes",null,{client:d.nom,email:d.email||"",telephone:d.telephone||"",date:d.date,port:d.lieu==="domicile"?d.fraisDeplacement||"":"",commentaire:"Rendez-vous du "+dfr(d.date)+" à "+d.heure+" · "+(d.prestation||"")});return}
   if(a==="page"){if(b.dataset.p==="visuel"||b.dataset.p==="fichePrix")VIS.gal=null;if(b.dataset.f)S.rdvFilter=b.dataset.f;S.page=b.dataset.p||null;if(b.dataset.id)S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}
   if(a==="facture"){if(current)closeSheet();S.page="facture";S.pageId=b.dataset.id;window.scrollTo(0,0);render();return}

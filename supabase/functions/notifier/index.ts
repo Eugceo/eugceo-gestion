@@ -45,6 +45,7 @@ function message(r: any) {
     return { title: "Devis", body: msg.slice(0, 140) };
   }
   if (t === "rdv" && r.origine === "app") return null;
+  if (t === "rdv" && r.rdvStatut === "Attente acompte") return null; // prévenu quand l'acompte est payé
   if (t === "rdv") return { title: "Nouveau rendez-vous", body: `${nom}${r.prestation ? " · " + r.prestation : ""}` };
   if (t === "commande") return { title: "Nouvelle demande de commande", body: nom };
   if (t === "contact") return { title: "Nouveau message", body: `${nom} : ${msg.slice(0, 100)}` };
